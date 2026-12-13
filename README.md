@@ -13,7 +13,7 @@ Just want to look at a DXF file? Open it in the [Live Demo Viewer](https://dxf-k
 
 [dxf-kit by the numbers](STATS.md) — tests, commits, and lines of code at a glance.
 
-**Contents:** [Packages](#packages) · [Quick Start](#quick-start) · [Features](#features) · [Browser support](#browser-support) · [Acknowledgements](#acknowledgements) · [License](#license)
+**Contents:** [Packages](#packages) · [Quick Start](#quick-start) · [Features](#features) · [Used by](#used-by) · [Browser support](#browser-support) · [Acknowledgements](#acknowledgements) · [License](#license)
 
 ## Packages
 
@@ -180,6 +180,13 @@ npm install dxf-lit dxf-render three
 - **Error display** — parse/render/fetch errors shown in the viewer with retry support
 - **Debug overlay** — FPS, draw calls, lines, triangles
 - **Zoom level** — percentage display relative to fit-to-view
+
+## Used by
+
+- [QGIS Web Client (QWC)](https://github.com/qgis/qwc2) — web client for QGIS Server; imports DXF files onto the map using `dxf-render/parser`
+- [DXFKit](https://dxfkit.com) — free online DXF viewer with a laser-cutting check, converters and generators; viewer powered by `dxf-render`
+
+These are independent projects, not affiliated with dxf-kit. Using it in yours? [Tell us](https://github.com/arbaev/dxf-kit/issues/new?template=showcase.md) or open a PR that adds a line here.
 
 ## Browser support
 
