@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.3
+
+### Bug Fixes
+
+- **`parseDxfAsync` no longer hangs under a strict Content-Security-Policy.** The parser worker is created from a `blob:` URL; when the page's CSP doesn't allow `blob:` in `worker-src` / `script-src` (Chrome MV3 extension pages, many corporate sites) the browser blocks it asynchronously instead of throwing, so the sync fallback never kicked in: the first call rejected with `Worker error: undefined` and every later call never settled, leaving the dxf-vuer / dxf-react / dxf-lit viewers stuck in the loading state. A failed worker is now detected from its `error` event, terminated, and every pending and subsequent call falls back to main-thread parsing (with a single console warning). ([#16](https://github.com/arbaev/dxf-kit/issues/16))
+- **True color (code 420) is honoured when code 62 is absent.** Entities that carry code 420 but no ACI code 62 — as written by some third-party DWG→DXF converters — fell through to the layer color. They now render in their true color; explicit ByLayer (62 = 256) and ByBlock (62 = 0) behave as before. ([#16](https://github.com/arbaev/dxf-kit/issues/16))
+
 ## 1.7.2
 
 ### Bug Fixes

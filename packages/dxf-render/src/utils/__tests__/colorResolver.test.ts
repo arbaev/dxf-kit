@@ -220,6 +220,26 @@ describe("resolveEntityColor", () => {
     expect(result).toBe("#00ff00");
   });
 
+  it("returns trueColor when code 420 is set without code 62 (colorIndex undefined)", () => {
+    const layers = makeLayer("0", { colorIndex: 1, color: 0xFF0000 });
+    const entity = makeEntity({ color: 0x1AE464, layer: "0" });
+    const result = resolveEntityColor(entity, layers);
+    expect(result).toBe("#1ae464");
+  });
+
+  it("keeps the layer color for explicit ByLayer (256) even when trueColor is set", () => {
+    const layers = makeLayer("Walls", { colorIndex: 1, color: 0xFF0000 });
+    const entity = makeEntity({ colorIndex: 256, color: 0x1AE464, layer: "Walls" });
+    const result = resolveEntityColor(entity, layers);
+    expect(result).toBe("#ff0000");
+  });
+
+  it("keeps blockColor for ByBlock (0) even when trueColor is set", () => {
+    const entity = makeEntity({ colorIndex: 0, color: 0x1AE464 });
+    const result = resolveEntityColor(entity, {}, "#abcdef");
+    expect(result).toBe("#abcdef");
+  });
+
   it("returns ACI7_COLOR for colorIndex=7 (theme-dependent sentinel)", () => {
     const entity = makeEntity({ colorIndex: 7 });
     const result = resolveEntityColor(entity, {});
