@@ -17,6 +17,11 @@ export interface WhatsNewItem {
 export const whatsNew: WhatsNewItem[] = [
   {
     pkg: "dxf-render",
+    version: "1.7.3",
+    text: "Fix — parseDxfAsync no longer hangs on pages with a strict Content-Security-Policy (e.g. Chrome extension pages): when the inline worker is blocked it falls back to main-thread parsing, so the Vue, React and Lit viewers open files there too. Plus: true color (code 420) is honoured when code 62 is missing, as in DXF from some DWG converters. (#16)",
+  },
+  {
+    pkg: "dxf-render",
     version: "1.7.2",
     text: "Fix — TypeScript types now work under moduleResolution node16 / nodenext in all five packages (dxf-render 1.7.2, dxf-interaction 0.1.2, dxf-vuer 3.0.1, dxf-react 0.1.1, dxf-lit 0.1.2). Exports no longer silently degrade to any; declarations ship as one bundled .d.ts per entry point. The font API (loadFont, getDefaultFont, …) is now typed out of the box too. (#15)",
   },

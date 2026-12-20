@@ -174,6 +174,13 @@ export function resolveEntityColor(
     return aciToColor(colorIndex);
   }
 
+  // trueColor (code 420) without an explicit ACI (code 62): some writers omit
+  // code 62 entirely; true color still takes priority over the layer color.
+  // Explicit ByLayer (256) + 420 is intentionally left on the layer path.
+  if (colorIndex === undefined && trueColor !== undefined) {
+    return rgbNumberToHex(trueColor);
+  }
+
   // ByLayer (colorIndex === 256, unset, or other)
   const layerName = entity.layer;
 
