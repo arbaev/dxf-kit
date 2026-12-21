@@ -76,7 +76,7 @@ export interface PickingIndex {
  * INSERTs are expanded recursively: each entity inside the block becomes
  * its own entry, transformed by the INSERT's world matrix. ATTRIB entities
  * attached to an INSERT are emitted as separate entries so they can be
- * highlighted independently.
+ * highlighted independently. ATTDEFs inside blocks are skipped: they are not drawn.
  */
 export function buildPickingIndex(dxf: DxfData): PickingIndex {
   const entries: PickingEntry[] = [];
@@ -231,14 +231,17 @@ function expandInsert(
 
       for (const child of blockEntities) {
         if (child.visible === false) continue;
+        // ATTDEF is a template: the insert shows its ATTRIBs instead
+        if (child.type === "ATTDEF") continue;
         collectEntry(child, dxf, worldMatrix, insertLayer, out, depth + 1, childCtx);
       }
 
-      // ATTRIBs: attached to this INSERT instance, transformed by world matrix
+      // ATTRIBs are stored already placed, in the space the INSERT itself lives in, so
+      // only the parent's matrix applies to them
       if (row === 0 && col === 0 && insert.attribs?.length) {
         for (const attrib of insert.attribs) {
           if (attrib.invisible) continue;
-          collectEntry(attrib as unknown as DxfEntity, dxf, worldMatrix, insertLayer, out, depth + 1, childCtx);
+          collectEntry(attrib as unknown as DxfEntity, dxf, parentMatrix, insertLayer, out, depth + 1, childCtx);
         }
       }
 

@@ -251,6 +251,67 @@ describe("buildPickingIndex", () => {
     expect(index.byHandle.get("A1")?.[0].type).toBe("ATTRIB");
   });
 
+  it("keeps ATTRIB boxes at their own position and skips the ATTDEF templates", () => {
+    const attrib: DxfAttribEntity = {
+      type: "ATTRIB",
+      handle: "A1",
+      tag: "TITLE",
+      text: "PLAN",
+      startPoint: { x: 100, y: 50 },
+      textHeight: 2,
+    };
+    const insert: DxfInsertEntity = {
+      type: "INSERT",
+      handle: "I1",
+      name: "B",
+      position: { x: 100, y: 48 },
+      xScale: 3,
+      yScale: 3,
+      attribs: [attrib],
+    };
+    const attdef = { type: "ATTDEF", handle: "D1", tag: "TITLE", text: "SAMPLE", startPoint: { x: 0, y: 1 }, textHeight: 1 };
+    const dxf = { entities: [insert], blocks: { B: { entities: [attdef] } } } as unknown as DxfData;
+
+    const index = buildPickingIndex(dxf);
+
+    const [entry] = index.byHandle.get("A1")!;
+    expect(entry.bbox.min.x).toBeCloseTo(100);
+    expect(entry.bbox.min.y).toBeCloseTo(50);
+    expect(entry.bbox.max.y).toBeCloseTo(52);
+    expect(entry.worldMatrix).toBeUndefined();
+    expect(index.byHandle.has("D1")).toBe(false);
+    // The aggregate box follows the visible text only
+    expect(index.byHandle.get("I1")![0].bbox).toEqual(entry.bbox);
+  });
+
+  it("indexes an ATTDEF placed directly in the drawing", () => {
+    const attdef = { type: "ATTDEF", handle: "D1", tag: "TITLE", startPoint: { x: 5, y: 5 }, textHeight: 1 };
+    const index = buildPickingIndex({ entities: [attdef] } as unknown as DxfData);
+    expect(index.byHandle.has("D1")).toBe(true);
+  });
+
+  it("places ATTRIBs of a nested INSERT with the outer INSERT's transform", () => {
+    const inner = {
+      type: "INSERT",
+      handle: "I2",
+      name: "INNER",
+      position: { x: 10, y: 0 },
+      attribs: [{ type: "ATTRIB", handle: "A1", text: "X", startPoint: { x: 10, y: 1 }, textHeight: 1 }],
+    };
+    const outer: DxfInsertEntity = {
+      type: "INSERT", handle: "I1", name: "OUTER", position: { x: 100, y: 0 }, xScale: 2, yScale: 2,
+    };
+    const dxf = {
+      entities: [outer],
+      blocks: { OUTER: { entities: [inner] }, INNER: { entities: [] } },
+    } as unknown as DxfData;
+
+    const { bbox } = buildPickingIndex(dxf).byHandle.get("A1")![0];
+
+    expect(bbox.min.x).toBeCloseTo(120);
+    expect(bbox.min.y).toBeCloseTo(2);
+  });
+
   it("inherits layer from INSERT for child entities on layer 0", () => {
     const child: DxfLineEntity = {
       type: "LINE",
