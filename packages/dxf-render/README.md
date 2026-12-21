@@ -274,7 +274,9 @@ const dxf = parseDxf(dxfText);
 //    and INSERT aggregates expose `childIds` listing all child pick ids.
 const pickingIndex = buildPickingIndex(dxf);
 
-// 2. Invisible THREE.Group of BoxGeometry meshes — one per entity
+// 2. Invisible THREE.Group of BoxGeometry meshes — one per entity.
+//    Flat boxes (lines, points) are widened to 0.5 drawing units; pass a smaller
+//    third argument for small-scale drawings such as paper sheets in inches.
 const pickingGroup = createPickingGroup(pickingIndex, originOffset);
 scene.add(pickingGroup);
 
@@ -557,7 +559,7 @@ scene.add(sheet.group); // sheet.bounds — box to fit the camera to
 ```
 
 - `getLayouts(dxf)` — tabs in order, the model first. `isActive` marks the tab the file was saved on. Works without LAYOUT objects too (falls back to `*Paper_Space*` blocks)
-- `getLayoutData(dxf, name)` — the sheet as a `DxfData` of its own, so `buildPickingIndex`, `findEntitiesByText` and the other utilities work on it unchanged. Returns `dxf` itself for the model, `null` for an unknown name
+- `getLayoutData(dxf, name)` — the sheet as a `DxfData` of its own, so `buildPickingIndex`, `findEntitiesByText` and the other utilities work on it unchanged. The model's entities are in `modelEntities`: the picking index holds those visible in the viewports, in sheet coordinates (`clipBox` is the viewport's rectangle), while text search covers all of them. Returns `dxf` itself for the model, `null` for an unknown name
 - `createLayoutObjects(dxf, name, { model, signal?, onProgress?, font? })` — `{ group, originOffset, bounds, warnings?, unsupportedEntities? }`. `model` is the result of `createThreeObjectsFromDXF` for the same file: viewports reuse its geometry, and `model.materials.switchTheme()` recolors the sheets as well
 
 With your own `WebGLRenderer` set `renderer.localClippingEnabled = true`, otherwise the model is drawn past the viewport borders (`createRenderer` does it for you). Dispose sheets together with the model — they share buffers.

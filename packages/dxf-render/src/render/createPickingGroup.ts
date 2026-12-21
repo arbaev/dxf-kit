@@ -14,10 +14,15 @@ const MIN_PICK_SIZE = 0.5;
  * separate raycast call against this group only.
  *
  * Coordinates are stored relative to `originOffset` (matching the main scene).
+ *
+ * `minSize` is the smallest box side in drawing units: lines and points have flat
+ * boxes a ray would miss. Pick it to suit the drawing: boxes inflated beyond the
+ * size of its text overlap their neighbours.
  */
 export function createPickingGroup(
   index: PickingIndex,
   originOffset?: { x: number; y: number; z: number },
+  minSize: number = MIN_PICK_SIZE,
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = "dxf-picking-group";
@@ -45,9 +50,9 @@ export function createPickingGroup(
 
     // Inflate degenerate dimensions (lines, points, flat shapes) so the
     // bbox actually has volume to intersect.
-    const sx = Math.max(size.x, MIN_PICK_SIZE);
-    const sy = Math.max(size.y, MIN_PICK_SIZE);
-    const sz = Math.max(size.z, MIN_PICK_SIZE);
+    const sx = Math.max(size.x, minSize);
+    const sy = Math.max(size.y, minSize);
+    const sz = Math.max(size.z, minSize);
 
     const geo = new THREE.BoxGeometry(sx, sy, sz);
     const mesh = new THREE.Mesh(geo, material);

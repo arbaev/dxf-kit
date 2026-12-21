@@ -1,0 +1,107 @@
+import { describe, it, expect } from "vitest";
+import * as THREE from "three";
+import type { DxfData, PickingEntry } from "dxf-render";
+import { createPickingController, pickEntryAt, type PickingEvent } from "../picking";
+
+const entry = (id: string, type: string, box: [number, number, number, number], layer = "0"): PickingEntry => ({
+  id,
+  handle: id,
+  type,
+  layer,
+  bbox: new THREE.Box3(new THREE.Vector3(box[0], box[1], 0), new THREE.Vector3(box[2], box[3], 0)),
+});
+
+describe("pickEntryAt", () => {
+  it("returns null when nothing is near", () => {
+    expect(pickEntryAt([entry("A", "TEXT", [0, 0, 1, 1])], { x: 5, y: 5 }, 0.1)).toBeNull();
+  });
+
+  // Lines of small text on a paper sheet: a neighbour with a smaller box used to win
+  it("picks the text under the cursor, not a smaller one next to it", () => {
+    const upper = entry("UPPER", "TEXT", [0, 0.16, 1.2, 0.28]);
+    const lower = entry("LOWER", "TEXT", [0, 0, 0.8, 0.1]);
+    for (const minSize of [0.01, 0.5]) {
+      expect(pickEntryAt([lower, upper], { x: 0.5, y: 0.2 }, minSize)?.id).toBe("UPPER");
+      expect(pickEntryAt([upper, lower], { x: 0.5, y: 0.2 }, minSize)?.id).toBe("UPPER");
+      expect(pickEntryAt([upper, lower], { x: 0.5, y: 0.05 }, minSize)?.id).toBe("LOWER");
+    }
+  });
+
+  it("widens flat boxes to the minimum size only", () => {
+    const line = entry("L", "LINE", [0, 0, 10, 0]);
+    expect(pickEntryAt([line], { x: 5, y: 0.9 }, 2)?.id).toBe("L");
+    expect(pickEntryAt([line], { x: 5, y: 1.1 }, 2)).toBeNull();
+  });
+
+  it("prefers a line near the cursor to a polyline box around it", () => {
+    const frame = entry("FRAME", "LWPOLYLINE", [-50, -50, 50, 50]);
+    const line = entry("L", "LINE", [0, 0, 10, 0]);
+    expect(pickEntryAt([frame, line], { x: 5, y: 0.5 }, 2)?.id).toBe("L");
+  });
+
+  it("prefers the smaller box within the same type", () => {
+    const big = entry("BIG", "LWPOLYLINE", [0, 0, 100, 100]);
+    const small = entry("SMALL", "LWPOLYLINE", [40, 40, 60, 60]);
+    expect(pickEntryAt([big, small], { x: 50, y: 50 }, 1)?.id).toBe("SMALL");
+  });
+
+  it("skips hidden layers", () => {
+    const hidden = entry("H", "TEXT", [0, 0, 10, 10], "OFF");
+    const shown = entry("S", "HATCH", [0, 0, 10, 10], "ON");
+    expect(pickEntryAt([hidden, shown], { x: 5, y: 5 }, 1, new Set(["ON"]))?.id).toBe("S");
+  });
+});
+
+describe("createPickingController", () => {
+  // jsdom-free stand-in: only what the controller uses
+  const makeCanvas = () => {
+    const listeners = new Map<string, (e: unknown) => void>();
+    return {
+      addEventListener: (type: string, fn: (e: unknown) => void) => listeners.set(type, fn),
+      removeEventListener: (type: string) => listeners.delete(type),
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 100 }),
+      click(x: number, y: number) {
+        listeners.get("pointerdown")!({ clientX: x, clientY: y });
+        listeners.get("pointerup")!({ clientX: x, clientY: y });
+      },
+    };
+  };
+
+  it("keeps the pick aperture the same on screen at any zoom", () => {
+    const dxf = {
+      entities: [{ type: "LINE", handle: "1", layer: "0", vertices: [{ x: 990, y: 1000 }, { x: 1010, y: 1000 }] }],
+    } as unknown as DxfData;
+    const camera = new THREE.OrthographicCamera(-100, 100, 50, -50, -2000, 2000);
+    camera.updateMatrixWorld(true);
+    const canvas = makeCanvas();
+    const clicks: PickingEvent[] = [];
+    const picking = createPickingController();
+    picking.installPickingData(dxf, new THREE.Scene(), { x: 1000, y: 1000, z: 0 });
+    picking.attach(canvas as unknown as HTMLCanvasElement, camera, { onClick: (e) => clicks.push(e) });
+
+    for (const zoom of [1, 100, 0.5]) {
+      camera.zoom = zoom;
+      camera.updateProjectionMatrix();
+      clicks.length = 0;
+      canvas.click(100, 53); // 3 px below the line
+      expect(clicks.map((e) => e.handle)).toEqual(["1"]);
+      canvas.click(100, 56); // 6 px below: outside the 8 px aperture
+      expect(clicks).toHaveLength(1);
+    }
+  });
+
+  it("adds the debug boxes to the scene only when asked to", () => {
+    const dxf = {
+      entities: [{ type: "LINE", handle: "1", vertices: [{ x: 0, y: 0 }, { x: 1, y: 0 }] }],
+    } as unknown as DxfData;
+    const scene = new THREE.Scene();
+    const picking = createPickingController();
+    picking.installPickingData(dxf, scene, { x: 0, y: 0, z: 0 });
+    expect(scene.children).toHaveLength(0);
+    picking.setDebug(true);
+    expect(scene.children).toHaveLength(1);
+    expect(scene.children[0].visible).toBe(true);
+    picking.removePickingData(scene);
+    expect(scene.children).toHaveLength(0);
+  });
+});

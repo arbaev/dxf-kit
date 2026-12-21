@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   buildHighlightGeometry,
+  clipPolyline,
   type DxfEntity,
   type PickingEntry,
   type PickingIndex,
@@ -107,7 +108,9 @@ export function createHighlightController(): HighlightController {
       return;
     }
     for (const polyline of geom.polylines) {
-      addPolyline(polyline);
+      // Seen through a viewport: do not draw past its border
+      const parts = entry.clipBox ? clipPolyline(polyline, entry.clipBox) : [polyline];
+      parts.forEach(addPolyline);
     }
   };
 

@@ -60,6 +60,7 @@ export {
   type WorldRect,
   type FindInRectOptions,
 } from "./utils/rectangleSelection";
+export { clipPolyline } from "./utils/clipPolyline";
 
 // Associations
 export { buildAssociations } from "./utils/buildAssociations";

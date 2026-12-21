@@ -154,6 +154,7 @@ export function findSnapPoint(
       const dy = c.point.y - worldPos.y;
       const d2 = dx * dx + dy * dy;
       if (d2 > tol2) continue;
+      if (entry.clipBox && !isInside(c.point, entry.clipBox)) continue;
 
       const pr = SNAP_PRIORITY[c.type];
       if (pr < bestPriority || (pr === bestPriority && d2 < bestDist2)) {
@@ -171,6 +172,9 @@ export function findSnapPoint(
 
   return best;
 }
+
+const isInside = (p: DxfVertex, box: THREE.Box3): boolean =>
+  p.x >= box.min.x && p.x <= box.max.x && p.y >= box.min.y && p.y <= box.max.y;
 
 // ─── Per-entity snap points in entity-local coordinates ──────────────────
 

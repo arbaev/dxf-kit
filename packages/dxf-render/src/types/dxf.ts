@@ -705,6 +705,11 @@ export interface DxfData {
   tables?: DxfTables;
   blocks?: Record<string, DxfBlock>;
   objects?: DxfObjects;
+  /**
+   * Set only on sheets returned by `getLayoutData()`: entities of the model, which the
+   * sheet shows through its viewports.
+   */
+  modelEntities?: DxfEntity[];
 }
 
 export interface DxfStatistics {

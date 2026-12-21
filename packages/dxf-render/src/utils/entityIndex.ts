@@ -5,7 +5,8 @@ import { cleanDimensionMText } from "@/render/dimensions";
 
 /**
  * Build a flat handle → DxfEntity map covering top-level entities,
- * entities inside blocks, and ATTRIBs attached to INSERTs.
+ * entities inside blocks, and ATTRIBs attached to INSERTs. For a sheet from
+ * `getLayoutData()` the model's entities are covered too.
  *
  * Used for O(1) lookup when a picking event needs to resolve an
  * entity's full data (text content, layer, type, raw fields) by handle.
@@ -13,7 +14,7 @@ import { cleanDimensionMText } from "@/render/dimensions";
 export function buildEntityIndex(dxf: DxfData): Map<string, DxfEntity> {
   const map = new Map<string, DxfEntity>();
 
-  for (const entity of dxf.entities ?? []) {
+  for (const entity of [...(dxf.entities ?? []), ...(dxf.modelEntities ?? [])]) {
     addEntity(entity, map);
     if (isInsertEntity(entity) && entity.attribs) {
       for (const attrib of entity.attribs) {

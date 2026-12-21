@@ -61,7 +61,8 @@ export function getLayouts(dxf: DxfData): DxfLayoutInfo[] {
  * View one tab as a drawing of its own: `entities` hold the layout's entities, and
  * `$EXTMIN` / `$EXTMAX` its extents, when the file has them. Tables and blocks are
  * shared with the source, so everything that takes a `DxfData` (picking index, text
- * search, snapping, ...) works on a sheet as is. VIEWPORT entities are included; the model inside them is not.
+ * search, snapping, ...) works on a sheet as is. The model shown through the sheet's
+ * viewports is kept apart, in `modelEntities`.
  *
  * Returns `dxf` itself for the model tab and `null` when there is no such layout.
  */
@@ -80,6 +81,7 @@ export function getLayoutData(dxf: DxfData, layoutName: string): DxfData | null 
   return {
     ...dxf,
     entities,
+    modelEntities: dxf.entities.filter((e) => !e.inPaperSpace),
     header: {
       ...dxf.header,
       $EXTMIN: valid ? extMin : undefined,

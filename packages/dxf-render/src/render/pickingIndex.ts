@@ -28,6 +28,8 @@ import {
   isMLeaderEntity,
   isInsertEntity,
 } from "@/types/dxf";
+import { getVisibleViewports } from "@/utils/layouts";
+import { getFrozenLayerNames, getViewportMatrix, getViewportRect } from "./viewportTransform";
 import { buildOcsMatrix } from "@/utils/ocsTransform";
 import { degreesToRadians } from "./primitives";
 
@@ -58,6 +60,11 @@ export interface PickingEntry {
    * full entries list. Undefined for non-INSERT entries.
    */
   childIds?: string[];
+  /**
+   * Set for model entities seen through a sheet's viewport: the viewport's rectangle.
+   * `bbox` is already cut by it, geometry built with `worldMatrix` is not.
+   */
+  clipBox?: THREE.Box3;
 }
 
 export interface PickingIndex {
@@ -76,7 +83,8 @@ export interface PickingIndex {
  * INSERTs are expanded recursively: each entity inside the block becomes
  * its own entry, transformed by the INSERT's world matrix. ATTRIB entities
  * attached to an INSERT are emitted as separate entries so they can be
- * highlighted independently. ATTDEFs inside blocks are skipped: they are not drawn.
+ * highlighted independently. For a sheet from `getLayoutData()` the index also holds
+ * the model entities visible in its viewports, once per viewport. ATTDEFs inside blocks are skipped: they are not drawn.
  */
 export function buildPickingIndex(dxf: DxfData): PickingIndex {
   const entries: PickingEntry[] = [];
@@ -87,6 +95,7 @@ export function buildPickingIndex(dxf: DxfData): PickingIndex {
     if (entity.visible === false) continue;
     collectEntry(entity, dxf, null, entity.layer || "0", entries, 0, ctx);
   }
+  addViewportEntries(dxf, entries);
 
   // Assign unique ids: prefer the DXF handle when it's globally unique (top-level
   // entities), otherwise suffix with the INSERT instance path so each instance of
@@ -105,6 +114,70 @@ export function buildPickingIndex(dxf: DxfData): PickingIndex {
 
   return { entries, byHandle, byId };
 }
+
+/** Add the model entities that the sheet's viewports show, in sheet coordinates. */
+function addViewportEntries(dxf: DxfData, out: PickingEntry[]): void {
+  if (!dxf.modelEntities?.length) return;
+  const viewports = getVisibleViewports(dxf.entities);
+  if (viewports.length === 0) return;
+
+  const modelEntries = buildPickingIndex({
+    ...dxf,
+    entities: dxf.modelEntities,
+    modelEntities: undefined,
+  }).entries;
+
+  viewports.forEach((viewport, i) => {
+    const matrix = getViewportMatrix(viewport, NO_OFFSET, NO_OFFSET);
+    const clipBox = getViewportRect(viewport, NO_OFFSET);
+    const frozenLayers = getFrozenLayerNames(viewport, dxf);
+    // "@" marks entries nested in an INSERT, so viewports use their own separator
+    const suffix = `#${normalizeHandle(viewport.handle) ?? `vp${i}`}`;
+    const visibleIds = new Set<string>();
+
+    for (const entry of modelEntries) {
+      if (frozenLayers.has(entry.layer) && !entry.childIds) continue;
+      if (!isInRect(entry.bbox, matrix, clipBox)) continue;
+
+      const childIds = entry.childIds?.map((id) => id + suffix).filter((id) => visibleIds.has(id));
+      if (childIds?.length === 0) continue;
+
+      const id = entry.id + suffix;
+      visibleIds.add(id);
+      out.push({
+        ...entry,
+        id,
+        bbox: entry.bbox.clone().applyMatrix4(matrix).intersect(clipBox),
+        worldMatrix: entry.worldMatrix
+          ? new THREE.Matrix4().multiplyMatrices(matrix, entry.worldMatrix)
+          : matrix,
+        clipBox,
+        ...(childIds && { childIds }),
+      });
+    }
+  });
+}
+
+/**
+ * Whether a box touches the rectangle after the transform. Allocates nothing: it runs
+ * for every model entity and viewport, and most of them do not meet.
+ */
+function isInRect(box: THREE.Box3, matrix: THREE.Matrix4, rect: THREE.Box3): boolean {
+  const m = matrix.elements;
+  const cx = (box.min.x + box.max.x) / 2;
+  const cy = (box.min.y + box.max.y) / 2;
+  const cz = (box.min.z + box.max.z) / 2;
+  const hx = box.max.x - cx;
+  const hy = box.max.y - cy;
+  const hz = box.max.z - cz;
+  const x = m[0] * cx + m[4] * cy + m[8] * cz + m[12];
+  const y = m[1] * cx + m[5] * cy + m[9] * cz + m[13];
+  const ex = Math.abs(m[0]) * hx + Math.abs(m[4]) * hy + Math.abs(m[8]) * hz;
+  const ey = Math.abs(m[1]) * hx + Math.abs(m[5]) * hy + Math.abs(m[9]) * hz;
+  return x + ex >= rect.min.x && x - ex <= rect.max.x && y + ey >= rect.min.y && y - ey <= rect.max.y;
+}
+
+const NO_OFFSET = { x: 0, y: 0, z: 0 };
 
 interface BuildContext {
   /** Path of nested INSERT instance ids: "" for top level, "1F6" inside one INSERT, "1F6/1F8" nested. */

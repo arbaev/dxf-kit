@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll } from "vitest";
 import * as THREE from "three";
 import type { DxfData, DxfEntity, DxfViewportEntity } from "@/types/dxf";
 import { createThreeObjectsFromDXF } from "../createDXFScene";
-import { createLayoutObjects, getViewportMatrix } from "../createLayoutObjects";
+import { createLayoutObjects } from "../createLayoutObjects";
+import { getViewportMatrix } from "../viewportTransform";
 
 const NO_OFFSET = { x: 0, y: 0, z: 0 };
 

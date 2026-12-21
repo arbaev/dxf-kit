@@ -113,7 +113,8 @@ viewer.addEventListener("layout-change", (e) => console.log(e.detail)); // tab c
 When the tabs do not fit, a ☰ button with the list of all layouts appears on the left; the
 strip scrolls with the mouse wheel.
 
-On a sheet, picking and measurements work on the sheet's own entities, in sheet units.
+On a sheet, picking works both on the sheet's own entities and on the model seen through
+its viewports. Measurements are in sheet units.
 
 ### Methods
 

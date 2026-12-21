@@ -5,6 +5,7 @@ import * as constants from "../index";
 describe("interaction constants", () => {
   it("exposes the documented pixel / timing budgets", () => {
     expect(interaction.CLICK_DISTANCE_THRESHOLD_PX).toBe(4);
+    expect(interaction.MIN_PICK_SIZE_PX).toBe(8);
     expect(interaction.DOUBLE_CLICK_MS).toBe(350);
     expect(interaction.DOUBLE_CLICK_DISTANCE_PX).toBe(6);
     expect(interaction.ORIGIN_SNAP_RADIUS_PX).toBe(12);

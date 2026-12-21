@@ -1,10 +1,9 @@
 import * as THREE from "three";
 import type { DxfData, DxfEntity, DxfViewportEntity } from "@/types/dxf";
 import { getLayoutData, getVisibleViewports } from "@/utils/layouts";
-import { buildOcsMatrix } from "@/utils/ocsTransform";
 import { renderDxfEntities, type CreateDXFSceneOptions } from "./createDXFScene";
 import type { MaterialCacheStore } from "./materialCache";
-import { degreesToRadians } from "./primitives";
+import { getFrozenLayerNames, getViewportMatrix, getViewportRect, type Offset } from "./viewportTransform";
 
 /** Viewport flag bits (code 90) */
 const NON_RECTANGULAR_CLIP_FLAG = 0x10000;
@@ -19,12 +18,6 @@ const TRIM_MIN_VERTICES = 2000;
 /** Time budget per chunk before yielding to the browser (ms) */
 const CHUNK_TIME_MS = 16;
 const yieldToMain = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-
-interface Offset {
-  x: number;
-  y: number;
-  z: number;
-}
 
 /** Options for createLayoutObjects */
 export interface CreateLayoutObjectsOptions
@@ -91,10 +84,6 @@ export async function createLayoutObjects(
   const warnings = sheet.warnings ? [sheet.warnings] : [];
 
   const layers = dxf.tables?.layer?.layers ?? {};
-  const layerNameByHandle = new Map<string, string>();
-  for (const layer of Object.values(layers)) {
-    if (layer.handle) layerNameByHandle.set(layer.handle.toUpperCase(), layer.name);
-  }
 
   // Viewports go below the sheet's own entities: frames and notes stay on top
   const viewports = getVisibleViewports(layoutData.entities as DxfEntity[]);
@@ -109,11 +98,7 @@ export async function createLayoutObjects(
     const rect = getViewportRect(viewport, originOffset);
     bounds.union(rect);
 
-    const frozenLayers = new Set<string>();
-    for (const handle of viewport.frozenLayerHandles ?? []) {
-      const name = layerNameByHandle.get(handle.toUpperCase());
-      if (name !== undefined) frozenLayers.add(name);
-    }
+    const frozenLayers = getFrozenLayerNames(viewport, dxf);
     group.add(createViewportGroup(viewport, rect, model, originOffset, frozenLayers));
   }
 
@@ -139,53 +124,6 @@ export async function createLayoutObjects(
     warnings: warnings.length > 0 ? warnings.join(". ") : undefined,
     unsupportedEntities: sheet.unsupportedEntities,
   };
-}
-
-/**
- * Matrix from model scene coordinates to sheet scene coordinates.
- *
- * WCS point → relative to the view target → view axes → twist → relative to the view
- * center → scaled → placed at the viewport center. Depth is flattened: the sheet is
- * flat, and a side view would otherwise leave the camera's near/far range.
- */
-export function getViewportMatrix(
-  viewport: DxfViewportEntity,
-  modelOffset: Offset,
-  sheetOffset: Offset,
-): THREE.Matrix4 {
-  const { center, viewCenter, viewTarget, viewDirection } = viewport;
-  const scale = (viewport.height ?? 1) / (viewport.viewHeight ?? 1);
-
-  const matrix = new THREE.Matrix4().makeTranslation(
-    modelOffset.x - (viewTarget?.x ?? 0),
-    modelOffset.y - (viewTarget?.y ?? 0),
-    modelOffset.z - (viewTarget?.z ?? 0),
-  );
-  // View axes follow the same Arbitrary Axis Algorithm as OCS; null = top view
-  const viewAxes = buildOcsMatrix(viewDirection);
-  if (viewAxes) matrix.premultiply(viewAxes.transpose());
-
-  const step = new THREE.Matrix4();
-  if (viewport.viewTwist) {
-    matrix.premultiply(step.makeRotationZ(degreesToRadians(viewport.viewTwist)));
-  }
-  matrix.premultiply(step.makeTranslation(-(viewCenter?.x ?? 0), -(viewCenter?.y ?? 0), 0));
-  matrix.premultiply(step.makeScale(scale, scale, 0));
-  matrix.premultiply(
-    step.makeTranslation((center?.x ?? 0) - sheetOffset.x, (center?.y ?? 0) - sheetOffset.y, 0),
-  );
-  return matrix;
-}
-
-function getViewportRect(viewport: DxfViewportEntity, sheetOffset: Offset): THREE.Box3 {
-  const x = (viewport.center?.x ?? 0) - sheetOffset.x;
-  const y = (viewport.center?.y ?? 0) - sheetOffset.y;
-  const halfWidth = (viewport.width ?? 0) / 2;
-  const halfHeight = (viewport.height ?? 0) / 2;
-  return new THREE.Box3(
-    new THREE.Vector3(x - halfWidth, y - halfHeight, 0),
-    new THREE.Vector3(x + halfWidth, y + halfHeight, 0),
-  );
 }
 
 type Renderable = THREE.Mesh | THREE.LineSegments | THREE.Line | THREE.Points;

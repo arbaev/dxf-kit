@@ -584,7 +584,7 @@ function onLayoutsLoaded(list) {
 - The model opens first unless `layout` says otherwise. Sheets are built on first open and kept until another file is loaded.
 - Tabs of sheets that were never set up (no entities, no viewports) are hidden; `layouts-loaded` still lists them.
 - When the tabs do not fit, a ☰ button with the list of all layouts appears on the left. The strip scrolls with the mouse wheel, and the active tab is always brought into view.
-- On a sheet, picking, rectangle selection, snapping and measurements work on the sheet's own entities, in sheet units. The model inside viewports is display-only.
+- On a sheet, picking, rectangle selection and snapping work both on the sheet's own entities and on the model seen through its viewports. Measurements are in sheet units, also inside viewports: they are not converted by the viewport scale.
 - The layer panel controls the sheet and its viewports together.
 
 See the [dxf-render README](https://github.com/arbaev/dxf-kit/tree/main/packages/dxf-render#layouts-paper-space) for the engine API and the current limits.
