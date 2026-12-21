@@ -80,6 +80,12 @@ export interface RenderContext extends ColorContext, LinetypeContext {
   originOffset?: { x: number; y: number; z: number }; // Subtracted from coords for Float32 precision
 }
 
+/** The part of the context that text layout needs */
+export type TextLayoutContext = Pick<
+  RenderContext,
+  "layers" | "blockColor" | "font" | "serifFont" | "styles" | "defaultTextHeight" | "mirrText"
+>;
+
 /** @deprecated Use RenderContext instead */
 export type EntityColorContext = RenderContext;
 

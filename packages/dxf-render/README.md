@@ -272,6 +272,8 @@ const dxf = parseDxf(dxfText);
 // 1. Per-entity bounding boxes (expands INSERTs, ATTRIBs, OCS).
 //    Each entry also exposes `worldMatrix` (composed parent-INSERT × OCS)
 //    and INSERT aggregates expose `childIds` listing all child pick ids.
+//    Text boxes are measured with the drawing's fonts: build the index after
+//    rendering, and pass `{ font }` if you render with your own one.
 const pickingIndex = buildPickingIndex(dxf);
 
 // 2. Invisible THREE.Group of BoxGeometry meshes — one per entity.

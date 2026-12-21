@@ -13,6 +13,7 @@ import {
   type DxfEntity,
   type PickingEntry,
   type PickingIndex,
+  type PickingIndexOptions,
   type EntityAssociation,
 } from "dxf-render";
 import { screenToWorldPoint, worldPerPixel } from "./pointerTool";
@@ -42,6 +43,8 @@ export interface PickingController {
     dxf: DxfData,
     scene: THREE.Scene,
     originOffset: { x: number; y: number; z: number },
+    /** `font` — the one the drawing is rendered with, when it is not the built-in one */
+    options?: PickingIndexOptions,
   ) => void;
   removePickingData: (scene: THREE.Scene | null) => void;
   attach: (
@@ -94,10 +97,11 @@ export function createPickingController(): PickingController {
     dxf: DxfData,
     scene: THREE.Scene,
     offset: { x: number; y: number; z: number },
+    options?: PickingIndexOptions,
   ): void => {
     removePickingData(scene);
     originOffset = offset;
-    pickingIndex = buildPickingIndex(dxf);
+    pickingIndex = buildPickingIndex(dxf, options);
     entityIndex = buildEntityIndex(dxf);
     associations = buildAssociations(dxf);
     associationsByHandle = indexAssociationsByHandle(associations);

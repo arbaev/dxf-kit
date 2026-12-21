@@ -606,6 +606,7 @@ const {
   getScene,
   getControls,
   getOriginOffset,
+  getFont,
   render: renderScene,
 } = useDXFRenderer();
 
@@ -641,7 +642,7 @@ const setupPickingForDxf = (dxf: DxfData): void => {
   if (!scene) return;
   const oo = getOriginOffset();
   const offset = { x: oo.x, y: oo.y, z: oo.z };
-  picking.installPickingData(dxf, scene, offset);
+  picking.installPickingData(dxf, scene, offset, { font: getFont() });
   highlightCtl.init(scene, offset, props.highlightColor);
   const entityIdx = picking.getEntityIndex();
   const pickingIdx = picking.getPickingIndex();

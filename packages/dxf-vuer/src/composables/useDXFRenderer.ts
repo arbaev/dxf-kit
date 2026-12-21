@@ -14,7 +14,7 @@ import {
   SCENE_BG_COLOR,
   SCENE_BG_COLOR_DARK,
 } from "dxf-render";
-import type { DxfData, MaterialCacheStore } from "dxf-render";
+import type { DxfData, MaterialCacheStore, PickingIndexOptions } from "dxf-render";
 import { useThreeScene, type ThreeJSOptions } from "./useThreeScene";
 
 /** A drawing tab ready to be shown: the model or a sheet. */
@@ -33,6 +33,8 @@ interface LoadedDrawing {
   model: Awaited<ReturnType<typeof createThreeObjectsFromDXF>>;
   modelView: DrawingView;
   sheets: Map<string, DrawingView>;
+  /** The font its text is drawn with */
+  font: PickingIndexOptions["font"];
 }
 
 /** Mutable internal state for the renderer composable. */
@@ -258,7 +260,7 @@ export function useDXFRenderer() {
     }
 
     const modelView: DrawingView = { group: result.group, originOffset, box };
-    state.drawing = { dxf: toRaw(dxf), model: result, modelView, sheets: new Map() };
+    state.drawing = { dxf: toRaw(dxf), model: result, modelView, sheets: new Map(), font };
     showView(modelView);
 
     if (result.warnings) {
@@ -363,6 +365,8 @@ export function useDXFRenderer() {
 
   const getOriginOffset = () => state.originOffset;
 
+  const getFont = () => state.drawing?.font;
+
   const cleanup = () => {
     terminateParserWorker();
     // Remove listener before cleaning up controls
@@ -408,6 +412,7 @@ export function useDXFRenderer() {
     getScene,
     getControls,
     getOriginOffset,
+    getFont,
     render,
   };
 }

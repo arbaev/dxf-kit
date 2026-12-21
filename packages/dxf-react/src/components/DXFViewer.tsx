@@ -661,7 +661,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       if (!scene) return;
       const oo = rendererCtrl.getOriginOffset();
       const offset = { x: oo.x, y: oo.y, z: oo.z };
-      picking.installPickingData(dxf, scene, offset);
+      picking.installPickingData(dxf, scene, offset, { font: rendererCtrl.getFont() });
       highlightCtl.init(scene, offset, propsRef.current.highlightColor ?? "#ffaa00");
       const entityIdx = picking.getEntityIndex();
       const pickingIdx = picking.getPickingIndex();

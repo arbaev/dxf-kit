@@ -875,7 +875,7 @@ export class DxfViewerElement extends LitElement {
     if (!scene) return;
     const oo = this._renderer.getOriginOffset();
     const offset = { x: oo.x, y: oo.y, z: oo.z };
-    this._picking.installPickingData(dxf, scene, offset);
+    this._picking.installPickingData(dxf, scene, offset, { font: this._renderer.getFont() });
     this._highlight.init(scene, offset, this.highlightColor);
     const entityIdx = this._picking.getEntityIndex();
     const pickingIdx = this._picking.getPickingIndex();

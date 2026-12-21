@@ -13,7 +13,7 @@ import {
   SCENE_BG_COLOR,
   SCENE_BG_COLOR_DARK,
 } from "dxf-render";
-import type { DxfData, MaterialCacheStore } from "dxf-render";
+import type { DxfData, MaterialCacheStore, PickingIndexOptions } from "dxf-render";
 import type { ThreeJSOptions, ThreeSceneController } from "./three-scene";
 
 export interface DebugInfo {
@@ -39,6 +39,8 @@ interface LoadedDrawing {
   model: Awaited<ReturnType<typeof createThreeObjectsFromDXF>>;
   modelView: DrawingView;
   sheets: Map<string, DrawingView>;
+  /** The font its text is drawn with */
+  font: PickingIndexOptions["font"];
 }
 
 /** Mutable internal state for the renderer controller. */
@@ -78,6 +80,8 @@ export interface DXFRendererController {
   getScene: ThreeSceneController["getScene"];
   getControls: ThreeSceneController["getControls"];
   getOriginOffset: () => THREE.Vector3;
+  /** The font the loaded drawing's text is drawn with. */
+  getFont: () => PickingIndexOptions["font"];
   render: () => void;
 }
 
@@ -304,7 +308,7 @@ export function createDXFRendererController(
     }
 
     const modelView: DrawingView = { group: result.group, originOffset, box };
-    state.drawing = { dxf, model: result, modelView, sheets: new Map() };
+    state.drawing = { dxf, model: result, modelView, sheets: new Map(), font };
     showView(modelView);
 
     if (result.warnings) {
@@ -409,6 +413,8 @@ export function createDXFRendererController(
 
   const getOriginOffset = () => state.originOffset;
 
+  const getFont = () => state.drawing?.font;
+
   const cleanup = () => {
     terminateParserWorker();
     // Remove listener before cleaning up controls
@@ -447,6 +453,7 @@ export function createDXFRendererController(
     getScene: three.getScene,
     getControls: three.getControls,
     getOriginOffset,
+    getFont,
     render,
   };
 }

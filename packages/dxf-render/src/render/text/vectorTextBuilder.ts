@@ -1,6 +1,5 @@
 import type { Font, Glyph } from "opentype.js";
 import { getTriangulatedGlyph, type GlyphData } from "./glyphCache";
-import type { GeometryCollector } from "../mergeCollectors";
 import type { MTextLine, MTextRun } from "./mtextParser";
 import { cleanDimensionMText } from "../dimensions";
 import { classifyFont } from "./fontClassifier";
@@ -23,6 +22,14 @@ export const enum VAlign {
   TOP = 3,
 }
 
+/** Where laid-out text goes: `GeometryCollector` draws it, `TextBounds` measures it. */
+export interface TextSink {
+  addOverlayMesh(layer: string, color: string, positions: number[], indices: number[]): void;
+  addLineSegments(layer: string, color: string, data: number[]): void;
+  /** When present, gets the corners of every text run instead of its geometry. */
+  addTextPoint?(x: number, y: number, z: number): void;
+}
+
 interface TextMetrics {
   glyphs: Glyph[];
   glyphData: (GlyphData | null)[];
@@ -30,6 +37,8 @@ interface TextMetrics {
   totalAdvance: number;
   /** Visual bounding box in font units */
   bounds: { xMin: number; xMax: number; yMin: number; yMax: number };
+  /** No glyph has an outline (spaces only) */
+  isBlank: boolean;
 }
 
 /** Cache for measureText results keyed by "fontFamily::text" */
@@ -93,6 +102,7 @@ function measureText(font: Font, text: string): TextMetrics {
     glyphData: glyphDataArr,
     totalAdvance,
     bounds: { xMin, xMax, yMin, yMax },
+    isBlank: !hasVisibleGlyphs,
   };
   measureTextCache.set(cacheKey, result);
   return result;
@@ -116,7 +126,7 @@ export function measureTextWidth(
 // ── Parameter interfaces ──────────────────────────────────────────────
 
 export interface TextParams {
-  collector: GeometryCollector;
+  collector: TextSink;
   layer: string;
   color: string;
   font: Font;
@@ -141,7 +151,7 @@ export interface TextParams {
 }
 
 export interface MTextParams {
-  collector: GeometryCollector;
+  collector: TextSink;
   layer: string;
   color: string;
   font: Font;
@@ -162,7 +172,7 @@ export interface MTextParams {
 }
 
 export interface DimensionTextParams {
-  collector: GeometryCollector;
+  collector: TextSink;
   layer: string;
   color: string;
   font: Font;
@@ -290,6 +300,35 @@ export function addTextToCollector(p: TextParams): void {
   // Oblique angle shear: obliqueAngle (degrees) > faux italic > none
   const shear = obliqueAngle ? Math.tan((obliqueAngle * Math.PI) / 180) : (italic ? ITALIC_SLANT : 0);
 
+  if (collector.addTextPoint) {
+    // Underlined spaces are a drawn blank to fill in; plain spaces are nothing
+    if (m.isBlank && !p.underline && !p.overline && !p.strikethrough) return;
+    // At least from the baseline to the cap height, so that a dash is as tall as a letter
+    const yBottom = Math.min(0, m.bounds.yMin) - originY;
+    const yTop = Math.max(capRatio, m.bounds.yMax) - originY;
+    const xLeft = m.bounds.xMin - originX;
+    const xRight = m.bounds.xMax - originX + (bold ? BOLD_OFFSET : 0);
+    for (const y of [yBottom, yTop]) {
+      for (const x of [xLeft, xRight]) {
+        const localX = (x + y * shear) * scaleX;
+        const localY = y * scaleY;
+        const wx = posX + localX * cos - localY * sin;
+        const wy = posY + localX * sin + localY * cos;
+        const t = transform;
+        if (t) {
+          collector.addTextPoint(
+            t[0] * wx + t[4] * wy + t[8] * posZ + t[12],
+            t[1] * wx + t[5] * wy + t[9] * posZ + t[13],
+            t[2] * wx + t[6] * wy + t[10] * posZ + t[14],
+          );
+        } else {
+          collector.addTextPoint(wx, wy, posZ);
+        }
+      }
+    }
+    return;
+  }
+
   // Emit glyphs into collector
   let xCursor = 0; // normalized advance cursor (unitsPerEm = 1)
   const allPositions: number[] = [];
@@ -392,7 +431,7 @@ export function addTextToCollector(p: TextParams): void {
  * Applies the same scaling, rotation and transform as the parent text run.
  */
 function emitTextDecoration(
-  collector: GeometryCollector,
+  collector: TextSink,
   layer: string,
   color: string,
   m: TextMetrics,
@@ -623,7 +662,7 @@ function splitRunsByTab(runs: MTextRun[]): MTextRun[][] {
 }
 
 interface StackedTextParams {
-  collector: GeometryCollector;
+  collector: TextSink;
   layer: string;
   color: string;
   font: Font;
@@ -756,7 +795,7 @@ function emitMTextLine(
   font: Font,
   serifFont: Font | undefined,
   defaultHeight: number,
-  collector: GeometryCollector,
+  collector: TextSink,
   layer: string,
   posX: number,
   posY: number,

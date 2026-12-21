@@ -25,8 +25,8 @@ export function usePicking() {
       },
     });
 
-  const installPickingData: PickingController["installPickingData"] = (dxf, scene, offset) => {
-    controller.installPickingData(dxf, scene, offset);
+  const installPickingData: PickingController["installPickingData"] = (...args) => {
+    controller.installPickingData(...args);
     hovered.value = null;
   };
 

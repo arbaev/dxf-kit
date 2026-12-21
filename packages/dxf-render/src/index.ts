@@ -22,7 +22,12 @@ export { MaterialCacheStore } from "./render/materialCache";
 export { computePolylinePoints } from "./render/collectors";
 
 // Picking
-export { buildPickingIndex, type PickingIndex, type PickingEntry } from "./render/pickingIndex";
+export {
+  buildPickingIndex,
+  type PickingIndex,
+  type PickingEntry,
+  type PickingIndexOptions,
+} from "./render/pickingIndex";
 export {
   createPickingGroup,
   disposePickingGroup,
