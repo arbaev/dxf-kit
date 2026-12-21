@@ -33,7 +33,7 @@ import { getVisibleViewports } from "@/utils/layouts";
 import { getFrozenLayerNames, getViewportMatrix, getViewportRect } from "./viewportTransform";
 import { buildOcsMatrix } from "@/utils/ocsTransform";
 import { degreesToRadians, type TextLayoutContext } from "./primitives";
-import { createTextContext, measureTextEntity } from "./text/textBounds";
+import { createTextContext, measureTextEntity, type TextCorners } from "./text/textBounds";
 
 const MAX_RECURSION_DEPTH = 10;
 
@@ -46,6 +46,12 @@ export interface PickingEntry {
   layer: string;
   /** Axis-aligned bounding box in world coordinates (after OCS + INSERT transforms) */
   bbox: THREE.Box3;
+  /**
+   * For text only (TEXT, MTEXT, ATTRIB, ATTDEF): the corners of the rectangle around it,
+   * turned with the text, in order around it. `bbox` is the axis-aligned box of these, so
+   * it is larger than slanted text. Not cut by `clipBox`.
+   */
+  corners?: TextCorners;
   /**
    * Composed local→world transform (parent INSERT chain × OCS). `undefined`
    * for top-level entities with no OCS. Consumers that need to project local
@@ -160,15 +166,20 @@ function addViewportEntries(dxf: DxfData, out: PickingEntry[], options: PickingI
 
       const id = entry.id + suffix;
       visibleIds.add(id);
+      const corners = entry.corners?.map((c) => c.clone().applyMatrix4(matrix)) as TextCorners | undefined;
+      const bbox = corners
+        ? new THREE.Box3().setFromPoints(corners)
+        : entry.bbox.clone().applyMatrix4(matrix);
       out.push({
         ...entry,
         id,
-        bbox: entry.bbox.clone().applyMatrix4(matrix).intersect(clipBox),
+        bbox: bbox.intersect(clipBox),
         worldMatrix: entry.worldMatrix
           ? new THREE.Matrix4().multiplyMatrices(matrix, entry.worldMatrix)
           : matrix,
         clipBox,
         ...(childIds && { childIds }),
+        ...(corners && { corners }),
       });
     }
   });
@@ -233,15 +244,18 @@ function collectEntry(
   const worldMatrix = composeMatrices(parentMatrix, ocs);
   const isText = isTextEntity(entity) || isAttdefEntity(entity) || isAttribEntity(entity);
   // Text is measured in place: its layout applies the OCS itself
-  const worldBox = isText
+  const corners = isText
     ? measureTextEntity(entity, ctx.getTextContext(), parentMatrix ?? undefined)
-    : computeLocalBBox(entity);
+    : null;
+  if (isText && !corners) return;
+  const worldBox = corners ? new THREE.Box3().setFromPoints(corners) : computeLocalBBox(entity);
   if (!worldBox || worldBox.isEmpty()) return;
   if (!isText && worldMatrix) worldBox.applyMatrix4(worldMatrix);
 
   const id = ctx.instancePath ? `${handle}@${ctx.instancePath}` : handle;
   const entry: PickingEntry = { id, handle, type: entity.type, layer, bbox: worldBox };
   if (worldMatrix) entry.worldMatrix = worldMatrix;
+  if (corners) entry.corners = corners;
   out.push(entry);
 }
 

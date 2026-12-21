@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import * as THREE from "three";
 import type { DxfData, DxfTextEntity } from "@/types/dxf";
+import { getLayoutData } from "@/utils/layouts";
 import { createThreeObjectsFromDXF } from "../createDXFScene";
 import { buildPickingIndex, type PickingIndexOptions } from "../pickingIndex";
 import { loadDefaultFont, loadSerifFont } from "../text/fontManager";
@@ -94,5 +95,55 @@ describe("text boxes in the picking index", () => {
     } as unknown as DxfData;
     const drawn = await drawnBox(dxf);
     expect(pickBox(dxf).max.x).toBeCloseTo(drawn.max.x, 3);
+  });
+
+  describe("corners of the turned rectangle", () => {
+    const round = (entry: { corners?: THREE.Vector3[] }) =>
+      entry.corners!.map((c) => [Math.round(c.x), Math.round(c.y)]);
+    const sides = ([a, b, c]: THREE.Vector3[]) => [a.distanceTo(b), b.distanceTo(c)];
+    const entryOf = (dxf: object) => buildPickingIndex(dxf as DxfData).byHandle.get("T")![0];
+
+    it("keep the size of the text at any angle", () => {
+      const straight = sides(entryOf({ entities: [text({})] }).corners!);
+      for (const rotation of [30, 45, 90, 200]) {
+        const { corners, bbox } = entryOf({ entities: [text({ rotation })] });
+        expect(sides(corners!)[0]).toBeCloseTo(straight[0]);
+        expect(sides(corners!)[1]).toBeCloseTo(straight[1]);
+        const angle = Math.atan2(corners![1].y - corners![0].y, corners![1].x - corners![0].x);
+        expect(Math.cos(angle - (rotation * Math.PI) / 180)).toBeCloseTo(1);
+        expect(bbox).toEqual(new THREE.Box3().setFromPoints(corners!));
+      }
+    });
+
+    it("cover all lines of a slanted MTEXT", () => {
+      const one = sides(entryOf({ entities: [mtext({ rotation: 30 })] }).corners!);
+      const two = sides(entryOf({ entities: [mtext({ rotation: 30, text: "STORAGE\\PSTORAGE" })] }).corners!);
+      expect(two[0]).toBeCloseTo(one[0]);
+      expect(two[1]).toBeCloseTo(one[1] + (10 * 5) / 3);
+    });
+
+    it("turn with a block and with a sheet's viewport", () => {
+      const inBlock = entryOf({
+        entities: [{ type: "INSERT", handle: "I", name: "B", position: { x: 0, y: 0 }, rotation: 45 }],
+        blocks: { B: { entities: [text({ startPoint: { x: 0, y: 0 } })] } },
+      });
+      const [a, b] = inBlock.corners!;
+      expect(b.x - a.x).toBeGreaterThan(10);
+      expect(b.y - a.y).toBeCloseTo(b.x - a.x);
+
+      const sheet = getLayoutData(
+        {
+          entities: [
+            text({ startPoint: { x: 0, y: 0 } }),
+            {
+              type: "VIEWPORT", handle: "V", inPaperSpace: true, viewportId: 2, status: 2, viewTwist: 45,
+              center: { x: 0, y: 0, z: 0 }, width: 400, height: 400, viewCenter: { x: 0, y: 0 }, viewHeight: 400,
+            },
+          ],
+        } as unknown as DxfData,
+        "Layout1",
+      )!;
+      expect(round(entryOf(sheet))).toEqual(round(inBlock));
+    });
   });
 });

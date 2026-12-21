@@ -45,6 +45,23 @@ describe("pickEntryAt", () => {
     expect(pickEntryAt([big, small], { x: 50, y: 50 }, 1)?.id).toBe("SMALL");
   });
 
+  it("tests slanted text in its own rectangle", () => {
+    // 10 x 1 at 45 degrees; its bbox is a 7.8 x 7.8 square
+    const k = Math.SQRT1_2;
+    const slanted: PickingEntry = {
+      ...entry("T", "TEXT", [-k, 0, 10 * k, 11 * k]),
+      corners: [[0, 0], [10, 0], [10, 1], [0, 1]].map(
+        ([x, y]) => new THREE.Vector3((x - y) * k, (x + y) * k, 0),
+      ) as PickingEntry["corners"],
+    };
+    expect(pickEntryAt([slanted], { x: 3.2, y: 3.8 }, 0.1)?.id).toBe("T");
+    expect(pickEntryAt([slanted], { x: 6, y: 1 }, 0.1)).toBeNull();
+    expect(pickEntryAt([slanted], { x: 0, y: 6 }, 0.1)).toBeNull();
+    // Another text in the empty corner of the bbox gets the click, whatever its size
+    const other = entry("O", "TEXT", [2, 0, 40, 2]);
+    expect(pickEntryAt([slanted, other], { x: 6, y: 1 }, 0.1)?.id).toBe("O");
+  });
+
   it("skips hidden layers", () => {
     const hidden = entry("H", "TEXT", [0, 0, 10, 10], "OFF");
     const shown = entry("S", "HATCH", [0, 0, 10, 10], "ON");

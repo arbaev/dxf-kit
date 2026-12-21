@@ -19,4 +19,16 @@ describe("createPickingGroup", () => {
   it("widens them to the given size", () => {
     expect(heightOf(createPickingGroup(index, undefined, 0.02))).toBeCloseTo(0.02);
   });
+
+  it("turns the box of slanted text with it", () => {
+    const text = { type: "TEXT", handle: "1", text: "STORAGE", height: 1, rotation: 30, startPoint: { x: 5, y: 5 } };
+    const textIndex = buildPickingIndex({ entities: [text] } as unknown as DxfData);
+    const mesh = createPickingGroup(textIndex, undefined, 0).children[0];
+    expect(mesh.rotation.z).toBeCloseTo(Math.PI / 6);
+    mesh.updateMatrixWorld();
+    const box = new THREE.Box3().setFromObject(mesh, true);
+    const { bbox } = textIndex.entries[0];
+    expect(box.min.x).toBeCloseTo(bbox.min.x);
+    expect(box.max.y).toBeCloseTo(bbox.max.y);
+  });
 });

@@ -22,7 +22,7 @@ export interface FindInRectOptions {
    * Selection semantics:
    * - `"window"` — entry's bbox must lie **fully inside** the rectangle.
    * - `"crossing"` — entry's bbox must **overlap** the rectangle (any
-   *   intersection counts).
+   *   intersection counts). For slanted text, its turned rectangle must.
    *
    * Defaults to `"crossing"`, which matches the more permissive
    * AutoCAD right-to-left drag.
@@ -93,13 +93,33 @@ export function findEntriesInRect(
         bb.max.x >= rect.minX &&
         bb.min.x <= rect.maxX &&
         bb.max.y >= rect.minY &&
-        bb.min.y <= rect.maxY
+        bb.min.y <= rect.maxY &&
+        (!entry.corners || cornersMeetRect(entry.corners, rect))
       ) {
         out.push(entry);
       }
     }
   }
   return out;
+}
+
+/**
+ * Whether a turned text rectangle meets the axis-aligned one, given that their bounding
+ * boxes overlap: they are apart only if a side of the text separates them.
+ */
+function cornersMeetRect(corners: NonNullable<PickingEntry["corners"]>, rect: WorldRect): boolean {
+  const [a, b, , d] = corners;
+  for (const end of [b, d]) {
+    const ex = end.x - a.x;
+    const ey = end.y - a.y;
+    const x0 = (rect.minX - a.x) * ex;
+    const x1 = (rect.maxX - a.x) * ex;
+    const y0 = (rect.minY - a.y) * ey;
+    const y1 = (rect.maxY - a.y) * ey;
+    if (Math.max(x0, x1) + Math.max(y0, y1) < 0) return false;
+    if (Math.min(x0, x1) + Math.min(y0, y1) > ex * ex + ey * ey) return false;
+  }
+  return true;
 }
 
 /**

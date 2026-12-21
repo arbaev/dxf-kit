@@ -308,19 +308,31 @@ export function pickEntryAt(
 
   for (const entry of entries) {
     const { min, max } = entry.bbox;
-    const width = Math.max(max.x - min.x, minSize);
-    const height = Math.max(max.y - min.y, minSize);
-    if (Math.abs(point.x - (min.x + max.x) / 2) > width / 2) continue;
-    if (Math.abs(point.y - (min.y + max.y) / 2) > height / 2) continue;
+    // Size of the box and distance from its center to the point, along its sides
+    let width = max.x - min.x;
+    let height = max.y - min.y;
+    let dx = Math.abs(point.x - (min.x + max.x) / 2);
+    let dy = Math.abs(point.y - (min.y + max.y) / 2);
+    if (dx > Math.max(width, minSize) / 2 || dy > Math.max(height, minSize) / 2) continue;
     // Entities you can't see shouldn't be pickable
     if (visibleLayers && !visibleLayers.has(entry.layer)) continue;
 
+    if (entry.corners) {
+      // Text: the same test in its own, turned rectangle
+      const [a, b, c] = entry.corners;
+      const px = point.x - (a.x + c.x) / 2;
+      const py = point.y - (a.y + c.y) / 2;
+      width = Math.hypot(b.x - a.x, b.y - a.y);
+      height = Math.hypot(c.x - b.x, c.y - b.y);
+      dx = Math.abs(px * (b.x - a.x) + py * (b.y - a.y)) / (width || 1);
+      dy = Math.abs(px * (c.x - b.x) + py * (c.y - b.y)) / (height || 1);
+      if (dx > Math.max(width, minSize) / 2 || dy > Math.max(height, minSize) / 2) continue;
+    }
+
     const priority = typePriorityOf(entry.type);
     if (priority > bestPriority) continue;
-    const near =
-      priority === ANNOTATION_PRIORITY &&
-      (point.x < min.x || point.x > max.x || point.y < min.y || point.y > max.y);
-    const area = width * height;
+    const near = priority === ANNOTATION_PRIORITY && (dx > width / 2 || dy > height / 2);
+    const area = Math.max(width, minSize) * Math.max(height, minSize);
     if (
       priority < bestPriority ||
       (near === bestNear ? area < bestArea : bestNear)

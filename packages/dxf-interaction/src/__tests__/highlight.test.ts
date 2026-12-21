@@ -31,3 +31,22 @@ describe("highlight of a model entity on a sheet", () => {
     expect(box.max.x).toBeCloseTo(120);
   });
 });
+
+describe("highlight of slanted text", () => {
+  it("draws the rectangle turned with the text", () => {
+    const text = { type: "TEXT", handle: "T", text: "STORAGE", height: 1, rotation: 45, startPoint: { x: 0, y: 0 } };
+    const dxf = { entities: [text] } as unknown as DxfData;
+    const index = buildPickingIndex(dxf);
+    const scene = new THREE.Scene();
+    const highlight = createHighlightController();
+    highlight.init(scene, { x: 0, y: 0, z: 0 }, "#ff0000");
+    highlight.installHighlightData(buildEntityIndex(dxf), index);
+
+    highlight.highlight(index.entries);
+
+    const line = scene.children[0].children[0] as THREE.Line;
+    const { array, count } = line.geometry.getAttribute("position");
+    expect(count).toBe(5);
+    expect(array[4] - array[1]).toBeCloseTo(array[3] - array[0]);
+  });
+});

@@ -47,6 +47,14 @@ export function createPickingGroup(
     entry.bbox.getSize(size);
     const center = new THREE.Vector3();
     entry.bbox.getCenter(center);
+    let rotation = 0;
+    if (entry.corners) {
+      // Text: a box turned with it
+      const [a, b, c] = entry.corners;
+      size.set(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - b.x, c.y - b.y), 0);
+      center.addVectors(a, c).multiplyScalar(0.5);
+      rotation = Math.atan2(b.y - a.y, b.x - a.x);
+    }
 
     // Inflate degenerate dimensions (lines, points, flat shapes) so the
     // bbox actually has volume to intersect.
@@ -57,6 +65,7 @@ export function createPickingGroup(
     const geo = new THREE.BoxGeometry(sx, sy, sz);
     const mesh = new THREE.Mesh(geo, material);
     mesh.position.set(center.x - ox, center.y - oy, center.z - oz);
+    mesh.rotation.z = rotation;
     mesh.frustumCulled = false;
     mesh.userData.pickId = entry.id;
     mesh.userData.handle = entry.handle;

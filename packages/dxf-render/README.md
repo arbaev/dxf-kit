@@ -274,6 +274,8 @@ const dxf = parseDxf(dxfText);
 //    and INSERT aggregates expose `childIds` listing all child pick ids.
 //    Text boxes are measured with the drawing's fonts: build the index after
 //    rendering, and pass `{ font }` if you render with your own one.
+//    Text entries also have `corners`: the four corners of the rectangle turned
+//    with the text (`bbox` is always axis-aligned).
 const pickingIndex = buildPickingIndex(dxf);
 
 // 2. Invisible THREE.Group of BoxGeometry meshes — one per entity.
@@ -345,7 +347,7 @@ const geom: HighlightGeometry = buildHighlightGeometry(entity, entry.worldMatrix
 
 if (geom.fallbackToBBox) {
   // No precise outline available (TEXT, MTEXT, ATTRIB, ATTDEF, DIMENSION,
-  // POINT, INSERT) — draw the entry's bbox edges instead.
+  // POINT, INSERT) — draw the entry's `corners` (text) or bbox edges instead.
 } else {
   for (const polyline of geom.polylines) {
     // Each polyline is a connected sequence of world-space points, ready
@@ -430,7 +432,8 @@ const rect: WorldRect = {
   maxY: 600,
 };
 
-// AutoCAD convention: window = bbox fully inside, crossing = bbox overlaps.
+// AutoCAD convention: window = bbox fully inside, crossing = bbox overlaps
+// (for slanted text, its turned rectangle).
 const entries = findEntriesInRect(pickingIndex, rect, { mode: "crossing" });
 for (const entry of entries) {
   console.log(entry.handle, entry.type, entry.layer);
