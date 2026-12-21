@@ -201,6 +201,34 @@ describe("buildPickingIndex", () => {
     expect(insertBox.max.x).toBe(104);
   });
 
+  it("takes the INSERT scale as is when block units differ from the drawing units", () => {
+    const child: DxfLineEntity = {
+      type: "LINE",
+      handle: "C1",
+      vertices: [{ x: 0, y: 0 }, { x: 2, y: 1 }],
+    };
+    // A metre block in a millimetre drawing: CAD has already stored the ratio in the scale
+    const insert: DxfInsertEntity = {
+      type: "INSERT",
+      handle: "I1",
+      name: "B",
+      position: { x: 0, y: 0 },
+      xScale: 1000,
+      yScale: 1000,
+    };
+    const dxf = {
+      header: { $INSUNITS: 4 },
+      entities: [insert],
+      blocks: { B: { entities: [child] } },
+      tables: { blockRecord: { blockRecords: { B: { name: "B", units: 6 } } } },
+    } as unknown as DxfData;
+
+    const { bbox } = buildPickingIndex(dxf).byHandle.get("I1")![0];
+
+    expect(bbox.max.x).toBeCloseTo(2000);
+    expect(bbox.max.y).toBeCloseTo(1000);
+  });
+
   it("indexes ATTRIB entries on INSERT", () => {
     const attrib: DxfAttribEntity = {
       type: "ATTRIB",

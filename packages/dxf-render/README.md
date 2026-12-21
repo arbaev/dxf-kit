@@ -269,7 +269,7 @@ import {
 
 const dxf = parseDxf(dxfText);
 
-// 1. Per-entity bounding boxes (expands INSERTs, ATTRIBs, $INSUNITS, OCS).
+// 1. Per-entity bounding boxes (expands INSERTs, ATTRIBs, OCS).
 //    Each entry also exposes `worldMatrix` (composed parent-INSERT × OCS)
 //    and INSERT aggregates expose `childIds` listing all child pick ids.
 const pickingIndex = buildPickingIndex(dxf);
@@ -665,7 +665,7 @@ import {
 - `resolveEntityColor()` — resolve entity color with full priority chain
 - `resolveEntityLinetype()` — resolve entity linetype
 - `collectDXFStatistics()` — collect file statistics
-- `getInsUnitsScale()` — unit conversion factor
+- `getInsUnitsScale(drawingUnits, blockUnits)` — unit conversion factor for inserting a new block. Do not apply it to INSERT entities read from a file: their scale already includes it
 
 Geometry-measurement helpers (`measureDistance`, `measureArea`, …) have their own section above — see [Measurements](#measurements).
 

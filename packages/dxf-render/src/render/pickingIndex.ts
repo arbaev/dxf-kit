@@ -29,7 +29,6 @@ import {
   isInsertEntity,
 } from "@/types/dxf";
 import { buildOcsMatrix } from "@/utils/ocsTransform";
-import { getInsUnitsScale } from "@/utils/insUnitsScale";
 import { degreesToRadians } from "./primitives";
 
 const MAX_RECURSION_DEPTH = 10;
@@ -188,11 +187,6 @@ function expandInsert(
   const colSpacing = insert.columnSpacing ?? 0;
   const rowSpacing = insert.rowSpacing ?? 0;
 
-  const drawingUnits = dxf.header?.$INSUNITS ?? 0;
-  const blockRecord = dxf.tables?.blockRecord;
-  const blockUnits = blockRecord?.blockRecords?.[insert.name]?.units ?? 0;
-  const unitScale = getInsUnitsScale(drawingUnits, blockUnits);
-
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const pos = insert.position;
@@ -207,9 +201,9 @@ function expandInsert(
           insert.rotation ? degreesToRadians(insert.rotation) : 0,
         ),
         new THREE.Vector3(
-          (insert.xScale ?? 1) * unitScale,
-          (insert.yScale ?? 1) * unitScale,
-          (insert.zScale ?? 1) * unitScale,
+          insert.xScale ?? 1,
+          insert.yScale ?? 1,
+          insert.zScale ?? 1,
         ),
       );
 

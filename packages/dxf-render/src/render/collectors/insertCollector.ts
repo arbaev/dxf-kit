@@ -3,7 +3,6 @@ import type { DxfEntity, DxfData, DxfAttribEntity } from "@/types/dxf";
 import { isInsertEntity, isTextEntity, isDimensionEntity } from "@/types/dxf";
 import { resolveEntityColor } from "@/utils/colorResolver";
 import { buildOcsMatrix, transformOcsPoint } from "@/utils/ocsTransform";
-import { getInsUnitsScale } from "@/utils/insUnitsScale";
 import { type RenderContext, degreesToRadians } from "../primitives";
 import type { GeometryCollector } from "../mergeCollectors";
 import {
@@ -266,12 +265,8 @@ export async function collectInsertEntity(
   // Compute INSERT transform matrix: position + rotation + scale + array offset
   const pos = insertEntity.position;
 
-  // Auto-scale blocks by $INSUNITS vs BLOCK_RECORD units
-  const drawingUnits = dxf.header?.$INSUNITS ?? 0;
-  const blockRecord = dxf.tables?.blockRecord;
-  const blockUnits = (blockRecord as { blockRecords?: Record<string, { units: number }> })?.blockRecords?.[insertEntity.name]?.units ?? 0;
-  const unitScale = getInsUnitsScale(drawingUnits, blockUnits);
-
+  // The scale in the file is final: CAD applies the $INSUNITS / block units ratio once,
+  // when the block is inserted, and stores the result
   const insertMatrix = new THREE.Matrix4().compose(
     new THREE.Vector3(
       pos.x + col * colSpacing,
@@ -283,9 +278,9 @@ export async function collectInsertEntity(
       insertEntity.rotation ? degreesToRadians(insertEntity.rotation) : 0,
     ),
     new THREE.Vector3(
-      (insertEntity.xScale || 1) * unitScale,
-      (insertEntity.yScale || 1) * unitScale,
-      (insertEntity.zScale || 1) * unitScale,
+      insertEntity.xScale || 1,
+      insertEntity.yScale || 1,
+      insertEntity.zScale || 1,
     ),
   );
 
