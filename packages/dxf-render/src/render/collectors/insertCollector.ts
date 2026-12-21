@@ -61,12 +61,14 @@ function renderAttribs(
   collector: GeometryCollector,
   insertLayer: string,
   insertColor: string,
+  /** Matrix of the block the INSERT lies in: ATTRIBs are stored in the INSERT's own space */
+  parentMatrix: THREE.Matrix4 | null,
 ): void {
   for (const attrib of attribs) {
     // Pass insertColor as blockColor: it lets ByBlock (colorIndex=0) and
     // layer "0" (ByLayer) both resolve to the parent INSERT's effective color.
     const color = resolveEntityColor(attrib, colorCtx.layers, insertColor);
-    collectAttribEntity(attrib, colorCtx, collector, insertLayer, color);
+    collectAttribEntity(attrib, colorCtx, collector, insertLayer, color, parentMatrix ?? undefined);
   }
 }
 
@@ -293,7 +295,7 @@ export async function collectInsertEntity(
 
     // Handle ATTRIBs for template path (only for first array instance)
     if (row === 0 && col === 0 && insertEntity.attribs && insertEntity.attribs.length > 0) {
-      renderAttribs(insertEntity.attribs, colorCtx, collector, insertLayer, insertColor);
+      renderAttribs(insertEntity.attribs, colorCtx, collector, insertLayer, insertColor, parentMatrix);
     }
 
     continue;
@@ -355,7 +357,7 @@ export async function collectInsertEntity(
 
   // Handle ATTRIB entities (only for first array instance)
   if (row === 0 && col === 0 && insertEntity.attribs && insertEntity.attribs.length > 0) {
-    renderAttribs(insertEntity.attribs, colorCtx, collector, insertLayer, insertColor);
+    renderAttribs(insertEntity.attribs, colorCtx, collector, insertLayer, insertColor, parentMatrix);
   }
 
   } // for col

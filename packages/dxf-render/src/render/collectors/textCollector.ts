@@ -229,7 +229,8 @@ export function collectAttribEntity(
   color: string,
   worldMatrix?: THREE.Matrix4,
 ): void {
-  if (attrib.invisible) return;
+  // Hidden by its own flag (code 70) or, in dynamic blocks, as an entity (code 60)
+  if (attrib.invisible || attrib.visible === false) return;
   const text = attrib.text;
   if (!text) return;
 
@@ -260,6 +261,8 @@ export function collectAttribEntity(
     endY = ep.y;
   }
 
+  const m = worldMatrix?.elements;
+  const isMirrored = m !== undefined && m[0] * m[5] - m[1] * m[4] < 0;
   const styleFlags = resolveStyleFlags(attrib.textStyle, colorCtx.styles);
   addTextToCollector({
     collector, layer, color,
@@ -269,11 +272,12 @@ export function collectAttribEntity(
     rotation: attrib.rotation ? degreesToRadians(attrib.rotation) : 0,
     hAlign,
     vAlign,
-    widthFactor: attrib.scale ?? styleFlags.widthFactor,
+    // In a mirrored block, mirror the text back to keep it readable ($MIRRTEXT=0)
+    widthFactor: (attrib.scale ?? styleFlags.widthFactor ?? 1) * (isMirrored && !colorCtx.mirrText ? -1 : 1),
     endPosX: endX, endPosY: endY,
     obliqueAngle: attrib.obliqueAngle,
     bold: styleFlags.bold,
     italic: styleFlags.italic,
-    transform: worldMatrix?.elements,
+    transform: m,
   });
 }
