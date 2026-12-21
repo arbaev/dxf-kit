@@ -213,7 +213,10 @@ export const buildSolidHatchShapes = (boundaryPaths: HatchBoundaryPath[], style 
   for (const bp of boundaryPaths) {
     const sp = new THREE.ShapePath();
     if (!addBoundaryPathToShapePath(sp, bp)) continue;
-    for (const shape of sp.toShapes(false)) {
+    // three r187 dropped toShapes' isCCW parameter (holes are found by nesting);
+    // older three still reads it, so call it through the legacy signature.
+    const legacy = sp as unknown as { toShapes(isCCW: boolean): THREE.Shape[] };
+    for (const shape of legacy.toShapes(false)) {
       const pts = shape.getPoints(12);
       entries.push({ shape, area: Math.abs(THREE.ShapeUtils.area(pts)), pts });
     }

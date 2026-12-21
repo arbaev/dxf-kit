@@ -78,7 +78,12 @@ function triangulateGlyph(glyph: Glyph, unitsPerEm: number): GlyphData {
   // isCCW=true: opentype.js getPath() uses screen coords (Y-down), so CW in screen
   // appears as CCW to Three.js (Y-up). Passing true tells toShapes that CCW = solid,
   // which correctly identifies outer contours as solids and inner contours as holes.
-  const shapes = shapePath.toShapes(true);
+  // three r187 dropped this parameter (holes are found by nesting, orientation is
+  // ignored); older three still reads it, so call it through the legacy signature.
+  const legacy = shapePath as unknown as {
+    toShapes(isCCW: boolean): ReturnType<ShapePath["toShapes"]>;
+  };
+  const shapes = legacy.toShapes(true);
   const positions: number[] = [];
   const indices: number[] = [];
 
