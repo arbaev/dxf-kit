@@ -405,6 +405,7 @@ import {
   decodeDxfBuffer,
   getLayouts,
   getLayoutData,
+  getModelScaleAt,
   MODEL_LAYOUT_NAME,
 } from "dxf-render";
 import { useSnap } from "../composables/useSnap";
@@ -805,11 +806,14 @@ const attachMeasurementIfReady = (): void => {
   ensureSnapData();
   const snapResolver = (raw: MeasurePoint, x: number, y: number): MeasurePoint =>
     snap.resolve(raw, x, y);
+  // On a sheet, what is measured inside a viewport is in model units
+  const modelScale = (points: MeasurePoint[]): number => getModelScaleAt(sheetDxf.value, points);
 
   measurement.attach(renderer.domElement, scene, camera, controls, getOriginOffset, render, {
     onResult: handleMeasureResult,
     onCancel: handleMeasureCancel,
     snap: snapResolver,
+    modelScale,
   });
   measurement.setColor(props.measureColor);
   measurement.setUnitsScale(measureUnitsScale.value, currentMeasureUnits.value);
@@ -818,6 +822,7 @@ const attachMeasurementIfReady = (): void => {
     onResult: handleMeasureAreaResult,
     onCancel: handleMeasureCancel,
     snap: snapResolver,
+    modelScale,
   });
   areaMeasurement.setColor(props.measureColor);
   areaMeasurement.setUnits(areaUnitScales.value);

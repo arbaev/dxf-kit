@@ -5,6 +5,7 @@ import { buildEntityIndex } from "@/utils/entityIndex";
 import { findEntriesInRect } from "@/utils/rectangleSelection";
 import { buildPickingIndex } from "../pickingIndex";
 import { findSnapPoint } from "../snapPoints";
+import { getModelScaleAt } from "../viewportTransform";
 
 const line = (handle: string, layer: string, x1: number, y1: number, x2: number, y2: number) => ({
   type: "LINE",
@@ -92,5 +93,32 @@ describe("picking the model through viewports", () => {
   it("does not add the model to the model tab itself", () => {
     const index = buildPickingIndex({ entities: [line("M1", "0", 0, 0, 1, 1)] } as unknown as DxfData);
     expect(index.entries.map((e) => e.id)).toEqual(["M1"]);
+  });
+});
+
+describe("getModelScaleAt", () => {
+  // Viewport A covers x 80..120, y 40..60
+  const a = { x: 90, y: 50 };
+  const b = { x: 110, y: 55 };
+
+  it("is the viewport's scale when it holds all the points", () => {
+    expect(getModelScaleAt(makeSheet([viewport("A", 100)]), [a, b])).toBe(10);
+    expect(getModelScaleAt(makeSheet([viewport("A", 100)]), [a, { x: 120, y: 60 }])).toBe(10);
+  });
+
+  it("is 1 on the sheet itself, across viewports and on the model", () => {
+    const sheet = makeSheet([viewport("A", 100), viewport("B", 200)]);
+    expect(getModelScaleAt(sheet, [{ x: 0, y: 0 }, { x: 5, y: 0 }])).toBe(1);
+    expect(getModelScaleAt(sheet, [a, { x: 0, y: 0 }])).toBe(1);
+    expect(getModelScaleAt(sheet, [a, { x: 200, y: 50 }])).toBe(1);
+    expect(getModelScaleAt({ entities: [] } as unknown as DxfData, [a, b])).toBe(1);
+    expect(getModelScaleAt(null, [a, b])).toBe(1);
+  });
+
+  it("takes the smallest of overlapping viewports, whatever their order", () => {
+    const detail = viewport("D", 100, { width: 30, height: 15, viewHeight: 30 });
+    expect(getModelScaleAt(makeSheet([viewport("A", 100), detail]), [a, b])).toBe(2);
+    expect(getModelScaleAt(makeSheet([detail, viewport("A", 100)]), [a, b])).toBe(2);
+    expect(getModelScaleAt(makeSheet([detail, viewport("A", 100)]), [a, { x: 119, y: 50 }])).toBe(10);
   });
 });

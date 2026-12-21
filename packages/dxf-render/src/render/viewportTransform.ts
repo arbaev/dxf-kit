@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { DxfData, DxfViewportEntity } from "@/types/dxf";
+import { getVisibleViewports } from "@/utils/layouts";
 import { buildOcsMatrix } from "@/utils/ocsTransform";
 import { degreesToRadians } from "./primitives";
 
@@ -55,6 +56,34 @@ export function getViewportRect(viewport: DxfViewportEntity, sheetOffset: Offset
     new THREE.Vector3(x - halfWidth, y - halfHeight, 0),
     new THREE.Vector3(x + halfWidth, y + halfHeight, 0),
   );
+}
+
+/**
+ * Model units per sheet unit for points of a sheet from `getLayoutData()`: multiply a
+ * length measured between them by it, an area by its square. 1 unless one viewport holds
+ * all the points; of overlapping viewports the smallest one counts. Always 1 on the model.
+ */
+export function getModelScaleAt(
+  dxf: DxfData | null | undefined,
+  points: ReadonlyArray<{ x: number; y: number }>,
+): number {
+  if (!dxf?.modelEntities || points.length === 0) return 1;
+  let scale = 1;
+  let smallest = Infinity;
+  for (const viewport of getVisibleViewports(dxf.entities)) {
+    const { center, width = 0, height = 1, viewHeight = 1 } = viewport;
+    if (width * height >= smallest) continue;
+    // Points snapped to the border belong to the viewport, whatever the rounding
+    const halfWidth = (width / 2) * (1 + 1e-6);
+    const halfHeight = (height / 2) * (1 + 1e-6);
+    const holdsAll = points.every(
+      (p) => Math.abs(p.x - center!.x) <= halfWidth && Math.abs(p.y - center!.y) <= halfHeight,
+    );
+    if (!holdsAll) continue;
+    smallest = width * height;
+    scale = viewHeight / height;
+  }
+  return scale;
 }
 
 /** Names of the layers frozen in this viewport only. */

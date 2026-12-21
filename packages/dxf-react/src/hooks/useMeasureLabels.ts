@@ -82,7 +82,7 @@ export function useMeasureLabels(opts: {
     const top = (-mid.y + 1) * 0.5 * rect.height;
     const dx = p2.x - p1.x;
     const dy = p2.y - p1.y;
-    const distance = Math.sqrt(dx * dx + dy * dy);
+    const distance = Math.sqrt(dx * dx + dy * dy) * (st.modelScale ?? 1);
     const scaled = distance * measureUnitsScale;
     return { left, top, text: formatMeasureValue(scaled, currentMeasureUnits) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -118,8 +118,9 @@ export function useMeasureLabels(opts: {
     const top = (-center.y + 1) * 0.5 * rect.height;
     const scales = areaUnitScales;
     const showArea = committed.length >= 3;
-    const areaRaw = measureArea(poly);
-    const perimeterRaw = measurePerimeter(poly);
+    const modelScale = st.modelScale ?? 1;
+    const areaRaw = measureArea(poly) * modelScale ** 2;
+    const perimeterRaw = measurePerimeter(poly) * modelScale;
     return {
       left,
       top,

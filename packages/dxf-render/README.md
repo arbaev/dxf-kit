@@ -564,6 +564,7 @@ scene.add(sheet.group); // sheet.bounds — box to fit the camera to
 ```
 
 - `getLayouts(dxf)` — tabs in order, the model first. `isActive` marks the tab the file was saved on. Works without LAYOUT objects too (falls back to `*Paper_Space*` blocks)
+- `getModelScaleAt(sheetData, points)` — model units per sheet unit where the points lie: the scale of the viewport that holds them all, otherwise 1. Multiply a length measured on the sheet by it
 - `getLayoutData(dxf, name)` — the sheet as a `DxfData` of its own, so `buildPickingIndex`, `findEntitiesByText` and the other utilities work on it unchanged. The model's entities are in `modelEntities`: the picking index holds those visible in the viewports, in sheet coordinates (`clipBox` is the viewport's rectangle), while text search covers all of them. Returns `dxf` itself for the model, `null` for an unknown name
 - `createLayoutObjects(dxf, name, { model, signal?, onProgress?, font? })` — `{ group, originOffset, bounds, warnings?, unsupportedEntities? }`. `model` is the result of `createThreeObjectsFromDXF` for the same file: viewports reuse its geometry, and `model.materials.switchTheme()` recolors the sheets as well
 

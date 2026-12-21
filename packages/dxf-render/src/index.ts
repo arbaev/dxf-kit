@@ -66,6 +66,7 @@ export {
   type FindInRectOptions,
 } from "./utils/rectangleSelection";
 export { clipPolyline } from "./utils/clipPolyline";
+export { getModelScaleAt } from "./render/viewportTransform";
 
 // Associations
 export { buildAssociations } from "./utils/buildAssociations";

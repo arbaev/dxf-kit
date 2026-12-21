@@ -584,7 +584,7 @@ function onLayoutsLoaded(list) {
 - The model opens first unless `layout` says otherwise. Sheets are built on first open and kept until another file is loaded.
 - Tabs of sheets that were never set up (no entities, no viewports) are hidden; `layouts-loaded` still lists them.
 - When the tabs do not fit, a ☰ button with the list of all layouts appears on the left. The strip scrolls with the mouse wheel, and the active tab is always brought into view.
-- On a sheet, picking, rectangle selection and snapping work both on the sheet's own entities and on the model seen through its viewports. Measurements are in sheet units, also inside viewports: they are not converted by the viewport scale.
+- On a sheet, picking, rectangle selection and snapping work both on the sheet's own entities and on the model seen through its viewports. Distances and areas measured inside one viewport are those of the model (a 10 m wall at 1:100 reads 10 m); on the sheet itself, or between viewports, they are in sheet units.
 - The layer panel controls the sheet and its viewports together.
 
 See the [dxf-render README](https://github.com/arbaev/dxf-kit/tree/main/packages/dxf-render#layouts-paper-space) for the engine API and the current limits.
@@ -785,7 +785,7 @@ interface MeasureResult {
   kind: "distance";
   p1: { x: number; y: number; z: number };  // world coords
   p2: { x: number; y: number; z: number };
-  valueRaw: number;       // distance in raw DXF units
+  valueRaw: number;       // distance in raw DXF units (of the model, if inside a sheet's viewport)
   value: number;          // distance scaled to `units`
   units: "dxf-units" | "mm" | "inch";
 }

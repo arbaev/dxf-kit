@@ -23,6 +23,7 @@ import {
   decodeDxfBuffer,
   getLayouts,
   getLayoutData,
+  getModelScaleAt,
   MODEL_LAYOUT_NAME,
   type MeasurePoint,
 } from "dxf-render";
@@ -1038,11 +1039,14 @@ export class DxfViewerElement extends LitElement {
     this._ensureSnapData();
     const snapResolver = (raw: MeasurePoint, x: number, y: number): MeasurePoint =>
       this._snap.resolve(raw, x, y);
+    // On a sheet, what is measured inside a viewport is in model units
+    const modelScale = (points: MeasurePoint[]): number => getModelScaleAt(this._sheetDxf, points);
 
     this._measurement.attach(renderer.domElement, scene, camera, controls, getOffset, render, {
       onResult: (r: MeasureResult) => this._emit("measure", r),
       onCancel: () => this._emit("measure-cancel", undefined),
       snap: snapResolver,
+      modelScale,
     });
     this._measurement.setColor(color);
     this._measurement.setUnitsScale(units.measureUnitsScale, units.currentMeasureUnits);
@@ -1051,6 +1055,7 @@ export class DxfViewerElement extends LitElement {
       onResult: (r: AreaMeasureResult) => this._emit("measure-area", r),
       onCancel: () => this._emit("measure-cancel", undefined),
       snap: snapResolver,
+      modelScale,
     });
     this._areaMeasurement.setColor(color);
     this._areaMeasurement.setUnits(units.areaUnitScales);

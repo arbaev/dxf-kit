@@ -114,7 +114,8 @@ When the tabs do not fit, a ☰ button with the list of all layouts appears on t
 strip scrolls with the mouse wheel.
 
 On a sheet, picking works both on the sheet's own entities and on the model seen through
-its viewports. Measurements are in sheet units.
+its viewports. Distances and areas measured inside one viewport are those of the model; elsewhere
+they are in sheet units.
 
 ### Methods
 
