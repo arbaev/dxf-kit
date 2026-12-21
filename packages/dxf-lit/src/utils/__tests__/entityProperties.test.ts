@@ -277,6 +277,16 @@ describe("getEntityProperties — Text section", () => {
     expect(findRow(sections, "Text", "Style")?.value).toBe("Standard");
   });
 
+  it("shows MTEXT as displayed text, not raw formatting codes", () => {
+    const e: DxfTextEntity = {
+      type: "MTEXT",
+      text: "{\\fArial|b1;\\U+041F\\U+0440\\U+0438}\\Pnext",
+      position: { x: 0, y: 0 },
+      height: 2.5,
+    };
+    expect(findRow(getEntityProperties(e), "Text", "Text")?.value).toBe("При\nnext");
+  });
+
   it("omits Text section when there is no text content", () => {
     const e: DxfLineEntity = {
       type: "LINE",

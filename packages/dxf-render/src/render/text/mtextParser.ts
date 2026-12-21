@@ -1,4 +1,5 @@
 import { aciToColor } from "@/utils/colorResolver";
+import { decodeUnicodeEscapes } from "@/utils/unicodeEscapes";
 
 /**
  * MTEXT run: a contiguous span of characters within a line sharing one set of
@@ -36,6 +37,8 @@ export interface MTextLine {
 
 /**
  * Replace DXF special characters:
+ * \U+XXXX -> Unicode character (done first, so the resulting characters
+ * can't be misread as %% or ^ sequences),
  * %%d -> deg, %%p -> +/-, %%c -> diameter, %%nnn -> char by code, %%u/%%o -> remove
  * ^I -> tab (space), ^^ -> literal caret, ^X -> remove other control chars
  *
@@ -43,7 +46,7 @@ export interface MTextLine {
  *   Used by MTEXT parser to enable tab stop calculations.
  */
 export const replaceSpecialChars = (text: string, preserveTabs = false): string =>
-  text
+  decodeUnicodeEscapes(text)
     .replace(/%%[dD]/g, "°")
     .replace(/%%[pP]/g, "±")
     .replace(/%%[cC]/g, "⌀")
@@ -137,11 +140,7 @@ export const parseMTextContent = (
 ): MTextLine[] => {
   // Protect literal \\, \{, \} from formatting parser via placeholders.
   let text = rawText.replace(/\\\\/g, "\x01").replace(/\\\{/g, "\x02").replace(/\\\}/g, "\x03");
-  // Unicode escapes \U+XXXX -> character (done before special-char pass so the
-  // resulting characters can't be misread as %% sequences)
-  text = text.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, hex) =>
-    String.fromCodePoint(parseInt(hex, 16)),
-  );
+  // \U+XXXX and %% / ^ codes. A literal "\\U+0041" is already protected above.
   text = replaceSpecialChars(text, true);
 
   const state = initialState();

@@ -1,6 +1,7 @@
 import type DxfScanner from "../scanner";
 import type { IGroup } from "../scanner";
 import * as helpers from "../parseHelpers";
+import { decodeUnicodeEscapes } from "@/utils/unicodeEscapes";
 import type { IPoint, IEntityBase } from "../parseHelpers";
 
 export interface IAttribEntity extends IEntityBase {
@@ -38,7 +39,7 @@ export function parseAttrib(scanner: DxfScanner, curr: IGroup): IAttribEntity {
     if (curr.code === 0) break;
     switch (curr.code) {
       case 1:
-        entity.text = curr.value as string;
+        entity.text = decodeUnicodeEscapes(curr.value as string);
         break;
       case 2:
         entity.tag = curr.value as string;

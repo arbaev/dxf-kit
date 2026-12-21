@@ -112,6 +112,28 @@ describe("extractEntityText", () => {
     expect(extractEntityText(mtext)).toBe("world");
   });
 
+  it("returns MTEXT as displayed: codes stripped, paragraphs on new lines", () => {
+    const mtext: DxfTextEntity = {
+      type: "MTEXT",
+      text: "\\C1;\\U+041F\\U+0440\\U+0438 {\\H2x;big}\\Pnext %%d\\P\\S1^2;",
+    };
+    expect(extractEntityText(mtext)).toBe("При big\nnext °\n1/2");
+  });
+
+  it("recomputes MTEXT text when the raw value changes", () => {
+    const mtext: DxfTextEntity = { type: "MTEXT", text: "\\Lone" };
+    expect(extractEntityText(mtext)).toBe("one");
+    mtext.text = "\\Ltwo";
+    expect(extractEntityText(mtext)).toBe("two");
+  });
+
+  it("cleans DIMENSION and MULTILEADER text like the renderer does", () => {
+    const dim: DxfDimensionEntity = { type: "DIMENSION", text: "{\\fArial;<> %%p0.1}" };
+    const mleader: DxfMLeaderEntity = { type: "MULTILEADER", leaders: [], text: "45%%d \\U+0416" };
+    expect(extractEntityText(dim)).toBe("<> ±0.1");
+    expect(extractEntityText(mleader)).toBe("45° Ж");
+  });
+
   it("falls back to ATTRIB tag if text is missing", () => {
     const attribWithText: DxfAttribEntity = { type: "ATTRIB", text: "VAL", tag: "TAG" };
     const attribTagOnly: DxfAttribEntity = { type: "ATTRIB", tag: "TAG" };

@@ -105,6 +105,8 @@ const bytes = await (await fetch("/drawing.dxf")).arrayBuffer();
 const dxf = parseDxf(decodeDxfBuffer(bytes));
 ```
 
+Characters outside the code page are stored in pre-2007 DXF as `\U+XXXX` escapes. `parseDxf` expands them in layer, block, style and linetype names and in TEXT / ATTRIB / ATTDEF values; MTEXT and dimension text keep their raw value and are expanded at render time.
+
 DWG and Binary DXF are rejected by `parseDxf` with a clear error; convert them to text DXF first.
 
 ### Async parsing (Web Worker)
@@ -495,7 +497,7 @@ through `buildAssociations`. Each `DxfGroup` carries its `handle`, optional
 
 ### Text search
 
-`findEntitiesByText(dxf, query, options?)` is a pure utility that returns handles of all entities whose displayable text matches `query`. Searches TEXT, MTEXT, ATTRIB, ATTDEF, DIMENSION text override, and MULTILEADER inline text — across top-level entities, INSERT ATTRIBs, and entities inside blocks.
+`findEntitiesByText(dxf, query, options?)` is a pure utility that returns handles of all entities whose displayable text matches `query`. Searches TEXT, MTEXT, ATTRIB, ATTDEF, DIMENSION text override, and MULTILEADER inline text — across top-level entities, INSERT ATTRIBs, and entities inside blocks. It matches the text as drawn (via `extractEntityText`): MTEXT formatting codes are stripped and `\U+XXXX` / `%%` codes expanded, so searching `⌀50` finds `%%c50` and `{\fArial;Note}` is found by `Note`.
 
 ```ts
 import { findEntitiesByText } from "dxf-render";

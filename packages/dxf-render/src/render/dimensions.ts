@@ -834,10 +834,7 @@ export const cleanDimensionMText = (rawText: string): string => {
   text = text.replace(/\\[LOKlok]/g, "");
   text = text.replace(/\\P/g, " ");
   text = text.replace(/[{}]/g, "");
-  text = text.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, hex) =>
-    String.fromCodePoint(parseInt(hex, 16)),
-  );
-  text = replaceSpecialChars(text);
+  text = replaceSpecialChars(text); // also expands \U+XXXX
   text = text.replace(/\x01/g, "\\").replace(/\x02/g, "{").replace(/\x03/g, "}");
 
   return text;

@@ -34,6 +34,21 @@ describe("findEntitiesByText", () => {
     expect(handles.sort()).toEqual(["D1", "L1", "M1", "T1"]);
   });
 
+  it("matches MTEXT by its displayed text, not by formatting codes", () => {
+    // "{\fArial|b1;Ро}\U+0441\U+0442 %%c50\PВторая строка"
+    const m: DxfTextEntity = {
+      type: "MTEXT",
+      handle: "M1",
+      text: "{\\fArial|b1;Ро}\\U+0441\\U+0442 %%c50\\PВторая строка",
+    };
+    const dxf: DxfData = { entities: [m] };
+    expect(findEntitiesByText(dxf, "Рост")).toEqual(["M1"]);
+    expect(findEntitiesByText(dxf, "⌀50")).toEqual(["M1"]);
+    expect(findEntitiesByText(dxf, "Вторая")).toEqual(["M1"]);
+    expect(findEntitiesByText(dxf, "Arial")).toEqual([]);
+    expect(findEntitiesByText(dxf, "U+0441")).toEqual([]);
+  });
+
   it("is case-insensitive by default", () => {
     const t: DxfTextEntity = { type: "TEXT", handle: "A", text: "Hello World" };
     expect(findEntitiesByText({ entities: [t] }, "hello")).toEqual(["A"]);

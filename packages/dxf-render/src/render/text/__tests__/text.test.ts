@@ -97,6 +97,10 @@ describe("replaceSpecialChars", () => {
   it("handles ^^ and ^I with preserveTabs=true", () => {
     expect(replaceSpecialChars("A^^B^IC", true)).toBe("A^B\tC");
   });
+
+  it("expands \\U+XXXX (TEXT, ATTRIB and leader text go through here)", () => {
+    expect(replaceSpecialChars("\\U+041F\\U+0440\\U+0438 %%d")).toBe("При °");
+  });
 });
 
 // ── parseTextWithUnderline ───────────────────────────────────────────────
@@ -218,6 +222,11 @@ describe("parseMTextContent", () => {
     const result = parseMTextContent("\\U+0041\\U+00E9");
     expect(result).toHaveLength(1);
     expect(lineText(result[0])).toBe("A\u00E9");
+  });
+
+  it("keeps a literal \\\\U+XXXX (escaped backslash) as text", () => {
+    const result = parseMTextContent("\\\\U+0041");
+    expect(lineText(result[0])).toBe("\\U+0041");
   });
 
   it("parses stacked text \\Stop^bottom;", () => {

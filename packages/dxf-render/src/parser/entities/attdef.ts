@@ -1,6 +1,7 @@
 import type DxfScanner from "../scanner";
 import type { IGroup } from "../scanner";
 import * as helpers from "../parseHelpers";
+import { decodeUnicodeEscapes } from "@/utils/unicodeEscapes";
 import type { IPoint, IEntityBase } from "../parseHelpers";
 
 export interface IAttdefEntity extends IEntityBase {
@@ -39,13 +40,13 @@ export function parseAttdef(scanner: DxfScanner, curr: IGroup): IAttdefEntity {
     if (curr.code === 0) break;
     switch (curr.code) {
       case 1:
-        entity.text = curr.value as string;
+        entity.text = decodeUnicodeEscapes(curr.value as string);
         break;
       case 2:
         entity.tag = curr.value as string;
         break;
       case 3:
-        entity.prompt = curr.value as string;
+        entity.prompt = decodeUnicodeEscapes(curr.value as string);
         break;
       case 7:
         entity.textStyle = curr.value as string;
