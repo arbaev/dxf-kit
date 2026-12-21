@@ -106,6 +106,7 @@ export function App() {
           pickingEnabled={pickingEnabled}
           rectangleSelection
           showRulers={showRulers}
+          showLayoutTabs
           showCoordinates
           showZoomLevel
           showPropertiesPanel={showProperties}

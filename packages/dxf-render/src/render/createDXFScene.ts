@@ -89,9 +89,31 @@ export async function createThreeObjectsFromDXF(
   clearGlyphCache();
   clearMeasureTextCache();
 
+  const materials = new MaterialCacheStore();
+  materials.darkTheme = options?.darkTheme ?? false;
+
+  const result = await renderDxfEntities(dxf, materials, options);
+  if (options?.signal?.aborted) materials.disposeAll();
+  return { ...result, materials };
+}
+
+/**
+ * Draw `dxf.entities` (paper space ones excluded) into a new group, taking materials
+ * from the given store. Shared by the model scene and by layouts, which bring their
+ * entities as a `DxfData` of their own (see `getLayoutData`).
+ */
+export async function renderDxfEntities(
+  dxf: DxfData,
+  materials: MaterialCacheStore,
+  options?: Pick<CreateDXFSceneOptions, "signal" | "onProgress" | "font">,
+): Promise<{
+  group: THREE.Group;
+  originOffset: { x: number; y: number; z: number };
+  warnings?: string;
+  unsupportedEntities?: string[];
+}> {
   const signal = options?.signal;
   const onProgress = options?.onProgress;
-  const darkTheme = options?.darkTheme;
   // Fall back to the embedded default font when none is supplied, so TEXT/MTEXT
   // render out of the box. loadDefaultFont() is synchronous and cached, so this
   // is cheap; `options.font` stays as an override for custom fonts (loadFont()).
@@ -101,7 +123,7 @@ export async function createThreeObjectsFromDXF(
 
   if (!dxf.entities || dxf.entities.length === 0) {
     console.warn("DXF does not contain entities!");
-    return { group, materials: new MaterialCacheStore(), originOffset: { x: 0, y: 0, z: 0 } };
+    return { group, originOffset: { x: 0, y: 0, z: 0 } };
   }
 
   const layers: Record<string, DxfLayer> = {};
@@ -212,9 +234,6 @@ export async function createThreeObjectsFromDXF(
     }
   }
 
-  const materials = new MaterialCacheStore();
-  materials.darkTheme = darkTheme ?? false;
-
   const colorCtx: RenderContext = {
     layers,
     materials,
@@ -321,10 +340,7 @@ export async function createThreeObjectsFromDXF(
     sharedBlockGeos.set(name, buildSharedBlockGeo(template));
   }
   for (let index = 0; index < dxf.entities.length; index++) {
-    if (signal?.aborted) {
-      colorCtx.materials.disposeAll();
-      return { group, materials, originOffset };
-    }
+    if (signal?.aborted) return { group, originOffset };
 
     const entity = dxf.entities[index];
 
@@ -402,10 +418,7 @@ export async function createThreeObjectsFromDXF(
 
   onProgress?.(1);
 
-  if (signal?.aborted) {
-    colorCtx.materials.disposeAll();
-    return { group, materials, originOffset };
-  }
+  if (signal?.aborted) return { group, originOffset };
 
   // Flush merged geometry into Three.js objects
   const mergedObjects = collector.flush(colorCtx.materials);
@@ -440,12 +453,11 @@ export async function createThreeObjectsFromDXF(
 
     return {
       group,
-      materials,
       originOffset,
       warnings: errorSummary,
       unsupportedEntities: unsupportedTypes.length > 0 ? unsupportedTypes : undefined,
     };
   }
 
-  return { group, materials, originOffset };
+  return { group, originOffset };
 }

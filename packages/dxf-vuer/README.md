@@ -65,6 +65,7 @@ async function loadFile(file) {
 | `FileUploader`        | File input button. Emits `file-selected` with `File`                                               |
 | `LayerPanel`          | Collapsible layer-visibility panel with color indicators + prefix grouping                         |
 | `PropertiesPanel`     | Read-only property inspector for the entity selected via picking                                   |
+| `LayoutTabs`          | Model / sheet tabs along the bottom edge of the viewer                                             |
 | `UnsupportedEntities` | Collapsible list of unsupported entity types                                                       |
 | `DXFStatistics`       | File statistics (entities, layers, blocks, AutoCAD version)                                        |
 
@@ -117,6 +118,8 @@ async function loadFile(file) {
 | `measureAngleUnits`          | `AngleUnits`                       | `"deg"`           | Display format for the angle label: `"deg"` (123.4°), `"rad"` (2.150 rad), or `"dms"` (123°30'15"). Angles are dimensionless — never converted via `$INSUNITS`        |
 | `measureColor`               | `string`                           | `"#ff6b1a"`       | Color of the measurement segments, fill, rays, arc, marker points, and value labels (all three tools). Cascades into the `--dxfk-measure-color` CSS custom property      |
 | `snapToGeometry`             | `boolean`                          | `true`            | Snap measurement clicks to nearby geometry (endpoint / midpoint / center / quadrant / point-node) and show an AutoCAD-style marker under the cursor. Active only while a measurement mode is on; set to `false` to place points exactly under the cursor. Works with or without `pickingEnabled`. See [Measurement tools](#measurement-tools) |
+| `layout`                     | `string`                           | `undefined`       | Named v-model (`v-model:layout`). Drawing tab to show: `"Model"` or a sheet name. Undefined — the tabs switch on their own, starting from the model. See [Layouts](#layouts-paper-space) |
+| `showLayoutTabs`             | `boolean`                          | `false`           | Show the Model / sheet tabs along the bottom edge when the drawing has sheets |
 
 `OverlayPosition` = `"top-left"` | `"top-center"` | `"top-right"` | `"bottom-left"` | `"bottom-center"` | `"bottom-right"`
 
@@ -196,6 +199,8 @@ async function loadFile(file) {
 | `measure-area`         | `AreaMeasureResult`    | Fires when an area polygon is closed (≥3 vertices). Payload: `{ points, areaRaw, area, perimeterRaw, perimeter, areaUnits, lengthUnits, selfIntersecting }` (`*Raw` are in raw DXF units, scaled values use `measureAreaUnits`) |
 | `measure-angle`        | `AngleMeasureResult`   | Fires when the third point of an angle measurement is placed. Payload: `{ vertex, p1, p2, radians, degrees, reflex, units }` (`radians`/`degrees` are the directed CCW sweep in `[0, 360)`; `reflex` is true when `> 180°`) |
 | `measure-cancel`       | —                      | Fires on <kbd>Esc</kbd> / toggling off a tool while a measurement draft was in flight                                            |
+| `layouts-loaded`       | `DxfLayoutInfo[]`      | Fires after a successful load with the drawing's tabs: the model first, then the sheets in tab order                             |
+| `update:layout`        | `string`               | Sent when a layout tab is clicked, or when the bound `layout` does not exist in the loaded drawing (`"Model"`). Powers `v-model:layout` |
 
 ## DXFViewer Methods (via `ref`)
 
@@ -548,6 +553,41 @@ A few rules to keep in mind:
 
 The symmetric pattern is used by the `dxf-react` and `dxf-lit` wrappers — same `string[]` shape, the binding mechanism is the only thing that differs (`hiddenLayers + onHiddenLayersChange` / `hidden-layers` property + `hidden-layers-change` event).
 
+## Layouts (paper space)
+
+Drawings often keep their finished sheets — frames, title blocks and views of the model at a given scale — in paper space. Turn on `showLayoutTabs` to get AutoCAD-like tabs, or drive the tab yourself with `v-model:layout`:
+
+```vue
+<script setup>
+import { ref } from "vue";
+
+const layout = ref("Model");
+const layouts = ref([]);
+
+function onLayoutsLoaded(list) {
+  layouts.value = list;
+  // Open the tab the file was saved on, as AutoCAD does
+  layout.value = list.find((l) => l.isActive).name;
+}
+</script>
+
+<template>
+  <DXFViewer
+    :dxf-data="dxfData"
+    v-model:layout="layout"
+    show-layout-tabs
+    @layouts-loaded="onLayoutsLoaded"
+  />
+</template>
+```
+
+- The model opens first unless `layout` says otherwise. Sheets are built on first open and kept until another file is loaded.
+- Tabs of sheets that were never set up (no entities, no viewports) are hidden; `layouts-loaded` still lists them.
+- On a sheet, picking, rectangle selection, snapping and measurements work on the sheet's own entities, in sheet units. The model inside viewports is display-only.
+- The layer panel controls the sheet and its viewports together.
+
+See the [dxf-render README](https://github.com/arbaev/dxf-kit/tree/main/packages/dxf-render#layouts-paper-space) for the engine API and the current limits.
+
 ## Rulers
 
 Set `showRulers` to render a horizontal ruler along the top edge of the canvas and a vertical ruler along the left edge. Both stay synchronized with pan / zoom, ticks adapt density based on the current zoom level, and a cursor marker (a line in `--dxfk-ruler-cursor`) tracks the mouse position on both axes.
@@ -806,6 +846,8 @@ Available variables:
 | `--dxfk-selection-rect-bg-crossing`   | `rgba(64,192,64,.12)`  | Crossing-mode (R→L) rectangle fill |
 | `--dxfk-selection-rect-border-crossing` | `#40c040`            | Crossing-mode rectangle border     |
 | `--dxfk-measure-color`                | `#ff6b1a`              | Measurement segment, marker dots, label background (cascades from `measureColor` prop) |
+| `--dxfk-layout-tabs-height`           | `28px`                 | Height of the layout tabs strip (`showLayoutTabs`) |
+| `--dxfk-layout-tabs-bg`               | `#f0f0f0`              | Background of the layout tabs strip (light theme) |
 
 ### 2. Hook classes
 
@@ -850,6 +892,9 @@ Stable hook classes:
 | `.dxfk-selection-rect--window` | Modifier — added when the drag resolves to window mode       |
 | `.dxfk-selection-rect--crossing` | Modifier — added when the drag resolves to crossing mode   |
 | `.dxfk-measure-label`          | HTML value label of the measurement tool (gated by `measureDistance`) |
+| `.dxfk-layout-tabs`            | Root of `LayoutTabs` (gated by `showLayoutTabs`)             |
+| `.dxfk-layout-tab`             | One tab                                                      |
+| `.dxfk-layout-tab--active`     | Modifier — the tab being shown                               |
 | `.dxfk-dark`                   | Modifier — added to `.dxfk-viewer` / `.dxfk-toolbar` / `.dxfk-layer-panel` / `.dxfk-ruler-*` when `darkTheme` is on |
 
 These class names are part of the public API — they won't change between patch / minor versions.
@@ -898,6 +943,7 @@ Available keys (`ViewerClasses` interface, all optional):
 | `root`               | `.dxfk-viewer`                               |
 | `toolbar`            | `.dxfk-toolbar` (the default `ViewerToolbar`)|
 | `layerPanel`         | `.dxfk-layer-panel`                          |
+| `layoutTabs`         | `.dxfk-layout-tabs`                          |
 | `fileNameOverlay`    | `.dxfk-file-name-overlay`                    |
 | `coordinatesOverlay` | `.dxfk-coordinates-overlay`                  |
 | `debugOverlay`       | `.dxfk-debug-overlay`                        |

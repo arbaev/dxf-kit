@@ -3,10 +3,21 @@ export { parseDxf } from "./parser";
 export { decodeDxfBuffer } from "./parser/decode";
 export { parseDxfAsync, terminateParserWorker } from "./parseDxfAsync";
 export { collectDXFStatistics } from "./utils/dxfStatistics";
+export {
+  getLayouts,
+  getLayoutData,
+  MODEL_LAYOUT_NAME,
+  type DxfLayoutInfo,
+} from "./utils/layouts";
 export { getInsUnitsScale, getUnitsToMmFactor } from "./utils/insUnitsScale";
 
 // Renderer
 export { createThreeObjectsFromDXF, type CreateDXFSceneOptions } from "./render/createDXFScene";
+export {
+  createLayoutObjects,
+  type CreateLayoutObjectsOptions,
+  type LayoutObjects,
+} from "./render/createLayoutObjects";
 export { MaterialCacheStore } from "./render/materialCache";
 export { computePolylinePoints } from "./render/collectors";
 
@@ -149,12 +160,14 @@ export type {
   DxfAttribEntity,
   DxfMlineEntity,
   DxfXlineEntity,
+  DxfViewportEntity,
   DxfUnknownEntity,
   DxfEntity,
   DxfLayer,
   DxfTables,
   DxfBlockRecord,
   DxfBlock,
+  DxfLayout,
   DxfData,
   DxfStatistics,
   DxfDimStyle,
@@ -182,6 +195,7 @@ export {
   isAttribEntity,
   isMlineEntity,
   isXlineEntity,
+  isViewportEntity,
 } from "./types/dxf";
 
 export type { DxfHeader } from "./types/header";

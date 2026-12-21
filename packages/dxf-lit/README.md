@@ -80,7 +80,7 @@ viewer.addEventListener("dxf-loaded", (e) => console.log(e.detail)); // boolean
 
 Other events: `dxf-data`, `error`, `unsupported-entities`, `entity-hover`,
 `layer-hover`, `selection-start`, `selection-end`, `measure-area`, `measure-angle`,
-`measure-cancel`, `reset-view`, `file-dropped`.
+`measure-cancel`, `reset-view`, `file-dropped`, `layouts-loaded`, `layout-change`.
 
 In TypeScript the payload types are re-exported from `dxf-lit`, so handlers can be
 typed by casting the event:
@@ -95,6 +95,22 @@ viewer.addEventListener("entity-click", (e) => {
 ```
 
 (`AreaMeasureResult`, `AngleMeasureResult`, `RectSelectionResolvedMode` are exported too.)
+
+### Layouts (paper space)
+
+`show-layout-tabs` adds Model / sheet tabs along the bottom edge when the drawing has
+sheets. The `layout` property / attribute holds the tab to show (`"Model"` or a sheet
+name) and follows tab clicks:
+
+```js
+viewer.addEventListener("layouts-loaded", (e) => {
+  // DxfLayoutInfo[] — the model first; open the tab the file was saved on
+  viewer.layout = e.detail.find((l) => l.isActive).name;
+});
+viewer.addEventListener("layout-change", (e) => console.log(e.detail)); // tab clicked
+```
+
+On a sheet, picking and measurements work on the sheet's own entities, in sheet units.
 
 ### Methods
 
@@ -118,7 +134,7 @@ viewer.clearSelection();
 ```
 
 Read-only state getters: `loadingPhase`, `loadingProgress`, `errorMessage`,
-`zoomPercent`, `debugInfo`.
+`zoomPercent`, `debugInfo`, `layouts`, `currentLayout`.
 
 ### Common attributes
 
@@ -126,7 +142,7 @@ Read-only state getters: `loadingPhase`, `loadingProgress`, `errorMessage`,
 `show-properties-panel`, `show-coordinates`, `show-zoom-level`, `show-reset-button`,
 `show-fullscreen-button`, `show-export-button`, `show-measure-button`,
 `show-measure-area-button`, `show-measure-angle-button`, `picking-enabled`,
-`rectangle-selection`, `measure-mode`, `ruler-units`, `allow-drop`,
+`rectangle-selection`, `measure-mode`, `ruler-units`, `layout`, `show-layout-tabs`, `allow-drop`,
 `keyboard-navigation`, `highlight-color`, `measure-color`, and `*-position`
 overlay placement attributes.
 
@@ -177,6 +193,7 @@ dxf-viewer::part(toolbar) {
 Parts: `canvas`, `toolbar`, `file-name`, `coordinates`, `debug`, `layer-panel`,
 `properties-panel`, `ruler-horizontal`, `ruler-vertical`, `ruler-corner`,
 `selection-rect`, `measure-label`, `measure-area-label`, `measure-angle-label`,
+`layout-tabs`, `layout-tab`, `layout-tab-active`,
 `loading-overlay`, `error-overlay`, `empty-state-overlay`, `drop-overlay`.
 
 ## License

@@ -15,6 +15,7 @@ export {
   type UnsupportedEntitiesProps,
 } from "./components/UnsupportedEntities";
 export { DXFStatistics, type DXFStatisticsProps } from "./components/DXFStatistics";
+export { LayoutTabs, type LayoutTabsProps } from "./components/LayoutTabs";
 export { ViewerToolbar, type ViewerToolbarProps } from "./components/ViewerToolbar";
 
 // Hooks

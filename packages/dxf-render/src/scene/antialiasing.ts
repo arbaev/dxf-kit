@@ -52,6 +52,8 @@ export function createRenderer(opts: CreateRendererOptions = {}): THREE.WebGLRen
     preserveDrawingBuffer,
   });
   renderer.sortObjects = false;
+  // Layout viewports clip the model with per-material planes
+  renderer.localClippingEnabled = true;
   return renderer;
 }
 

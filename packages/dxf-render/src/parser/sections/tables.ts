@@ -10,6 +10,7 @@ export interface ILayer {
   frozen: boolean;
   locked?: boolean;
   lineType?: string;
+  handle?: string; // code 5: referenced by per-viewport frozen layers
 }
 
 export interface ILineType {
@@ -198,6 +199,10 @@ function parseLayers(scanner: DxfScanner): Record<string, ILayer> {
       case 2:
         layer.name = curr.value as string;
         layerName = curr.value as string;
+        curr = scanner.next();
+        break;
+      case 5:
+        layer.handle = curr.value as string;
         curr = scanner.next();
         break;
       case 6:

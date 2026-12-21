@@ -6,6 +6,8 @@ import {
   parseDxfAsync,
   terminateParserWorker,
   createThreeObjectsFromDXF,
+  createLayoutObjects,
+  getLayouts,
   loadDefaultFont,
   loadFont,
   useCamera,
@@ -22,9 +24,28 @@ export interface DebugInfo {
   lines: number;
 }
 
+/** A drawing tab ready to be shown: the model or a sheet. */
+interface DrawingView {
+  group: Group;
+  /** Added to scene coordinates to get drawing coordinates. */
+  originOffset: THREE.Vector3;
+  /** Scene-space box the camera is fitted to. */
+  box: THREE.Box3;
+}
+
+/** The loaded drawing: its model plus the sheets opened so far. */
+interface LoadedDrawing {
+  dxf: DxfData;
+  /** Result of createThreeObjectsFromDXF — sheets are built on top of it. */
+  model: Awaited<ReturnType<typeof createThreeObjectsFromDXF>>;
+  modelView: DrawingView;
+  sheets: Map<string, DrawingView>;
+}
+
 /** Mutable internal state for the renderer controller. */
 interface RendererState {
   currentDXFGroup: Group | null;
+  drawing: LoadedDrawing | null;
   currentMaterials: MaterialCacheStore | null;
   originOffset: THREE.Vector3;
   abortController: AbortController | null;
@@ -46,6 +67,7 @@ export interface DXFRendererController {
   parseDXF: (dxfText: string) => DxfData;
   parseDXFAsync: (dxfText: string) => Promise<DxfData>;
   displayDXF: (dxf: DxfData, darkTheme?: boolean, fontUrl?: string) => Promise<string[] | undefined>;
+  displayLayout: (layoutName: string, fontUrl?: string) => Promise<boolean>;
   handleResize: (container: HTMLDivElement) => void;
   resetView: () => void;
   zoomToBox: (box: THREE.Box3) => void;
@@ -72,6 +94,7 @@ function createDXFRendererController(
 ): DXFRendererController {
   const state: RendererState = {
     currentDXFGroup: null,
+    drawing: null,
     currentMaterials: null,
     originOffset: new THREE.Vector3(),
     abortController: null,
@@ -127,7 +150,7 @@ function createDXFRendererController(
           const idx = renderable.geometry.index;
           triangles += idx ? idx.count / 3 : pos.count / 3;
         } else if ((renderable as unknown as THREE.LineSegments).isLineSegments) {
-          lines += pos.count / 2;
+          lines += (renderable.geometry.index?.count ?? pos.count) / 2;
         }
       });
     }
@@ -173,13 +196,45 @@ function createDXFRendererController(
     return parseDxfAsync(dxfText);
   };
 
+  /** Put a tab into the scene instead of the current one and fit the camera to it. */
+  const showView = (view: DrawingView) => {
+    const scene = three.getScene();
+    const camera = three.getCamera();
+    if (!scene) return;
+    if (state.currentDXFGroup) scene.remove(state.currentDXFGroup);
+    scene.add(view.group);
+    state.currentDXFGroup = view.group;
+    state.originOffset.copy(view.originOffset);
+
+    if (camera) {
+      const center = view.box.isEmpty() ? new THREE.Vector3() : view.box.getCenter(new THREE.Vector3());
+      three.setOrbitTarget(center.x, center.y, 0);
+      fitCameraToBox(view.box, camera);
+      state.baseZoom = camera.zoom;
+      setters.setZoomPercent(100);
+      three.saveOrbitState();
+    }
+
+    render();
+  };
+
+  /** Release the model and every opened sheet — they share geometry, so only together. */
+  const disposeDrawing = () => {
+    if (state.currentDXFGroup) three.getScene()?.remove(state.currentDXFGroup);
+    if (state.drawing) {
+      for (const sheet of state.drawing.sheets.values()) three.disposeObject3D(sheet.group);
+      three.disposeObject3D(state.drawing.modelView.group);
+    }
+    state.drawing = null;
+    state.currentDXFGroup = null;
+  };
+
   const displayDXF = async (
     dxf: DxfData,
     darkTheme?: boolean,
     fontUrl?: string,
   ): Promise<string[] | undefined> => {
     const scene = three.getScene();
-    const camera = three.getCamera();
     const renderer = three.getRenderer();
 
     if (!scene) {
@@ -197,11 +252,7 @@ function createDXFRendererController(
     state.abortController = new AbortController();
     const signal = state.abortController.signal;
 
-    if (state.currentDXFGroup) {
-      three.disposeObject3D(state.currentDXFGroup);
-      scene.remove(state.currentDXFGroup);
-      state.currentDXFGroup = null;
-    }
+    disposeDrawing();
     // Clear renderer internal render lists to free cached references
     if (renderer) {
       renderer.renderLists.dispose();
@@ -222,52 +273,89 @@ function createDXFRendererController(
       return undefined;
     }
 
-    scene.add(result.group);
-
-    state.currentDXFGroup = result.group;
     state.currentMaterials = result.materials;
 
-    if (camera) {
-      const oo = result.originOffset;
-      state.originOffset.set(oo.x, oo.y, 0);
+    const oo = result.originOffset;
+    const originOffset = new THREE.Vector3(oo.x, oo.y, 0);
 
-      const extMin = dxf.header?.["$EXTMIN"] as { x: number; y: number; z?: number } | undefined;
-      const extMax = dxf.header?.["$EXTMAX"] as { x: number; y: number; z?: number } | undefined;
+    const extMin = dxf.header?.["$EXTMIN"] as { x: number; y: number; z?: number } | undefined;
+    const extMax = dxf.header?.["$EXTMAX"] as { x: number; y: number; z?: number } | undefined;
 
-      let box: THREE.Box3;
-      if (extMin && extMax && extMin.x < extMax.x && extMin.y < extMax.y) {
-        // Translate header extents to offset coordinates
-        box = new THREE.Box3(
-          new THREE.Vector3(extMin.x - oo.x, extMin.y - oo.y, extMin.z ?? 0),
-          new THREE.Vector3(extMax.x - oo.x, extMax.y - oo.y, extMax.z ?? 0),
-        );
-      } else {
-        box = new THREE.Box3().setFromObject(result.group);
-      }
-
-      // If origin offset was applied by the renderer, geometry is already near zero.
-      // Otherwise, shift group to origin for camera/controls (old fallback behavior).
-      if (oo.x === 0 && oo.y === 0) {
-        const center = box.getCenter(new THREE.Vector3());
-        state.originOffset.set(center.x, center.y, 0);
-        result.group.position.set(-center.x, -center.y, 0);
-        box.translate(new THREE.Vector3(-center.x, -center.y, 0));
-      }
-
-      three.setOrbitTarget(0, 0, 0);
-      fitCameraToBox(box, camera);
-      state.baseZoom = camera.zoom;
-      setters.setZoomPercent(100);
-      three.saveOrbitState();
+    let box: THREE.Box3;
+    if (extMin && extMax && extMin.x < extMax.x && extMin.y < extMax.y) {
+      // Translate header extents to offset coordinates
+      box = new THREE.Box3(
+        new THREE.Vector3(extMin.x - oo.x, extMin.y - oo.y, extMin.z ?? 0),
+        new THREE.Vector3(extMax.x - oo.x, extMax.y - oo.y, extMax.z ?? 0),
+      );
+    } else {
+      box = new THREE.Box3().setFromObject(result.group);
     }
 
-    render();
+    // If origin offset was applied by the renderer, geometry is already near zero.
+    // Otherwise, shift group to origin for camera/controls (old fallback behavior).
+    if (oo.x === 0 && oo.y === 0) {
+      const center = box.getCenter(new THREE.Vector3());
+      originOffset.set(center.x, center.y, 0);
+      result.group.position.set(-center.x, -center.y, 0);
+      box.translate(new THREE.Vector3(-center.x, -center.y, 0));
+    }
+
+    const modelView: DrawingView = { group: result.group, originOffset, box };
+    state.drawing = { dxf, model: result, modelView, sheets: new Map() };
+    showView(modelView);
 
     if (result.warnings) {
       console.warn("Warnings during DXF processing:", result.warnings);
     }
 
     return result.unsupportedEntities;
+  };
+
+  /**
+   * Switch to another tab of the loaded drawing. A sheet is built when first opened and
+   * kept until the next `displayDXF()`. Resolves to `false` when nothing was shown: no
+   * drawing, no such tab, or the call was superseded by a newer one.
+   */
+  const displayLayout = async (layoutName: string, fontUrl?: string): Promise<boolean> => {
+    const { drawing } = state;
+    if (!drawing) return false;
+    const info = getLayouts(drawing.dxf).find((layout) => layout.name === layoutName);
+    if (!info) return false;
+
+    // Cancel a sheet that is still being built
+    state.abortController?.abort();
+    state.abortController = new AbortController();
+    const signal = state.abortController.signal;
+
+    let view = info.isModel ? drawing.modelView : drawing.sheets.get(info.name);
+    if (!view) {
+      setters.setDisplayProgress(0);
+      const font = fontUrl ? await loadFont(fontUrl) : loadDefaultFont();
+      if (signal.aborted) return false;
+      const result = await createLayoutObjects(drawing.dxf, info.name, {
+        model: drawing.model,
+        signal,
+        onProgress: (p: number) => { setters.setDisplayProgress(p); },
+        font,
+      });
+      // An unfinished sheet is not disposed: that would drop buffers the model still uses
+      if (signal.aborted) return false;
+
+      const oo = result.originOffset;
+      view = {
+        group: result.group,
+        originOffset: new THREE.Vector3(oo.x, oo.y, 0),
+        box: result.bounds,
+      };
+      drawing.sheets.set(info.name, view);
+      if (result.warnings) {
+        console.warn(`Warnings during layout "${info.name}" processing:`, result.warnings);
+      }
+    }
+
+    showView(view);
+    return true;
   };
 
   const handleResize = (container: HTMLDivElement) => {
@@ -326,9 +414,10 @@ function createDXFRendererController(
     if (controls) {
       controls.removeEventListener("change", render);
     }
-    three.cleanup(state.currentDXFGroup);
+    state.abortController?.abort();
+    disposeDrawing();
+    three.cleanup(null);
     // Reset all mutable state
-    state.currentDXFGroup = null;
     state.currentMaterials = null;
     state.originOffset = new THREE.Vector3();
     state.abortController = null;
@@ -344,6 +433,7 @@ function createDXFRendererController(
     parseDXF,
     parseDXFAsync,
     displayDXF,
+    displayLayout,
     handleResize,
     resetView,
     zoomToBox,
@@ -402,6 +492,7 @@ export function useDXFRenderer() {
     parseDXF: controller.parseDXF,
     parseDXFAsync: controller.parseDXFAsync,
     displayDXF: controller.displayDXF,
+    displayLayout: controller.displayLayout,
     handleResize: controller.handleResize,
     resetView: controller.resetView,
     zoomToBox: controller.zoomToBox,

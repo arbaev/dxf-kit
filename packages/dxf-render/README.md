@@ -161,6 +161,7 @@ Names are matched case-insensitively, with an optional leading underscore. Unkno
 | Entity types              | 22 rendered                 | ~15          | ~15 parsed | ~8        |
 | Variable-width polylines  | ✅ tapering, arrows, donuts | ❌           | —          | ❌        |
 | Linetype patterns         | ✅ DASHED, CENTER, DOT...   | ❌ all solid | —          | ❌        |
+| Paper space layouts       | ✅ sheets + viewports       | ❌           | —          | ❌        |
 | All dimension types       | ✅ 7 types                  | linear only  | —          | ❌        |
 | Standard arrowhead blocks | ✅ 18 kinds (DIMBLK)        | ❌           | —          | ❌        |
 | LEADER / MULTILEADER      | ✅                          | ❌           | —          | ❌        |
@@ -209,6 +210,7 @@ The full surface is large — most apps only need `parseDxf` + `createThreeObjec
   - `options.onProgress` — progress callback (0–1)
   - `options.darkTheme` — dark theme mode
   - `options.font` — custom opentype.js Font object (optional; the embedded default font is used automatically when omitted)
+- `createLayoutObjects(dxf, layoutName, { model }): Promise<LayoutObjects>` — build a paper space sheet on top of the rendered model (see [Layouts](#layouts-paper-space))
 - `MaterialCacheStore` — material cache with `switchTheme()` for instant dark mode
 
 ### Scene helpers
@@ -535,6 +537,32 @@ findEntitiesByType(dxf, ["TEXT", "MTEXT"]);
 // Single type
 findEntitiesByType(dxf, "DIMENSION");
 ```
+
+### Layouts (paper space)
+
+A DXF file can hold several tabs: the model and any number of sheets with frames, title blocks and viewports that show parts of the model at a given scale.
+
+```ts
+import { createLayoutObjects, createThreeObjectsFromDXF, getLayoutData, getLayouts } from "dxf-render";
+
+getLayouts(dxf);
+// [{ name: "Model", isModel: true, isActive: false, viewportCount: 0, entityCount: 967, ... },
+//  { name: "A1.0", isModel: false, isActive: true, viewportCount: 2, entityCount: 31, ... }]
+
+const model = await createThreeObjectsFromDXF(dxf, { darkTheme });
+const sheet = await createLayoutObjects(dxf, "A1.0", { model });
+
+scene.remove(model.group);
+scene.add(sheet.group); // sheet.bounds — box to fit the camera to
+```
+
+- `getLayouts(dxf)` — tabs in order, the model first. `isActive` marks the tab the file was saved on. Works without LAYOUT objects too (falls back to `*Paper_Space*` blocks)
+- `getLayoutData(dxf, name)` — the sheet as a `DxfData` of its own, so `buildPickingIndex`, `findEntitiesByText` and the other utilities work on it unchanged. Returns `dxf` itself for the model, `null` for an unknown name
+- `createLayoutObjects(dxf, name, { model, signal?, onProgress?, font? })` — `{ group, originOffset, bounds, warnings?, unsupportedEntities? }`. `model` is the result of `createThreeObjectsFromDXF` for the same file: viewports reuse its geometry, and `model.materials.switchTheme()` recolors the sheets as well
+
+With your own `WebGLRenderer` set `renderer.localClippingEnabled = true`, otherwise the model is drawn past the viewport borders (`createRenderer` does it for you). Dispose sheets together with the model — they share buffers.
+
+Viewport scale, twist, view direction and per-viewport frozen layers are honoured. Current limits: non-rectangular viewports are clipped by their bounding rectangle (with a warning), side and 3D views are drawn as wireframe without hidden-line removal, `PSLTSCALE` is ignored, and viewports of R12 files (which keep the view in XDATA) are skipped.
 
 ### Measurements
 

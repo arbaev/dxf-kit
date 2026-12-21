@@ -1,6 +1,12 @@
 export { parseDxf } from "./parser";
 export { decodeDxfBuffer } from "./parser/decode";
 export { collectDXFStatistics } from "./utils/dxfStatistics";
+export {
+  getLayouts,
+  getLayoutData,
+  MODEL_LAYOUT_NAME,
+  type DxfLayoutInfo,
+} from "./utils/layouts";
 export { getInsUnitsScale } from "./utils/insUnitsScale";
 
 export type {
@@ -34,12 +40,14 @@ export type {
   DxfAttribEntity,
   DxfMlineEntity,
   DxfXlineEntity,
+  DxfViewportEntity,
   DxfUnknownEntity,
   DxfEntity,
   DxfLayer,
   DxfTables,
   DxfBlockRecord,
   DxfBlock,
+  DxfLayout,
   DxfData,
   DxfStatistics,
   DxfDimStyle,
@@ -65,4 +73,5 @@ export {
   isAttribEntity,
   isMlineEntity,
   isXlineEntity,
+  isViewportEntity,
 } from "./types/dxf";

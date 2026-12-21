@@ -126,6 +126,7 @@
           :show-zoom-level="showZoomLevel"
           :show-debug-info="showDebugInfo"
           :show-layer-panel="showLayerPanel"
+          :show-layout-tabs="true"
           :group-layers="groupLayers"
           :show-properties-panel="showPropertiesPanel"
           :allow-drop="true"

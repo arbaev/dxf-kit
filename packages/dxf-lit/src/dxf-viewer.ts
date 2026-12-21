@@ -12,6 +12,7 @@ import type {
   PickingEntry,
   PickingIndex,
   EntityAssociation,
+  DxfLayoutInfo,
 } from "dxf-render";
 import {
   buildEntityIndex,
@@ -20,6 +21,9 @@ import {
   getZoomBoxForLayer,
   findEntitiesByLayer,
   decodeDxfBuffer,
+  getLayouts,
+  getLayoutData,
+  MODEL_LAYOUT_NAME,
   type MeasurePoint,
 } from "dxf-render";
 import {
@@ -217,6 +221,16 @@ export class DxfViewerElement extends LitElement {
   @property({ type: String, attribute: "measure-color" }) measureColor = "#ff6b1a";
   @property({ converter: booleanConverter, attribute: "snap-to-geometry" }) snapToGeometry = true;
 
+  // --- Layouts (paper space) -----------------------------------------------
+  /**
+   * Drawing tab to show: `"Model"` or a sheet name from the `layouts-loaded` event.
+   * Follows tab clicks (with a `layout-change` event). Undefined opens the model; a name
+   * the drawing does not have falls back to the model.
+   */
+  @property({ type: String }) layout?: string;
+  /** Show the Model / sheet tabs along the bottom edge when the drawing has sheets. */
+  @property({ converter: booleanConverter, attribute: "show-layout-tabs" }) showLayoutTabs = false;
+
   // --- Internal reactive state --------------------------------------------
   @state() private _isLoading = false;
   @state() private _loadingPhase: LoadingPhase = "";
@@ -228,6 +242,8 @@ export class DxfViewerElement extends LitElement {
   @state() private _webGLError: string | null = null;
   @state() private _loadedDxf: DxfData | null = null;
   @state() private _selectedEntity: PickingEvent | null = null;
+  @state() private _layouts: DxfLayoutInfo[] = [];
+  @state() private _currentLayout = MODEL_LAYOUT_NAME;
   @state() private _isFullscreen = false;
   @state() private _isDragOver = false;
   @state() private _cursorX = 0;
@@ -293,11 +309,25 @@ export class DxfViewerElement extends LitElement {
   private _initialized = false;
   private _lastLoadedDxf: DxfData | null = null;
   private _lastDxfForPicking: DxfData | null = null;
+  /** Entities of the shown sheet (null for the model) — picking and snapping work on them. */
+  private _sheetDxf: DxfData | null = null;
+  /**
+   * Tab being shown or built. Guards against switching to the same tab twice while its
+   * sheet is still under construction, and against a stale switch finishing late.
+   */
+  private _targetLayout = MODEL_LAYOUT_NAME;
+  private _viewRequest = 0;
+  /**
+   * The drawing `_layouts` belong to; null while the next one is loading, so that a tab
+   * switch cannot abort the load. `_finishLoading()` applies the `layout` property then.
+   */
+  private _displayedDxf: DxfData | null = null;
 
   // Guards mirroring dxf-react's prop refs: seeded in `firstUpdated` so the
   // first `updated` cycle doesn't re-trigger the initial load.
   private _urlGuard?: string;
   private _dxfDataGuard?: DxfData | null;
+  private _layoutGuard?: string;
   private _darkGuard?: boolean;
   private _hiddenLayersGuard?: string[];
   private _pickingEnabledGuard?: boolean;
@@ -321,6 +351,12 @@ export class DxfViewerElement extends LitElement {
     const d = this._activeDxf;
     return !!(d && d.entities && d.entities.length > 0);
   }
+  private get _layoutTabs(): DxfLayoutInfo[] {
+    return this._layouts.filter((l) => l.isModel || l.viewportCount + l.entityCount > 0);
+  }
+  private get _layoutTabsVisible(): boolean {
+    return this.showLayoutTabs && this._hasDXFData && this._layoutTabs.length > 1;
+  }
   private get _units(): ViewerUnits {
     return computeViewerUnits({
       activeDxf: this._activeDxf,
@@ -341,6 +377,14 @@ export class DxfViewerElement extends LitElement {
   /** Current error message, or `null`. */
   get errorMessage(): string | null {
     return this._errorMessage;
+  }
+  /** Tabs of the loaded drawing: the model first, then sheets in tab order. */
+  get layouts(): DxfLayoutInfo[] {
+    return this._layouts;
+  }
+  /** Name of the tab on screen. */
+  get currentLayout(): string {
+    return this._currentLayout;
   }
   /** Current zoom level as a percentage of the fit-to-view baseline. */
   get zoomPercent(): number {
@@ -390,6 +434,7 @@ export class DxfViewerElement extends LitElement {
     // Seed guards with current values so the first `updated` cycle is a no-op.
     this._urlGuard = this.url;
     this._dxfDataGuard = this.dxfData;
+    this._layoutGuard = this.layout;
     this._darkGuard = this.darkTheme;
     this._hiddenLayersGuard = this.hiddenLayers;
     this._pickingEnabledGuard = this.pickingEnabled;
@@ -468,6 +513,11 @@ export class DxfViewerElement extends LitElement {
       }
     }
 
+    if (this.layout !== this._layoutGuard) {
+      this._layoutGuard = this.layout;
+      if (this.layout != null) void this._switchLayout(this.layout);
+    }
+
     if (this.darkTheme !== this._darkGuard) {
       this._darkGuard = this.darkTheme;
       this._renderer.switchTheme(this.darkTheme);
@@ -491,7 +541,7 @@ export class DxfViewerElement extends LitElement {
         this._rectSelection.detach();
       } else {
         if (this._lastDxfForPicking == null) {
-          const dxf = this._activeDxf;
+          const dxf = this._sheetDxf ?? this._activeDxf;
           if (dxf && (dxf.entities?.length ?? 0) > 0) this._setupPickingForDxf(dxf);
         }
         this._attachPickingIfReady();
@@ -582,12 +632,27 @@ export class DxfViewerElement extends LitElement {
   }
 
   // --- Loading -------------------------------------------------------------
+  // Loads and tab switches overlap (a drawing may open straight on a sheet), so they are
+  // counted: the loading overlay stays until the last of them is done.
+  private _pendingLoads = 0;
+  private _startLoading(): void {
+    this._pendingLoads++;
+    this._isLoading = true;
+  }
+  private _endLoading(): void {
+    if (--this._pendingLoads > 0) return;
+    this._loadingPhase = "";
+    this._isLoading = false;
+  }
+
   /** Parse + render DXF from raw text. */
   async loadDXFFromText(dxfText: string): Promise<void> {
     this._errorMessage = null;
+    this._viewRequest++;
+    this._displayedDxf = null;
     this._selectedEntity = null;
     this._clearMeasurements();
-    this._isLoading = true;
+    this._startLoading();
     try {
       this._loadingPhase = "parsing";
       const dxf = await this._renderer.parseDXFAsync(dxfText);
@@ -600,26 +665,22 @@ export class DxfViewerElement extends LitElement {
         this.darkTheme,
         this.fontUrl || undefined,
       );
-      this._onDxfRendered(dxf);
-      this._emit("dxf-loaded", true);
-      this._emit("dxf-data", dxf);
-      if (unsupported && unsupported.length > 0) {
-        this._emit("unsupported-entities", unsupported);
-      }
+      await this._finishLoading(dxf, unsupported);
     } catch (error) {
       this._handleLoadError(error, "Unknown error loading DXF");
     } finally {
-      this._loadingPhase = "";
-      this._isLoading = false;
+      this._endLoading();
     }
   }
 
   /** Render an already-parsed DXF object. */
   async loadDXFFromData(data: DxfData): Promise<void> {
     this._errorMessage = null;
+    this._viewRequest++;
+    this._displayedDxf = null;
     this._selectedEntity = null;
     this._clearMeasurements();
-    this._isLoading = true;
+    this._startLoading();
     this._loadingPhase = "rendering";
     this._lastLoadedDxf = data;
     this._loadedDxf = data;
@@ -629,24 +690,18 @@ export class DxfViewerElement extends LitElement {
         this.darkTheme,
         this.fontUrl || undefined,
       );
-      this._onDxfRendered(data);
-      this._emit("dxf-loaded", true);
-      this._emit("dxf-data", data);
-      if (unsupported && unsupported.length > 0) {
-        this._emit("unsupported-entities", unsupported);
-      }
+      await this._finishLoading(data, unsupported);
     } catch (error) {
       this._handleLoadError(error, "Unknown error displaying DXF");
     } finally {
-      this._loadingPhase = "";
-      this._isLoading = false;
+      this._endLoading();
     }
   }
 
   /** Fetch a DXF from a URL, then parse + render it. */
   async loadDXFFromUrl(fetchUrl: string): Promise<void> {
     this._errorMessage = null;
-    this._isLoading = true;
+    this._startLoading();
     this._loadingPhase = "fetching";
     try {
       const response = await fetch(fetchUrl);
@@ -657,8 +712,7 @@ export class DxfViewerElement extends LitElement {
     } catch (error) {
       this._handleLoadError(error, "Failed to fetch DXF");
     } finally {
-      this._loadingPhase = "";
-      this._isLoading = false;
+      this._endLoading();
     }
   }
 
@@ -673,15 +727,71 @@ export class DxfViewerElement extends LitElement {
     await this.loadDXFFromBuffer(buffer);
   }
 
-  /**
-   * Post-render hook: initialise layers and sync visibility. Picking, snap and
-   * ruler-offset wiring are layered on in stages D–E.
-   */
-  private _onDxfRendered(dxf: DxfData): void {
+  /** Everything that follows displayDXF(): the model is in the scene at this point. */
+  private async _finishLoading(dxf: DxfData, unsupported: string[] | undefined): Promise<void> {
+    this._displayedDxf = dxf;
+    this._layouts = getLayouts(dxf);
+    const model = this._layouts[0];
+    this._targetLayout = this._currentLayout = model.name;
+    this._sheetDxf = null;
     this._initLayersFromDXF(dxf, this.darkTheme);
+
+    this._installView(dxf);
+    if (this.layout != null) await this._switchLayout(this.layout);
+
+    this._emit("dxf-loaded", true);
+    this._emit("dxf-data", dxf);
+    this._emit("layouts-loaded", this._layouts);
+    if (this.layout != null && !this._findLayout(this.layout)) this._setLayout(model.name);
+    if (unsupported && unsupported.length > 0) {
+      this._emit("unsupported-entities", unsupported);
+    }
+  }
+
+  /** Hook the interaction tools up to the tab that is now in the scene. */
+  private _installView(dxf: DxfData): void {
     this._syncLayerVisibility();
     this._setupPickingForDxf(dxf);
     this._ensureSnapData(dxf);
+  }
+
+  private _findLayout(name: string | undefined): DxfLayoutInfo | undefined {
+    return this._layouts.find((l) => l.name === name || (l.isModel && name === MODEL_LAYOUT_NAME));
+  }
+
+  private async _switchLayout(layoutName: string): Promise<void> {
+    const dxf = this._displayedDxf;
+    const target = this._findLayout(layoutName);
+    if (!dxf || !target || target.name === this._targetLayout) return;
+
+    const request = ++this._viewRequest;
+    this._targetLayout = target.name;
+    this._errorMessage = null;
+    this._startLoading();
+    this._loadingPhase = "rendering";
+    try {
+      if (!(await this._renderer.displayLayout(target.name, this.fontUrl || undefined))) return;
+      this._selectedEntity = null;
+      this._clearMeasurements();
+      this._highlight.clear();
+      this._currentLayout = target.name;
+      this._sheetDxf = target.isModel ? null : getLayoutData(dxf, target.name);
+      this._installView(this._sheetDxf ?? dxf);
+    } catch (error) {
+      if (request !== this._viewRequest) return;
+      this._targetLayout = this._currentLayout;
+      const message = error instanceof Error ? error.message : "Unknown error displaying layout";
+      this._errorMessage = message;
+      this._emit("error", message);
+    } finally {
+      this._endLoading();
+    }
+  }
+
+  /** Set `layout` and notify; `updated()` picks the change up and switches the scene. */
+  private _setLayout(layoutName: string): void {
+    this.layout = layoutName;
+    this._emit("layout-change", layoutName);
   }
 
   private _initLayersFromDXF(dxf: DxfData, dark?: boolean): void {
@@ -714,6 +824,7 @@ export class DxfViewerElement extends LitElement {
 
   private _handleLoadError(error: unknown, fallback: string): void {
     this._layers.clearLayers();
+    this._layouts = [];
     const message = error instanceof Error ? error.message : fallback;
     this._errorMessage = message;
     this._emit("error", message);
@@ -850,7 +961,7 @@ export class DxfViewerElement extends LitElement {
    * measurement mode is active. Clears the data when snapping is off / no DXF.
    */
   private _ensureSnapData(dxf?: DxfData | null): void {
-    const data = dxf ?? this._activeDxf;
+    const data = dxf ?? this._sheetDxf ?? this._activeDxf;
     if (!this.snapToGeometry || !data) {
       this._snap.setData(null, null);
       return;
@@ -1112,6 +1223,7 @@ export class DxfViewerElement extends LitElement {
 
       ${this._hasDXFData && this.showRulers ? this._renderRulers() : nothing}
       ${!this._webGLSupported ? this._renderWebGLError() : nothing}
+      ${this._layoutTabsVisible ? this._renderLayoutTabs() : nothing}
       ${this._hasDXFData ? this._renderOverlayGrid() : nothing}
       ${this._rectScreenRect ? this._renderSelectionRect() : nothing}
       ${this._hasDXFData ? this._renderMeasureLabels() : nothing}
@@ -1172,12 +1284,34 @@ export class DxfViewerElement extends LitElement {
     `;
   }
 
+  private _renderLayoutTabs() {
+    return html`
+      <nav class="dxfk-layout-tabs" part="layout-tabs" aria-label="Drawing layouts">
+        ${this._layoutTabs.map((tab) => {
+          const active = tab.name === this._currentLayout;
+          return html`<button
+            type="button"
+            class=${classMap({ "dxfk-layout-tab": true, "dxfk-layout-tab--active": active })}
+            part=${active ? "layout-tab layout-tab-active" : "layout-tab"}
+            aria-current=${active ? "true" : nothing}
+            @click=${() => {
+              if (tab.name !== this._targetLayout) this._setLayout(tab.name);
+            }}
+          >
+            ${tab.name}
+          </button>`;
+        })}
+      </nav>
+    `;
+  }
+
   private _renderOverlayGrid() {
     return html`
       <div
         class=${classMap({
           "dxfk-overlay-grid": true,
           "dxfk-overlay-grid--with-rulers": this.showRulers,
+          "dxfk-overlay-grid--with-tabs": this._layoutTabsVisible,
         })}
       >
         ${OVERLAY_POSITIONS.map(
