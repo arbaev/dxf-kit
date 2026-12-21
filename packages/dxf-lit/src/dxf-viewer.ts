@@ -1286,22 +1286,18 @@ export class DxfViewerElement extends LitElement {
 
   private _renderLayoutTabs() {
     return html`
-      <nav class="dxfk-layout-tabs" part="layout-tabs" aria-label="Drawing layouts">
-        ${this._layoutTabs.map((tab) => {
-          const active = tab.name === this._currentLayout;
-          return html`<button
-            type="button"
-            class=${classMap({ "dxfk-layout-tab": true, "dxfk-layout-tab--active": active })}
-            part=${active ? "layout-tab layout-tab-active" : "layout-tab"}
-            aria-current=${active ? "true" : nothing}
-            @click=${() => {
-              if (tab.name !== this._targetLayout) this._setLayout(tab.name);
-            }}
-          >
-            ${tab.name}
-          </button>`;
-        })}
-      </nav>
+      <dxf-layout-tabs
+        part="layout-tabs"
+        exportparts="layout-tab, layout-tab-active, layout-menu"
+        role="navigation"
+        aria-label="Drawing layouts"
+        .layouts=${this._layoutTabs}
+        .current=${this._currentLayout}
+        ?dark-theme=${this.darkTheme}
+        @select=${(e: CustomEvent<string>) => {
+          if (e.detail !== this._targetLayout) this._setLayout(e.detail);
+        }}
+      ></dxf-layout-tabs>
     `;
   }
 

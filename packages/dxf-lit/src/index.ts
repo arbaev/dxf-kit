@@ -2,8 +2,15 @@ import { DxfViewerElement } from "./dxf-viewer";
 import { DxfLayerPanelElement } from "./components/layer-panel";
 import { DxfPropertiesPanelElement } from "./components/properties-panel";
 import { DxfRulerElement } from "./components/ruler";
+import { DxfLayoutTabsElement } from "./components/layout-tabs";
 
-export { DxfViewerElement, DxfLayerPanelElement, DxfPropertiesPanelElement, DxfRulerElement };
+export {
+  DxfViewerElement,
+  DxfLayerPanelElement,
+  DxfPropertiesPanelElement,
+  DxfRulerElement,
+  DxfLayoutTabsElement,
+};
 
 export type { LayerState } from "./controllers/layers";
 export {
@@ -45,6 +52,7 @@ defineElement("dxf-viewer", DxfViewerElement);
 defineElement("dxf-layer-panel", DxfLayerPanelElement);
 defineElement("dxf-properties-panel", DxfPropertiesPanelElement);
 defineElement("dxf-ruler", DxfRulerElement);
+defineElement("dxf-layout-tabs", DxfLayoutTabsElement);
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -52,6 +60,7 @@ declare global {
     "dxf-layer-panel": DxfLayerPanelElement;
     "dxf-properties-panel": DxfPropertiesPanelElement;
     "dxf-ruler": DxfRulerElement;
+    "dxf-layout-tabs": DxfLayoutTabsElement;
   }
 }
 

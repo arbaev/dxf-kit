@@ -22,6 +22,7 @@ describe("<dxf-viewer> (smoke)", () => {
     expect(customElements.get("dxf-layer-panel")).toBeTruthy();
     expect(customElements.get("dxf-properties-panel")).toBeTruthy();
     expect(customElements.get("dxf-ruler")).toBeTruthy();
+    expect(customElements.get("dxf-layout-tabs")).toBeTruthy();
   });
 
   it("mounts and shows the empty-state placeholder when no DXF is provided", async () => {
@@ -136,7 +137,9 @@ describe("<dxf-viewer> layouts", () => {
     };
     await el.loadDXFFromData(dxf);
     await settle();
-    const tabs = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".dxfk-layout-tab")];
+    const tabs = () => [
+      ...el.shadowRoot!.querySelector("dxf-layout-tabs")!.shadowRoot!.querySelectorAll<HTMLButtonElement>(".dxfk-layout-tab"),
+    ];
     return { el, shown, changes, settle, tabs };
   }
 
@@ -198,5 +201,37 @@ describe("<dxf-viewer> layouts", () => {
     await settle();
     expect(el.loadingPhase).toBe("");
     expect(el.currentLayout).toBe("S1");
+  });
+
+  it("offers a menu with every tab when they do not fit", async () => {
+    const { el, changes, settle } = await mountLoaded(`<dxf-viewer show-layout-tabs></dxf-viewer>`);
+    const strip = el.shadowRoot!.querySelector("dxf-layout-tabs")!;
+    const menu = () => strip.shadowRoot!.querySelector("select");
+    expect(menu()).toBeNull();
+
+    // jsdom has no layout: pretend the tabs are wider than the strip
+    const list = strip.shadowRoot!.querySelector(".dxfk-layout-tabs-list")!;
+    Object.defineProperty(list, "scrollWidth", { value: 500 });
+    strip.requestUpdate();
+    await strip.updateComplete;
+    await strip.updateComplete;
+    expect([...menu()!.options].map((o) => o.value)).toEqual(["Model", "S1", "S2"]);
+    expect(menu()!.value).toBe("Model");
+
+    menu()!.value = "S2";
+    menu()!.dispatchEvent(new Event("change"));
+    await settle();
+    expect(changes).toEqual(["S2"]);
+    expect(el.currentLayout).toBe("S2");
+    expect(menu()!.value).toBe("S2");
+  });
+
+  it("does not touch the tab strip when the viewer re-renders for other reasons", async () => {
+    const { el } = await mountLoaded(`<dxf-viewer show-layout-tabs></dxf-viewer>`);
+    const strip = el.shadowRoot!.querySelector("dxf-layout-tabs")!;
+    await strip.updateComplete;
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(strip.isUpdatePending).toBe(false);
   });
 });

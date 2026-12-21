@@ -96,7 +96,8 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
   `measureAreaUnits`, `measureAngleUnits`, `measureColor`, `snapToGeometry`
 - **Layers:** `groupLayers`, `persistLayersKey`, `hiddenLayers` (controlled) + `onHiddenLayersChange`
 - **Layouts (paper space):** `showLayoutTabs` — Model / sheet tabs; `layout` (controlled: `"Model"` or a
-  sheet name) + `onLayoutChange`. Undefined `layout` — the tabs switch on their own
+  sheet name) + `onLayoutChange`. Undefined `layout` — the tabs switch on their own. When the tabs do
+  not fit, a ☰ button with the list of all layouts appears
 - **Rulers:** `rulerUnits`
 - **Styling:** `classes` (a `ViewerClasses` map of `.dxfk-*` hook classes), `*Position` overlay placement
 

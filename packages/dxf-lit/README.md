@@ -110,6 +110,9 @@ viewer.addEventListener("layouts-loaded", (e) => {
 viewer.addEventListener("layout-change", (e) => console.log(e.detail)); // tab clicked
 ```
 
+When the tabs do not fit, a ☰ button with the list of all layouts appears on the left; the
+strip scrolls with the mouse wheel.
+
 On a sheet, picking and measurements work on the sheet's own entities, in sheet units.
 
 ### Methods
@@ -193,7 +196,7 @@ dxf-viewer::part(toolbar) {
 Parts: `canvas`, `toolbar`, `file-name`, `coordinates`, `debug`, `layer-panel`,
 `properties-panel`, `ruler-horizontal`, `ruler-vertical`, `ruler-corner`,
 `selection-rect`, `measure-label`, `measure-area-label`, `measure-angle-label`,
-`layout-tabs`, `layout-tab`, `layout-tab-active`,
+`layout-tabs`, `layout-tab`, `layout-tab-active`, `layout-menu`,
 `loading-overlay`, `error-overlay`, `empty-state-overlay`, `drop-overlay`.
 
 ## License

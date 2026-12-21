@@ -17,4 +17,19 @@ describe("LayoutTabs", () => {
     fireEvent.click(getByText("Sheet 1"));
     expect(onSelect).toHaveBeenCalledWith("Sheet 1");
   });
+
+  it("offers a menu with every tab when they do not fit", () => {
+    // jsdom has no layout: pretend the tabs are wider than the strip
+    const width = vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(500);
+    const onSelect = vi.fn();
+    const { getByRole } = render(
+      <LayoutTabs layouts={layouts} current="Model" onSelect={onSelect} />,
+    );
+    const menu = getByRole("combobox") as HTMLSelectElement;
+    expect([...menu.options].map((o) => o.value)).toEqual(["Model", "Sheet 1"]);
+    fireEvent.change(menu, { target: { value: "Sheet 1" } });
+    expect(onSelect).toHaveBeenCalledWith("Sheet 1");
+    expect(menu.value).toBe("Model"); // follows `current`, not the click
+    width.mockRestore();
+  });
 });

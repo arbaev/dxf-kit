@@ -583,6 +583,7 @@ function onLayoutsLoaded(list) {
 
 - The model opens first unless `layout` says otherwise. Sheets are built on first open and kept until another file is loaded.
 - Tabs of sheets that were never set up (no entities, no viewports) are hidden; `layouts-loaded` still lists them.
+- When the tabs do not fit, a ☰ button with the list of all layouts appears on the left. The strip scrolls with the mouse wheel, and the active tab is always brought into view.
 - On a sheet, picking, rectangle selection, snapping and measurements work on the sheet's own entities, in sheet units. The model inside viewports is display-only.
 - The layer panel controls the sheet and its viewports together.
 
@@ -894,6 +895,7 @@ Stable hook classes:
 | `.dxfk-measure-label`          | HTML value label of the measurement tool (gated by `measureDistance`) |
 | `.dxfk-layout-tabs`            | Root of `LayoutTabs` (gated by `showLayoutTabs`)             |
 | `.dxfk-layout-tab`             | One tab                                                      |
+| `.dxfk-layout-menu`            | ☰ button with the list of all layouts, shown when the tabs do not fit |
 | `.dxfk-layout-tab--active`     | Modifier — the tab being shown                               |
 | `.dxfk-dark`                   | Modifier — added to `.dxfk-viewer` / `.dxfk-toolbar` / `.dxfk-layer-panel` / `.dxfk-ruler-*` when `darkTheme` is on |
 
