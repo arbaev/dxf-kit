@@ -115,10 +115,11 @@ export const FRAMEWORKS: FrameworkInfo[] = [
     install: "npm install dxf-render three",
     lang: "ts",
     snippet: `import * as THREE from "three";
-import { parseDxf, createThreeObjectsFromDXF, useCamera } from "dxf-render";
+import { parseDxf, decodeDxfBuffer, createThreeObjectsFromDXF, useCamera } from "dxf-render";
 
-// Parse the DXF text and build a Three.js group from it
-const dxf = parseDxf(await (await fetch("/drawing.dxf")).text());
+// Decode the bytes (pre-R2007 DXF uses its own code page), parse, build a Three.js group
+const bytes = await (await fetch("/drawing.dxf")).arrayBuffer();
+const dxf = parseDxf(decodeDxfBuffer(bytes));
 const { group } = await createThreeObjectsFromDXF(dxf);
 
 const scene = new THREE.Scene();

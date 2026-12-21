@@ -1,5 +1,6 @@
 // Parser
 export { parseDxf } from "./parser";
+export { decodeDxfBuffer } from "./parser/decode";
 export { parseDxfAsync, terminateParserWorker } from "./parseDxfAsync";
 export { collectDXFStatistics } from "./utils/dxfStatistics";
 export { getInsUnitsScale, getUnitsToMmFactor } from "./utils/insUnitsScale";

@@ -39,14 +39,14 @@ Peer dependencies: `vue >= 3.4`, `three >= 0.160`, `dxf-render >= 1.7.0`.
 ```vue
 <script setup>
 import { ref } from "vue";
-import { DXFViewer, parseDxf } from "dxf-vuer";
+import { DXFViewer, parseDxf, decodeDxfBuffer } from "dxf-vuer";
 import "dxf-vuer/style.css";
 
 const dxfData = ref(null);
 
 async function loadFile(file) {
-  const text = await file.text();
-  dxfData.value = parseDxf(text);
+  // decodeDxfBuffer handles the code page of pre-2007 DXF (file.text() assumes UTF-8)
+  dxfData.value = parseDxf(decodeDxfBuffer(await file.arrayBuffer()));
 }
 </script>
 
@@ -201,11 +201,11 @@ async function loadFile(file) {
 
 | Method                                     | Description                                                                                 |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `loadDXFFromText(text: string)`            | Load from a DXF string                                                                      |
+| `loadDXFFromText(text: string)`            | Load from an already decoded DXF string. For files prefer `loadDXFFromBlob` / `loadDXFFromBuffer`: a string cannot recover the code page of pre-2007 DXF |
 | `loadDXFFromData(data: DxfData)`           | Load already-parsed DXF data                                                                |
 | `loadDXFFromUrl(url: string)`              | Fetch and load from a URL                                                                   |
-| `loadDXFFromBuffer(buffer: ArrayBuffer)`   | Load from an ArrayBuffer (auto-decodes UTF-8 / UTF-16 LE/BE by BOM)                         |
-| `loadDXFFromBlob(blob: Blob)`              | Load from a Blob (storage SDKs, drag-and-drop, fetch().blob())                              |
+| `loadDXFFromBuffer(buffer: ArrayBuffer)`   | Load from an ArrayBuffer. Decoded with `decodeDxfBuffer`: UTF-8 / UTF-16 LE/BE by BOM, and the `$DWGCODEPAGE` code page (e.g. `ANSI_1251`) for DXF older than R2007 |
+| `loadDXFFromBlob(blob: Blob)`              | Load from a Blob / File (file inputs, storage SDKs, fetch().blob()); decoded like `loadDXFFromBuffer` |
 | `resize()`                                 | Trigger viewer resize                                                                       |
 | `resetView()`                              | Fit camera to drawing                                                                       |
 | `exportToPNG()`                            | Trigger PNG download                                                                        |

@@ -1,4 +1,5 @@
 export { parseDxf } from "./parser";
+export { decodeDxfBuffer } from "./parser/decode";
 export { collectDXFStatistics } from "./utils/dxfStatistics";
 export { getInsUnitsScale } from "./utils/insUnitsScale";
 

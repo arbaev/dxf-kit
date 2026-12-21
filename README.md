@@ -64,14 +64,14 @@ npm install dxf-vuer dxf-render three
 ```vue
 <script setup>
 import { ref } from "vue";
-import { DXFViewer, parseDxf } from "dxf-vuer";
+import { DXFViewer, parseDxf, decodeDxfBuffer } from "dxf-vuer";
 import "dxf-vuer/style.css";
 
 const dxfData = ref(null);
 
 async function loadFile(file) {
-  const text = await file.text();
-  dxfData.value = parseDxf(text);
+  // decodeDxfBuffer handles the code page of pre-2007 DXF (file.text() assumes UTF-8)
+  dxfData.value = parseDxf(decodeDxfBuffer(await file.arrayBuffer()));
 }
 </script>
 
@@ -96,14 +96,14 @@ npm install dxf-react dxf-render three
 
 ```tsx
 import { useState } from "react";
-import { DXFViewer, parseDxf, type DxfData } from "dxf-react";
+import { DXFViewer, parseDxf, decodeDxfBuffer, type DxfData } from "dxf-react";
 import "dxf-react/style.css";
 
 export default function App() {
   const [dxfData, setDxfData] = useState<DxfData | null>(null);
 
   async function loadFile(file: File) {
-    setDxfData(parseDxf(await file.text()));
+    setDxfData(parseDxf(decodeDxfBuffer(await file.arrayBuffer())));
   }
 
   return (

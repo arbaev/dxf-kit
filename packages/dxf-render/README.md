@@ -37,11 +37,11 @@ npm install dxf-render
 ### Parse and render
 
 ```ts
-import { parseDxf, createThreeObjectsFromDXF, useCamera, useControls } from "dxf-render";
+import { parseDxf, decodeDxfBuffer, createThreeObjectsFromDXF, useCamera, useControls } from "dxf-render";
 import * as THREE from "three";
 
-// Parse DXF text
-const dxf = parseDxf(dxfText);
+// Decode the file bytes (handles the code page of pre-2007 DXF) and parse
+const dxf = parseDxf(decodeDxfBuffer(await file.arrayBuffer()));
 
 // Create Three.js objects. TEXT/MTEXT use the embedded default font
 // automatically — no manual font loading required.
@@ -88,6 +88,24 @@ for (const entity of dxf.entities) {
   }
 }
 ```
+
+### File encodings
+
+`parseDxf` takes a string, so the bytes must be decoded first. Use `decodeDxfBuffer(bytes)` rather than `file.text()` / `response.text()`, which always assume UTF-8:
+
+- DXF from AutoCAD 2007 (AC1021) on is UTF-8.
+- Older DXF (R12–R2004) stores text in the drawing code page from `$DWGCODEPAGE` — e.g. `ANSI_1251` for Cyrillic, `ANSI_932` for Japanese. Read as UTF-8, every non-ASCII character turns into `�`.
+
+`decodeDxfBuffer` honours UTF-16 / UTF-8 byte order marks, reads `$ACADVER` and `$DWGCODEPAGE` from the header and decodes with that code page (`ANSI_n` → `windows-n`, `ANSI_932/936/949/950` → Shift_JIS / GBK / EUC-KR / Big5, `DOS866` → IBM866). Bytes that are valid UTF-8 stay UTF-8 even if the header names a code page — some exporters label UTF-8 text that way. Unknown code pages fall back to UTF-8.
+
+```ts
+import { parseDxf, decodeDxfBuffer } from "dxf-render/parser";
+
+const bytes = await (await fetch("/drawing.dxf")).arrayBuffer();
+const dxf = parseDxf(decodeDxfBuffer(bytes));
+```
+
+DWG and Binary DXF are rejected by `parseDxf` with a clear error; convert them to text DXF first.
 
 ### Async parsing (Web Worker)
 
@@ -178,6 +196,7 @@ The full surface is large — most apps only need `parseDxf` + `createThreeObjec
 ### Parser
 
 - `parseDxf(text: string): DxfData` — synchronous DXF parser
+- `decodeDxfBuffer(bytes: ArrayBuffer | ArrayBufferView): string` — decode DXF file bytes to text: BOM, and the `$DWGCODEPAGE` code page of DXF older than R2007 (see [File encodings](#file-encodings))
 - `parseDxfAsync(text: string): Promise<DxfData>` — async parser via Web Worker
 - `terminateParserWorker(): void` — terminate the parser Web Worker
 

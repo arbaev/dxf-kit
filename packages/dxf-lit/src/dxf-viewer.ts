@@ -19,6 +19,7 @@ import {
   getZoomBox,
   getZoomBoxForLayer,
   findEntitiesByLayer,
+  decodeDxfBuffer,
   type MeasurePoint,
 } from "dxf-render";
 import {
@@ -650,7 +651,8 @@ export class DxfViewerElement extends LitElement {
     try {
       const response = await fetch(fetchUrl);
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      const text = await response.text();
+      // Bytes, not response.text(): pre-R2007 DXF is not UTF-8
+      const text = decodeDxfBuffer(await response.arrayBuffer());
       await this.loadDXFFromText(text);
     } catch (error) {
       this._handleLoadError(error, "Failed to fetch DXF");
@@ -660,29 +662,15 @@ export class DxfViewerElement extends LitElement {
     }
   }
 
-  /** Load from an ArrayBuffer (auto-detects UTF-8 / UTF-16 LE/BE). */
+  /** Load from an ArrayBuffer (UTF-8 / UTF-16 by BOM; $DWGCODEPAGE for pre-R2007 DXF). */
   async loadDXFFromBuffer(buffer: ArrayBuffer): Promise<void> {
-    await this.loadDXFFromText(this._decodeBuffer(buffer));
+    await this.loadDXFFromText(decodeDxfBuffer(buffer));
   }
 
   /** Load from a Blob / File. */
   async loadDXFFromBlob(blob: Blob): Promise<void> {
     const buffer = await blob.arrayBuffer();
     await this.loadDXFFromBuffer(buffer);
-  }
-
-  private _decodeBuffer(buffer: ArrayBuffer): string {
-    const view = new Uint8Array(buffer);
-    // UTF-16 LE BOM (DXF files saved by AutoCAD with non-ASCII content)
-    if (view.length >= 2 && view[0] === 0xff && view[1] === 0xfe) {
-      return new TextDecoder("utf-16le").decode(buffer);
-    }
-    // UTF-16 BE BOM
-    if (view.length >= 2 && view[0] === 0xfe && view[1] === 0xff) {
-      return new TextDecoder("utf-16be").decode(buffer);
-    }
-    // UTF-8 (with or without BOM — TextDecoder strips it automatically)
-    return new TextDecoder("utf-8").decode(buffer);
   }
 
   /**
@@ -1042,8 +1030,7 @@ export class DxfViewerElement extends LitElement {
     const file = e.dataTransfer?.files[0];
     if (!file) return;
     this._emit("file-dropped", file.name);
-    const text = await file.text();
-    await this.loadDXFFromText(text);
+    await this.loadDXFFromBlob(file);
   };
 
   // --- Fullscreen ----------------------------------------------------------

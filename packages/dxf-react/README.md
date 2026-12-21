@@ -39,7 +39,8 @@ export function App() {
   async function loadFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    viewer.current?.loadDXFFromText(await file.text());
+    // Bytes, not file.text(): the viewer decodes the code page of pre-2007 DXF
+    viewer.current?.loadDXFFromBlob(file);
   }
 
   return (

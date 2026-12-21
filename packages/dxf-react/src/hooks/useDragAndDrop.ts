@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, type DragEvent as ReactDragEvent } from "react";
+import { decodeDxfBuffer } from "dxf-render";
 
 export interface UseDragAndDropOptions {
   /** Whether dropping is currently permitted (the `allowDrop` prop). */
@@ -10,8 +11,9 @@ export interface UseDragAndDropOptions {
 }
 
 /**
- * Drag-and-drop file loading plus the buffer/blob entry points that share its
- * UTF-8 / UTF-16 BOM decoding. The handlers call `preventDefault` directly to
+ * Drag-and-drop file loading plus the buffer/blob entry points. Bytes are decoded
+ * with dxf-render's `decodeDxfBuffer` (BOM, and the $DWGCODEPAGE code page of
+ * pre-R2007 DXF). The handlers call `preventDefault` directly to
  * keep the browser from opening the dropped file.
  */
 export function useDragAndDrop(opts: UseDragAndDropOptions) {
@@ -46,29 +48,15 @@ export function useDragAndDrop(opts: UseDragAndDropOptions) {
     const file = e.dataTransfer?.files[0];
     if (!file) return;
     optsRef.current.onFileDropped(file.name);
-    const text = await file.text();
-    optsRef.current.loadText(text);
-  }, []);
-
-  const decodeBuffer = useCallback((buffer: ArrayBuffer): string => {
-    const view = new Uint8Array(buffer);
-    // UTF-16 LE BOM (DXF files saved by AutoCAD with non-ASCII content)
-    if (view.length >= 2 && view[0] === 0xff && view[1] === 0xfe) {
-      return new TextDecoder("utf-16le").decode(buffer);
-    }
-    // UTF-16 BE BOM
-    if (view.length >= 2 && view[0] === 0xfe && view[1] === 0xff) {
-      return new TextDecoder("utf-16be").decode(buffer);
-    }
-    // UTF-8 (with or without BOM — TextDecoder strips it automatically)
-    return new TextDecoder("utf-8").decode(buffer);
+    const buffer = await file.arrayBuffer();
+    optsRef.current.loadText(decodeDxfBuffer(buffer));
   }, []);
 
   const loadDXFFromBuffer = useCallback(
     async (buffer: ArrayBuffer): Promise<void> => {
-      await optsRef.current.loadText(decodeBuffer(buffer));
+      await optsRef.current.loadText(decodeDxfBuffer(buffer));
     },
-    [decodeBuffer],
+    [],
   );
 
   const loadDXFFromBlob = useCallback(
@@ -84,7 +72,6 @@ export function useDragAndDrop(opts: UseDragAndDropOptions) {
     handleDragOver,
     handleDragLeave,
     handleDrop,
-    decodeBuffer,
     loadDXFFromBuffer,
     loadDXFFromBlob,
   };

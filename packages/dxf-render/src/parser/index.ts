@@ -14,12 +14,21 @@ import { linkRegionsToHatchBoundaries } from "./linkRegions";
  */
 const BINARY_DXF_SENTINEL = "AutoCAD Binary DXF";
 
+/**
+ * DWG files start with their version string ("AC1015", "AC1032", …). Also pure
+ * ASCII; a text DXF always starts with group code 0 or 999 instead.
+ */
+const DWG_SIGNATURE = /^AC10\d\d/;
+
 export function parseDxf(dxfText: string): DxfData {
   // Reject Binary DXF early: the line-based scanner reads garbled token codes
   // from the binary stream and eventually throws a cryptic "Unexpected end of
   // input … code <mojibake>". Better to fail fast with a clear message.
   if (dxfText.startsWith(BINARY_DXF_SENTINEL)) {
     throw new Error("Binary DXF format is not supported. Save the file as ASCII (text) DXF and try again.");
+  }
+  if (DWG_SIGNATURE.test(dxfText)) {
+    throw new Error("DWG files are not supported. Convert the drawing to DXF and try again.");
   }
 
   const dxf = {} as DxfData;

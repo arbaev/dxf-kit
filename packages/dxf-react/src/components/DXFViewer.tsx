@@ -25,6 +25,7 @@ import {
   getZoomBox,
   getZoomBoxForLayer,
   findEntitiesByLayer,
+  decodeDxfBuffer,
 } from "dxf-render";
 import { useDXFRenderer } from "../hooks/useDXFRenderer";
 import { useLoadError } from "../hooks/useLoadError";
@@ -299,7 +300,7 @@ export interface DXFViewerHandle {
   loadDXFFromText: (dxfText: string) => Promise<void>;
   loadDXFFromData: (dxfData: DxfData) => Promise<void>;
   loadDXFFromUrl: (url: string) => Promise<void>;
-  /** Load from an ArrayBuffer (auto-detects UTF-8 / UTF-16 LE/BE). */
+  /** Load from an ArrayBuffer (UTF-8 / UTF-16 by BOM; $DWGCODEPAGE for pre-R2007 DXF). */
   loadDXFFromBuffer: (buffer: ArrayBuffer) => Promise<void>;
   /** Load from a Blob / File. */
   loadDXFFromBlob: (blob: Blob) => Promise<void>;
@@ -1045,7 +1046,8 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       try {
         const response = await fetch(fetchUrl);
         if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        const text = await response.text();
+        // Bytes, not response.text(): pre-R2007 DXF is not UTF-8
+        const text = decodeDxfBuffer(await response.arrayBuffer());
         await loadDXFFromText(text);
       } catch (error) {
         // loadDXFFromText has its own error handling; this catches fetch errors only

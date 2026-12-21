@@ -385,6 +385,7 @@ import {
   findEntitiesByLayer,
   buildPickingIndex,
   buildEntityIndex,
+  decodeDxfBuffer,
 } from "dxf-render";
 import { useSnap } from "../composables/useSnap";
 import { useViewerUnits } from "../composables/useViewerUnits";
@@ -1138,7 +1139,8 @@ const loadDXFFromUrl = async (url: string) => {
   try {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    const text = await response.text();
+    // Bytes, not response.text(): pre-R2007 DXF is not UTF-8
+    const text = decodeDxfBuffer(await response.arrayBuffer());
     await loadDXFFromText(text);
   } catch (error) {
     // loadDXFFromText has its own error handling;

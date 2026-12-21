@@ -1175,11 +1175,12 @@ async function loadSample(
   }
   try {
     const response = await fetch(sample.file);
-    const text = await response.text();
+    // Bytes, not text: the viewer decodes the code page of pre-R2007 DXF
+    const blob = await response.blob();
     currentFileName.value = sample.label;
     loadingSampleFile.value = null;
     if (dxfViewerRef.value) {
-      dxfViewerRef.value.loadDXFFromText(text);
+      dxfViewerRef.value.loadDXFFromBlob(blob);
     }
   } catch {
     error.value = `Failed to load ${sample.label}`;
@@ -1202,12 +1203,10 @@ const handleFileSelected = async (file: File) => {
     unsupportedEntities.value = [];
     currentFileName.value = file.name;
 
-    const text = await file.text();
-
-    // Parsing and display happen inside DXFViewer
-    // via the exposed loadDXFFromText method
+    // Decoding, parsing and display happen inside DXFViewer via the exposed
+    // loadDXFFromBlob method (it handles the code page of pre-R2007 DXF)
     if (dxfViewerRef.value) {
-      dxfViewerRef.value.loadDXFFromText(text);
+      await dxfViewerRef.value.loadDXFFromBlob(file);
     }
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Error loading file";

@@ -109,7 +109,8 @@ viewer.resetView();
 viewer.exportToPNG();
 await viewer.loadDXFFromUrl("/other.dxf");
 await viewer.loadDXFFromText(dxfString);
-await viewer.loadDXFFromBlob(file); // also loadDXFFromBuffer / loadDXFFromData
+await viewer.loadDXFFromBlob(file); // also loadDXFFromBuffer / loadDXFFromData; bytes are decoded
+                                    // by BOM and, for pre-2007 DXF, by $DWGCODEPAGE
 viewer.getAssociations();
 viewer.findAssociationsByHandle("1A2");
 viewer.getPickingIndex();
