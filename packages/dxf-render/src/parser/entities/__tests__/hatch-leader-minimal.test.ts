@@ -484,7 +484,7 @@ describe("parseLeader", () => {
     expect(entity.vertices[1]).toEqual({ x: 3, y: 4 });
   });
 
-  it("parses arrowSize from XDATA DSTYLE (DIMASZ override)", () => {
+  it("parses arrowSize and dimScale from XDATA DSTYLE (DIMASZ / DIMSCALE overrides)", () => {
     const { scanner, group } = createScannerAt(
       "0", "LEADER",
       "3", "Standard",
@@ -498,6 +498,8 @@ describe("parseLeader", () => {
       "1002", "{",
       "1070", "41",     // DIMVAR code 41 = DIMASZ
       "1040", "24.0",   // arrow size = 24
+      "1070", "40",     // DIMVAR code 40 = DIMSCALE
+      "1040", "2.0",
       "1070", "371",    // DIMVAR code 371 = DIMLWD
       "1070", "-1",     // integer value = -1
       "1002", "}",
@@ -509,6 +511,7 @@ describe("parseLeader", () => {
 
     expect(entity.type).toBe("LEADER");
     expect(entity.arrowSize).toBe(24);
+    expect(entity.dimScale).toBe(2);
     expect(entity.vertices).toHaveLength(2);
   });
 

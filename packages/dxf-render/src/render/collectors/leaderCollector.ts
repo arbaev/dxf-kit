@@ -11,7 +11,7 @@ import {
 import type { GeometryCollector } from "../mergeCollectors";
 import { resolveEntityFont } from "../text/fontClassifier";
 import { replaceSpecialChars } from "../text/mtextParser";
-import { resolveDimVarsFromHeader } from "../dimensions";
+import { resolveLeaderArrowSize } from "../dimensions";
 import { classifyArrowBlock, createArrowhead, type ArrowKind } from "../arrowheads";
 import {
   addTextToCollector,
@@ -182,7 +182,6 @@ export function collectLeaderEntity(
   // Resolve arrow block for LEADER: DIMSTYLE code 341 (DIMLDRBLK) -> block name
   const leaderStyleName = isLeaderEntity(entity) ? entity.styleName : undefined;
   const leaderDimStyle = leaderStyleName ? colorCtx.dimStyles?.[leaderStyleName] : undefined;
-  const baseDv = colorCtx.dimVars ?? resolveDimVarsFromHeader(undefined);
 
   // Resolve leader arrow block name from DIMLDRBLK (code 341) only.
   // Do NOT fall back to DIMBLK (code 342) — that's for dimension arrowheads.
@@ -228,8 +227,7 @@ export function collectLeaderEntity(
 
     // arrowHeadFlag: 0 = no arrow, 1 or undefined = with arrow (DXF default)
     if (entity.arrowHeadFlag !== 0 && rawPoints.length >= 2) {
-      // Arrow size: entity XDATA DSTYLE override > DIMSTYLE > header default
-      const arrowSize = entity.arrowSize || baseDv.arrowSize;
+      const arrowSize = resolveLeaderArrowSize(entity, leaderDimStyle, _dxf.header);
       // Arrow direction: use the spline point near arrowSize distance from tip
       // so the arrow base aligns with the curved leader line
       let baseIdx = 1;
@@ -242,7 +240,7 @@ export function collectLeaderEntity(
       // DIMLDRBLK resolution: try standard kinds first; non-standard names fall
       // back to rendering the user-defined block geometry; if that fails, use
       // the AutoCAD default (closed-filled). Leaders never inherit DIMBLK's
-      // tick kind from baseDv — that's for dimension arrowheads only.
+      // tick kind — that's for dimension arrowheads only.
       const leaderArrowKind = classifyArrowBlock(leaderArrowBlockName);
       if (leaderArrowKind !== undefined) {
         addArrowheadToCollector(points[baseIdx], points[0], arrowSize, leaderArrowKind);

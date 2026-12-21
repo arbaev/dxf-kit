@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Font } from "opentype.js";
-import type { DxfVertex, DxfDimensionEntity, DxfDimStyle } from "@/types/dxf";
+import type { DxfVertex, DxfDimensionEntity, DxfDimStyle, DxfLeaderEntity } from "@/types/dxf";
 import type { DxfHeader } from "@/types/header";
 import {
   DIM_TEXT_HEIGHT,
@@ -175,6 +175,24 @@ export function applyDimStyleVars(
   }
 
   return result;
+}
+
+/**
+ * Final LEADER arrow size: DIMASZ × DIMSCALE, each taken from the entity's XDATA
+ * override, then from its DIMSTYLE.
+ *
+ * The header's $DIMSCALE belongs to the style that was current on save, so it only
+ * applies when the leader's own style is not in the file. A style without DIMSCALE
+ * means the DXF default of 1; 0 (scale to layout) is treated as 1 too.
+ */
+export function resolveLeaderArrowSize(
+  entity: DxfLeaderEntity,
+  dimStyle: DxfDimStyle | undefined,
+  header?: DxfHeader,
+): number {
+  const size = entity.arrowSize ?? dimStyle?.dimasz ?? header?.$DIMASZ ?? ARROW_SIZE;
+  const scale = entity.dimScale ?? (dimStyle ? dimStyle.dimscale : header?.$DIMSCALE);
+  return size * (scale || 1);
 }
 
 // ── Parameter interfaces ──────────────────────────────────────────────
