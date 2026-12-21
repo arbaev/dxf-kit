@@ -128,16 +128,17 @@ async function loadFile(file) {
 
 `AngleUnits` = `"deg"` | `"rad"` | `"dms"`
 
-`AntialiasingMode` = `"msaa"` | `"smaa"` | `"fxaa"` | `"taa"` | `"ssaa"` | `"none"`
+`AntialiasingMode` = `"msaa"` | `"smaa"` | `"fxaa"` | `"ssaa"` | `"none"`
 
 | Mode   | Description                                                                                                                                                     |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `msaa` | Hardware multisample antialiasing (default). Crisp geometric edges, almost free runtime cost. Best for CAD with thin lines and text                             |
 | `smaa` | Edge-detection post-processing AA. Cheap and works while panning. **Note:** can fade pixels at corners of 1px lines — known limitation when applied to line art |
 | `fxaa` | Cheapest fullscreen AA — single shader pass. Smooths edges but tends to blur thin lines and small text                                                          |
-| `taa`  | Temporal AA: accumulates 32 jittered frames after the camera stops. Very smooth on static views; first frame after movement looks aliased                       |
 | `ssaa` | Super-sampling: renders at higher resolution and downscales. Reference quality; expensive — not recommended for interactive use on large drawings               |
 | `none` | No antialiasing. Maximum performance and pixel sharpness, with visible staircase aliasing on diagonals                                                          |
+
+`"taa"` is deprecated (three r188 removed `TAARenderPass`): it behaves as `"msaa"` and logs a one-time warning.
 
 `antialiasing` is init-time only — the renderer is built once with the chosen mode. To let users switch at runtime, recreate `<DXFViewer>` via Vue's `:key` attribute:
 
@@ -502,8 +503,6 @@ if (firstMleader) viewer.value!.highlight(firstMleader.members);
   Listener bails out when the focused element is an `<input>`, `<textarea>`, or `contenteditable` so it never steals keystrokes from forms inside `#toolbar-extra` or `#overlay`.
 
 - **ARIA** — viewer container exposes `role="region"` + `aria-label` and reflects `aria-busy` while loading. Toolbar is `role="toolbar"`; buttons carry per-action `aria-label`, fullscreen toggle has `aria-pressed`. Layer panel header is keyboard-activatable (Enter/Space) with `aria-expanded`; per-layer toggles are `role="button"` with `aria-pressed` / `aria-disabled`. Loading overlay is `role="status" aria-live="polite"`; error overlay is `role="alert" aria-live="assertive"`.
-
-- **`prefers-reduced-motion`** — when the user has enabled "reduce motion" in their OS, the TAA antialiasing mode renders a single frame without the 32-frame jitter accumulation animation. Other AA modes are unaffected.
 
 ## Persisting layer visibility
 
@@ -948,7 +947,7 @@ Dark-theme styling no longer relies on `::v-deep` / `:deep()` reaching into `Vie
 | Composable              | Description                                                                                                                                                                                         |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `useDXFRenderer`        | Main orchestrator: parsing, display, resize, layer visibility, dark theme                                                                                                                           |
-| `useThreeScene`         | Three.js scene/renderer init with configurable antialiasing (MSAA/SMAA/FXAA/TAA/SSAA/none)                                                                                                          |
+| `useThreeScene`         | Three.js scene/renderer init with configurable antialiasing (MSAA/SMAA/FXAA/SSAA/none)                                                                                                          |
 | `useLayers`             | Layer visibility state management. Options: `getStorageKey` (uncontrolled `localStorage` persistence), `getControlledHidden` + `onChange` (controlled-mode hooks for external state ownership — used by `v-model:hidden-layers` on `<DXFViewer>`). Exposes `setHiddenLayers(hidden)` and `hiddenLayerNames` for standalone consumers |
 | `useKeyboardNavigation` | Wires arrow-key pan, `+`/`-` zoom, and `0` reset on any focusable element. `attach`, `detach`, `setEnabled`                                                                                         |
 | `usePicking`            | Builds the picking index + associations, wires pointer listeners to a canvas, emits enriched `PickingEvent`s. Exposes `installPickingData`, `attach`, `getAssociations`, `findAssociationsByHandle` |

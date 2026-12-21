@@ -200,37 +200,32 @@ The full surface is large — most apps only need `parseDxf` + `createThreeObjec
 
 ### Antialiasing
 
-Six modes available via `AntialiasingMode = "msaa" | "smaa" | "fxaa" | "taa" | "ssaa" | "none"`:
+Five modes available via `AntialiasingMode = "msaa" | "smaa" | "fxaa" | "ssaa" | "none"`:
 
-| Mode   | Use case                                                                                                                                                                           |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `msaa` | Hardware multisampling (default). Crisp geometric edges, almost free runtime cost. Best for CAD with thin lines and text                                                           |
-| `smaa` | Edge-detection post-processing. Cheap and works while panning. Note: may fade pixels at corners of 1px lines (line-art limitation)                                                 |
-| `fxaa` | Cheapest fullscreen AA — single shader pass. Smooths edges but tends to blur thin lines and small text                                                                             |
-| `taa`  | Temporal AA: 32 jittered frames accumulated when the camera stops. Smooth on static views; first frame after movement looks aliased. Skipped when `prefers-reduced-motion: reduce` |
-| `ssaa` | Super-sampling: renders at higher resolution and downscales. Reference quality; expensive                                                                                          |
-| `none` | No antialiasing. Maximum performance and pixel sharpness                                                                                                                           |
+| Mode   | Use case                                                                                                                           |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `msaa` | Hardware multisampling (default). Crisp geometric edges, almost free runtime cost. Best for CAD with thin lines and text           |
+| `smaa` | Edge-detection post-processing. Cheap and works while panning. Note: may fade pixels at corners of 1px lines (line-art limitation) |
+| `fxaa` | Cheapest fullscreen AA — single shader pass. Smooths edges but tends to blur thin lines and small text                             |
+| `ssaa` | Super-sampling: renders at higher resolution and downscales. Reference quality; expensive                                          |
+| `none` | No antialiasing. Maximum performance and pixel sharpness                                                                           |
+
+`"taa"` is deprecated: three r188 removed `TAARenderPass`, so it now behaves as `"msaa"` and logs a one-time warning. It will be removed in the next major release. The `taaPass` field returned by `createComposer` is always `null` and deprecated as well.
 
 ```ts
 import * as THREE from "three";
-import { createRenderer, createComposer, isReducedMotionPreferred } from "dxf-render";
+import { createRenderer, createComposer } from "dxf-render";
 
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(/* ... */);
-const renderer = createRenderer({ aaMode: "msaa" });
-const { composer, taaPass } = createComposer({ aaMode: "msaa", scene, camera, renderer });
+const renderer = createRenderer({ aaMode: "smaa" });
+const { composer } = createComposer({ aaMode: "smaa", scene, camera, renderer });
 
 function render() {
-  if (taaPass && composer) {
-    taaPass.accumulateIndex = -1;
-    composer.render();
-    if (!isReducedMotionPreferred()) {
-      // schedule next jittered frame via requestAnimationFrame...
-    }
-  } else if (composer) {
+  if (composer) {
     composer.render();
   } else {
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); // msaa / none
   }
 }
 ```

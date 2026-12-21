@@ -34,3 +34,38 @@ jobs:
 
       - name: Run tests
         run: pnpm test
+
+  # Early warning about breaking changes in fresh three releases (e.g. r188 removed
+  # TAARenderPass). Packages declare `three >= 0.160.0`, so new users get the latest
+  # three. The demo build bundles three addons, which is where missing exports show up.
+  # Non-blocking: a failure is visible but does not fail the PR.
+  three-latest:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Override three with the latest release
+        run: |
+          npm pkg set pnpm.overrides.three=latest pnpm.overrides.@types/three=latest
+          pnpm install --no-frozen-lockfile
+          pnpm list -r --depth 0 three | grep three | sort -u
+
+      - name: Build packages
+        run: pnpm build
+
+      - name: Build demo
+        run: pnpm build:demo
+
+      - name: Run tests
+        run: pnpm test

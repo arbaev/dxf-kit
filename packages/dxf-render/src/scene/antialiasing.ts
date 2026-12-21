@@ -1,13 +1,36 @@
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { TAARenderPass } from "three/addons/postprocessing/TAARenderPass.js";
 import { SSAARenderPass } from "three/addons/postprocessing/SSAARenderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { FXAAPass } from "three/addons/postprocessing/FXAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
-export type AntialiasingMode = "none" | "msaa" | "smaa" | "fxaa" | "taa" | "ssaa";
+export type AntialiasingMode =
+  | "none"
+  | "msaa"
+  | "smaa"
+  | "fxaa"
+  | "ssaa"
+  /**
+   * @deprecated three r188 removed TAARenderPass; "taa" now behaves as "msaa".
+   * Will be removed in the next major release.
+   */
+  | "taa";
+
+let taaWarned = false;
+
+/** Map deprecated AA modes to supported ones (warns once per page). */
+function resolveAaMode(mode: AntialiasingMode): Exclude<AntialiasingMode, "taa"> {
+  if (mode !== "taa") return mode;
+  if (!taaWarned) {
+    taaWarned = true;
+    console.warn(
+      '[dxf-render] antialiasing "taa" is deprecated (TAARenderPass was removed in three r188); using "msaa".',
+    );
+  }
+  return "msaa";
+}
 
 export interface CreateRendererOptions {
   aaMode?: AntialiasingMode;
@@ -21,7 +44,8 @@ export interface CreateRendererOptions {
  * apply post-processing via createComposer() and use antialias: false.
  */
 export function createRenderer(opts: CreateRendererOptions = {}): THREE.WebGLRenderer {
-  const { aaMode = "msaa", alpha = true, preserveDrawingBuffer = true } = opts;
+  const { alpha = true, preserveDrawingBuffer = true } = opts;
+  const aaMode = resolveAaMode(opts.aaMode ?? "msaa");
   const renderer = new THREE.WebGLRenderer({
     antialias: aaMode === "msaa",
     alpha,
@@ -41,8 +65,11 @@ export interface CreateComposerOptions {
 export interface AntialiasingPipeline {
   /** EffectComposer for post-processing AA modes; null for msaa/none (render direct). */
   composer: EffectComposer | null;
-  /** Reference to TAARenderPass when aaMode === "taa", for accumulation control. */
-  taaPass: (TAARenderPass & { accumulateIndex: number }) | null;
+  /**
+   * @deprecated Always null: the TAA mode was removed (three r188 dropped TAARenderPass).
+   * Kept for type compatibility; will be removed in the next major release.
+   */
+  taaPass: { accumulateIndex: number } | null;
 }
 
 /**
@@ -52,23 +79,16 @@ export interface AntialiasingPipeline {
  * configured EffectComposer to be invoked via composer.render().
  */
 export function createComposer(opts: CreateComposerOptions): AntialiasingPipeline {
-  const { aaMode, scene, camera, renderer } = opts;
+  const { scene, camera, renderer } = opts;
+  const aaMode = resolveAaMode(opts.aaMode);
 
   if (aaMode === "msaa" || aaMode === "none") {
     return { composer: null, taaPass: null };
   }
 
   const composer = new EffectComposer(renderer);
-  let taaPass: AntialiasingPipeline["taaPass"] = null;
 
-  if (aaMode === "taa") {
-    const pass = new TAARenderPass(scene, camera) as TAARenderPass & {
-      accumulateIndex: number;
-    };
-    pass.accumulate = true;
-    composer.addPass(pass);
-    taaPass = pass;
-  } else if (aaMode === "ssaa") {
+  if (aaMode === "ssaa") {
     composer.addPass(new SSAARenderPass(scene, camera));
   } else if (aaMode === "smaa") {
     composer.addPass(new RenderPass(scene, camera));
@@ -90,12 +110,12 @@ export function createComposer(opts: CreateComposerOptions): AntialiasingPipelin
 
   // OutputPass converts from linear to sRGB color space for correct color display
   composer.addPass(new OutputPass());
-  return { composer, taaPass };
+  return { composer, taaPass: null };
 }
 
 /**
  * Returns true if the user has enabled "reduce motion" in their OS.
- * Use this to skip animations like TAA jitter accumulation.
+ * Use this to skip progressive/animated rendering effects.
  */
 export function isReducedMotionPreferred(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return false;
