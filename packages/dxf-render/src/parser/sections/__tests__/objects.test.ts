@@ -338,6 +338,20 @@ describe("parseObjects", () => {
       expect(sheet.plotSettings).toMatchObject({ paperWidth: 420, paperHeight: 297 });
     });
 
+    it("reads PSLTSCALE from the first bit of the layout flags", () => {
+      const flagged = (flags: string) =>
+        parseObjects(
+          createScanner(
+            "0", "LAYOUT", "100", "AcDbPlotSettings", "70", "688",
+            "100", "AcDbLayout", "1", "Sheet", "70", flags, "71", "1",
+            "0", "ENDSEC", "0", "EOF",
+          ),
+        ).layouts![0].paperLinetypeScale;
+      expect(flagged("1")).toBe(true);
+      expect(flagged("3")).toBe(true);
+      expect(flagged("2")).toBe(false);
+    });
+
     it("collects every layout and leaves the key out when there are none", () => {
       const two = createScanner(
         ...layout("22", "Model", "0", "1F"),

@@ -185,3 +185,81 @@ describe("createLayoutObjects", () => {
     await expect(createLayoutObjects(dxf, "Nope", { model, font })).rejects.toThrow("not found");
   });
 });
+
+describe("dash length in viewports (PSLTSCALE)", () => {
+  const LAYERS = {
+    "0": { name: "0", handle: "10", visible: true, colorIndex: 7, color: 0 },
+    walls: { name: "walls", handle: "11", visible: true, colorIndex: 1, color: 0xff0000 },
+    axes: { name: "axes", handle: "12", visible: true, colorIndex: 2, color: 0xffff00, lineType: "DASHED" },
+  };
+  const makeDxf = (entities: DxfEntity[], header: object = {}, blocks: object = {}) =>
+    ({
+      header,
+      entities: [...entities, line("0", 0, 0, 200, 0, { inPaperSpace: true }), viewport({ handle: "V1" })],
+      blocks,
+      tables: {
+        layer: { layers: LAYERS },
+        lineType: { lineTypes: { DASHED: { name: "DASHED", description: "", pattern: [2, -1], patternLength: 3 } } },
+      },
+    }) as unknown as DxfData;
+
+  /** Lengths of the segments seen through the viewport, in sheet units, by layer. */
+  const segmentsOnSheet = async (dxf: DxfData) => {
+    const model = await createThreeObjectsFromDXF(dxf, { font });
+    const { group } = await createLayoutObjects(dxf, "Layout1", { model, font });
+    group.updateMatrixWorld(true);
+    const lengths: Record<string, number[]> = {};
+    for (const child of group.children.find((c) => c.name === "viewport")!.children) {
+      const object = child as THREE.LineSegments;
+      const position = object.geometry.getAttribute("position");
+      const at = (i: number) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld);
+      const list = (lengths[object.userData.layerName as string] ??= []);
+      for (let i = 0; i < position.count; i += 2) list.push(at(i).distanceTo(at(i + 1)));
+    }
+    return { lengths, model };
+  };
+
+  const ENTITIES = [line("walls", -90, 5, 90, 5), line("axes", -90, 0, 90, 0)]; // 18 long on the sheet
+
+  it("is what the file asks for on the sheet, not in the model", async () => {
+    const { lengths, model } = await segmentsOnSheet(makeDxf(ENTITIES));
+    expect(lengths.axes).toHaveLength(6);
+    for (const dash of lengths.axes) expect(dash).toBeCloseTo(2);
+    expect(lengths.walls).toHaveLength(1);
+    expect(lengths.walls[0]).toBeCloseTo(18);
+    // The model keeps its own dashes, 2 units long
+    const own = model.group.children.find((c) => c.userData.layerName === "axes") as THREE.LineSegments;
+    expect(own.geometry.getAttribute("position").count / 2).toBe(60);
+  });
+
+  it("follows the entity's scale and $LTSCALE", async () => {
+    const entities = [line("axes", -90, 0, 90, 0, { lineTypeScale: 0.5 })];
+    const { lengths } = await segmentsOnSheet(makeDxf(entities, { $LTSCALE: 4 }));
+    expect(lengths.axes[0]).toBeCloseTo(4);
+  });
+
+  it("ignores the automatic scale the model may get from its extents", async () => {
+    const header = { $EXTMIN: { x: -5000, y: -5000 }, $EXTMAX: { x: 5000, y: 5000 } };
+    const { lengths } = await segmentsOnSheet(makeDxf(ENTITIES, header));
+    expect(lengths.axes).toHaveLength(6);
+    expect(lengths.axes[0]).toBeCloseTo(2);
+  });
+
+  it("holds inside blocks, repeated and scaled ones too", async () => {
+    const block = { name: "B", position: { x: 0, y: 0 }, entities: [line("axes", -9, 0, 9, 0)] };
+    const insert = (y: number, scale: number) =>
+      ({ type: "INSERT", name: "B", layer: "0", position: { x: 0, y, z: 0 }, xScale: scale, yScale: scale }) as unknown as DxfEntity;
+    for (const inserts of [[insert(0, 10)], [insert(0, 10), insert(20, 10)]]) {
+      const { lengths } = await segmentsOnSheet(makeDxf(inserts, {}, { B: block }));
+      expect(lengths.axes).toHaveLength(6 * inserts.length);
+      for (const dash of lengths.axes) expect(dash).toBeCloseTo(2);
+    }
+  });
+
+  it("is scaled together with the model when PSLTSCALE is off", async () => {
+    const { lengths, model } = await segmentsOnSheet(makeDxf(ENTITIES, { $PSLTSCALE: 0 }));
+    expect(model.dashedLines).toBeUndefined();
+    expect(lengths.axes).toHaveLength(60);
+    expect(lengths.axes[0]).toBeCloseTo(0.2);
+  });
+});

@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import type { DxfData, DxfEntity, DxfViewportEntity } from "@/types/dxf";
-import { getLayoutData, getVisibleViewports } from "@/utils/layouts";
+import { getLayoutData, getVisibleViewports, usesPaperLinetypeScale } from "@/utils/layouts";
+import { addLineToCollector } from "./collectors";
 import { renderDxfEntities, type CreateDXFSceneOptions } from "./createDXFScene";
 import type { MaterialCacheStore } from "./materialCache";
+import { type DashedLine, GeometryCollector } from "./mergeCollectors";
 import { getFrozenLayerNames, getViewportMatrix, getViewportRect, type Offset } from "./viewportTransform";
 
 /** Viewport flag bits (code 90) */
@@ -31,6 +33,8 @@ export interface CreateLayoutObjectsOptions
     group: THREE.Group;
     materials: MaterialCacheStore;
     originOffset: Offset;
+    /** Without it dashes are scaled together with the model, as with PSLTSCALE off */
+    dashedLines?: DashedLine[];
   };
 }
 
@@ -87,6 +91,9 @@ export async function createLayoutObjects(
 
   // Viewports go below the sheet's own entities: frames and notes stay on top
   const viewports = getVisibleViewports(layoutData.entities as DxfEntity[]);
+  const getModelObjects = usesPaperLinetypeScale(dxf, layoutName)
+    ? createDashScaler(model)
+    : () => model.group.children;
   let lastYield = performance.now();
   for (const viewport of viewports) {
     if (performance.now() - lastYield > CHUNK_TIME_MS) {
@@ -99,7 +106,8 @@ export async function createLayoutObjects(
     bounds.union(rect);
 
     const frozenLayers = getFrozenLayerNames(viewport, dxf);
-    group.add(createViewportGroup(viewport, rect, model, originOffset, frozenLayers));
+    const objects = getModelObjects((viewport.viewHeight ?? 1) / (viewport.height ?? 1));
+    group.add(createViewportGroup(viewport, rect, objects, model, originOffset, frozenLayers));
   }
 
   const clippedCount = viewports.filter(
@@ -133,10 +141,40 @@ function isRenderable(object: THREE.Object3D): object is Renderable {
   return o.isMesh === true || o.isLine === true || o.isPoints === true;
 }
 
+/**
+ * Model objects for a viewport of the given scale (model units per sheet unit), with
+ * dashes cut so that they get the length the file asks for on the sheet, not in the model.
+ */
+function createDashScaler(
+  model: CreateLayoutObjectsOptions["model"],
+): (scale: number) => THREE.Object3D[] {
+  const { dashedLines } = model;
+  if (!dashedLines?.length) return () => model.group.children;
+
+  const others = model.group.children.filter((object) => !object.userData.dashed);
+  const byScale = new Map<string, THREE.Object3D[]>();
+  return (scale) => {
+    const key = scale.toPrecision(6);
+    let objects = byScale.get(key);
+    if (!objects) {
+      const collector = new GeometryCollector(model.originOffset);
+      for (const { layer, color, points, pattern } of dashedLines) {
+        const scaled = pattern.map((v) => v * scale);
+        addLineToCollector(collector, layer, color, points, { pattern: scaled, filePattern: pattern });
+      }
+      objects = [...others, ...collector.flush(model.materials)];
+      objects.sort((a, b) => a.renderOrder - b.renderOrder);
+      byScale.set(key, objects);
+    }
+    return objects;
+  };
+}
+
 /** The model as seen through one viewport: copies of its objects that share geometry. */
 function createViewportGroup(
   viewport: DxfViewportEntity,
   rect: THREE.Box3,
+  objects: THREE.Object3D[],
   model: CreateLayoutObjectsOptions["model"],
   sheetOffset: Offset,
   frozenLayers: Set<string>,
@@ -169,8 +207,8 @@ function createViewportGroup(
   };
 
   const localToSheet = new THREE.Matrix4();
-  const addCopies = (parent: THREE.Object3D, parentMatrix: THREE.Matrix4 | null): void => {
-    for (const source of parent.children) {
+  const addCopies = (sources: THREE.Object3D[], parentMatrix: THREE.Matrix4 | null): void => {
+    for (const source of sources) {
       if (frozenLayers.has(source.userData.layerName as string)) continue;
       if (source.matrixAutoUpdate) source.updateMatrix();
       const matrix = parentMatrix
@@ -190,10 +228,10 @@ function createViewportGroup(
           viewportGroup.add(copy);
         }
       }
-      if (source.children.length > 0) addCopies(source, matrix);
+      if (source.children.length > 0) addCopies(source.children, matrix);
     }
   };
-  addCopies(model.group, null);
+  addCopies(objects, null);
 
   return viewportGroup;
 }

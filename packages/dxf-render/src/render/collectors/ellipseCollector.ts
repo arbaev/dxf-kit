@@ -21,7 +21,6 @@ export function collectEllipse(p: CollectEntityParams): boolean {
     entity, colorCtx.layers, colorCtx.lineTypes,
     colorCtx.globalLtScale, colorCtx.blockLineType, colorCtx.headerLtScale,
   );
-  const pattern = ltInfo?.pattern;
 
   // ELLIPSE center is in WCS -- no OCS transform needed for position.
   // The major axis direction vector is in OCS, so transform it to WCS
@@ -46,6 +45,6 @@ export function collectEllipse(p: CollectEntityParams): boolean {
     entity.endAngle,
   );
 
-  addLineToCollector(collector, layer, entityColor, applyWorld(points, worldMatrix), pattern);
+  addLineToCollector(collector, layer, entityColor, applyWorld(points, worldMatrix), ltInfo);
   return true;
 }

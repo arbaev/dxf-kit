@@ -136,6 +136,16 @@ export class GrowableUint32Array {
   }
 }
 
+/** A line drawn with a dash pattern, kept so that sheets can cut it anew at their scale */
+export interface DashedLine {
+  layer: string;
+  color: string;
+  /** Points in drawing coordinates (block coordinates inside a block template) */
+  points: THREE.Vector3[];
+  /** Pattern at the scale the file asks for */
+  pattern: number[];
+}
+
 // ─── GeometryCollector ──────────────────────────────────────────────
 
 /**
@@ -150,6 +160,8 @@ export class GrowableUint32Array {
 export class GeometryCollector {
   /** Line segment pairs: flat [x,y,z, x,y,z, ...] per key */
   readonly lineSegments = new Map<string, GrowableFloat32Array>();
+  /** Segments of lines with a dash pattern; used only when `dashedLines` is recorded */
+  readonly dashedSegments = new Map<string, GrowableFloat32Array>();
   /** Point positions (POINT entities): flat [x,y,z, ...] per key */
   readonly points = new Map<string, GrowableFloat32Array>();
   /** Linetype dot positions (smaller size): flat [x,y,z, ...] per key */
@@ -168,7 +180,14 @@ export class GeometryCollector {
   readonly oy: number;
   readonly oz: number;
 
-  constructor(originOffset?: { x: number; y: number; z: number }) {
+  /**
+   * @param dashedLines - when given, lines with a dash pattern are added to it, and their
+   *   segments go to objects of their own, marked with `userData.dashed`
+   */
+  constructor(
+    originOffset?: { x: number; y: number; z: number },
+    readonly dashedLines?: DashedLine[],
+  ) {
     this.ox = originOffset?.x ?? 0;
     this.oy = originOffset?.y ?? 0;
     this.oz = originOffset?.z ?? 0;
@@ -191,10 +210,10 @@ export class GeometryCollector {
    * Add a continuous polyline as segment pairs.
    * [p0,p1,p2,p3] → pairs [p0,p1, p1,p2, p2,p3]
    */
-  addLineFromPoints(layer: string, color: string, points: THREE.Vector3[]): void {
+  addLineFromPoints(layer: string, color: string, points: THREE.Vector3[], target = this.lineSegments): void {
     if (points.length < 2) return;
     const key = GeometryCollector.makeKey(layer, color);
-    const arr = this.getOrCreateFloat32(this.lineSegments, key);
+    const arr = this.getOrCreateFloat32(target, key);
     const { ox, oy, oz } = this;
     for (let i = 0; i < points.length - 1; i++) {
       const a = points[i];
@@ -207,10 +226,10 @@ export class GeometryCollector {
    * Add pre-built line segment data (flat array, already paired).
    * Used for patterned lines (LineSegments from applyLinetypePattern).
    */
-  addLineSegments(layer: string, color: string, flatData: number[]): void {
+  addLineSegments(layer: string, color: string, flatData: number[], target = this.lineSegments): void {
     if (flatData.length < 6) return;
     const key = GeometryCollector.makeKey(layer, color);
-    const arr = this.getOrCreateFloat32(this.lineSegments, key);
+    const arr = this.getOrCreateFloat32(target, key);
     arr.pushArrayWithOffset3(flatData, this.ox, this.oy, this.oz);
   }
 
@@ -326,19 +345,22 @@ export class GeometryCollector {
     }
 
     // Merged LineSegments — on top of meshes
-    for (const [key, arr] of this.lineSegments) {
-      if (arr.length < 6) continue;
-      const [layer, color] = parseKey(key);
-      const mat = getLineMaterial(color, materials);
-      emitSplitBuffers(arr, layer, 3, objects, (posAttr, lyr) => {
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute("position", posAttr);
-        const obj = new THREE.LineSegments(geo, mat);
-        obj.frustumCulled = false;
-        obj.renderOrder = RENDER_ORDER_LINE;
-        obj.userData.layerName = lyr;
-        return obj;
-      });
+    for (const segments of [this.lineSegments, this.dashedSegments]) {
+      for (const [key, arr] of segments) {
+        if (arr.length < 6) continue;
+        const [layer, color] = parseKey(key);
+        const mat = getLineMaterial(color, materials);
+        emitSplitBuffers(arr, layer, 3, objects, (posAttr, lyr) => {
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute("position", posAttr);
+          const obj = new THREE.LineSegments(geo, mat);
+          obj.frustumCulled = false;
+          obj.renderOrder = RENDER_ORDER_LINE;
+          obj.userData.layerName = lyr;
+          if (segments === this.dashedSegments) obj.userData.dashed = true;
+          return obj;
+        });
+      }
     }
 
     // Merged Points (POINT entities — POINT_MARKER_SIZE)
@@ -382,6 +404,7 @@ export class GeometryCollector {
         obj.frustumCulled = false;
         obj.renderOrder = RENDER_ORDER_LINE;
         obj.userData.layerName = lyr;
+        obj.userData.dashed = true;
         return obj;
       });
     }

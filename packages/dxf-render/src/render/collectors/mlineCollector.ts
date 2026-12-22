@@ -22,7 +22,6 @@ export function collectMline(p: CollectEntityParams): boolean {
     entity, colorCtx.layers, colorCtx.lineTypes,
     colorCtx.globalLtScale, colorCtx.blockLineType, colorCtx.headerLtScale,
   );
-  const pattern = ltInfo?.pattern;
 
   const matrix = buildOcsMatrix(mline.extrusionDirection);
   const closed = (mline.flags & 2) !== 0;
@@ -38,7 +37,7 @@ export function collectMline(p: CollectEntityParams): boolean {
     }
     if (closed && points.length > 1) points.push(points[0].clone());
     addLineToCollector(collector, layer, entityColor,
-      applyWorld(transformOcsPoints(points, matrix), worldMatrix), pattern);
+      applyWorld(transformOcsPoints(points, matrix), worldMatrix), ltInfo);
   }
   return true;
 }

@@ -20,7 +20,6 @@ export function collectCircle(p: CollectEntityParams): boolean {
     entity, colorCtx.layers, colorCtx.lineTypes,
     colorCtx.globalLtScale, colorCtx.blockLineType, colorCtx.headerLtScale,
   );
-  const pattern = ltInfo?.pattern;
 
   const matrix = buildOcsMatrix(entity.extrusionDirection);
   const points = generateCirclePoints(
@@ -29,7 +28,7 @@ export function collectCircle(p: CollectEntityParams): boolean {
     entity.center.z || 0,
     entity.radius,
   );
-  addLineToCollector(collector, layer, entityColor, applyWorld(transformOcsPoints(points, matrix), worldMatrix), pattern);
+  addLineToCollector(collector, layer, entityColor, applyWorld(transformOcsPoints(points, matrix), worldMatrix), ltInfo);
   return true;
 }
 
@@ -47,7 +46,6 @@ export function collectArc(p: CollectEntityParams): boolean {
     entity, colorCtx.layers, colorCtx.lineTypes,
     colorCtx.globalLtScale, colorCtx.blockLineType, colorCtx.headerLtScale,
   );
-  const pattern = ltInfo?.pattern;
 
   const matrix = buildOcsMatrix(entity.extrusionDirection);
   const points = generateArcPoints(
@@ -58,6 +56,6 @@ export function collectArc(p: CollectEntityParams): boolean {
     entity.startAngle,
     entity.endAngle,
   );
-  addLineToCollector(collector, layer, entityColor, applyWorld(transformOcsPoints(points, matrix), worldMatrix), pattern);
+  addLineToCollector(collector, layer, entityColor, applyWorld(transformOcsPoints(points, matrix), worldMatrix), ltInfo);
   return true;
 }

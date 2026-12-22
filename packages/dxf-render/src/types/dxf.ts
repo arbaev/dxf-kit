@@ -665,6 +665,11 @@ export interface DxfLayout {
   tabOrder: number;
   /** Handle of the BLOCK_RECORD holding the layout's entities (code 330). */
   blockRecordHandle?: string;
+  /**
+   * PSLTSCALE of the sheet (code 70, bit 1): dashes of the model seen through its
+   * viewports have the same length on paper at any viewport scale.
+   */
+  paperLinetypeScale?: boolean;
   /** Drawing limits (codes 10/20 and 11/21). */
   limMin?: DxfVertex;
   limMax?: DxfVertex;

@@ -111,6 +111,15 @@ export function getVisibleViewports(entities: DxfEntity[]): DxfViewportEntity[] 
   );
 }
 
+/**
+ * Whether dashes seen through the sheet's viewports keep their length on paper whatever
+ * the viewport scale (PSLTSCALE). On by default, as in AutoCAD.
+ */
+export function usesPaperLinetypeScale(dxf: DxfData, layoutName: string): boolean {
+  const layout = findSource(resolveSources(dxf), layoutName)?.layout;
+  return layout?.paperLinetypeScale ?? dxf.header?.$PSLTSCALE !== 0;
+}
+
 // ---- Internals ----
 
 interface LayoutSource {

@@ -30,7 +30,6 @@ export function collectHatch(p: CollectEntityParams): boolean {
     entity, colorCtx.layers, colorCtx.lineTypes,
     colorCtx.globalLtScale, colorCtx.blockLineType, colorCtx.headerLtScale,
   );
-  const pattern = ltInfo?.pattern;
 
   const hatchMatrix = buildOcsMatrix(entity.extrusionDirection);
 
@@ -128,7 +127,7 @@ export function collectHatch(p: CollectEntityParams): boolean {
             layer,
             entityColor,
             applyWorld(transformOcsPoints(pts, hatchMatrix), worldMatrix),
-            pattern,
+            ltInfo,
           );
         }
       }

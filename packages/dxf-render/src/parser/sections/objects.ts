@@ -110,6 +110,7 @@ function parseLayout(scanner: DxfScanner): DxfLayout {
     } else if (subclass === "AcDbLayout") {
       switch (curr.code) {
         case 1: layout.name = decodeUnicodeEscapes(String(curr.value)); break;
+        case 70: layout.paperLinetypeScale = ((curr.value as number) & 1) !== 0; break;
         case 71: layout.tabOrder = curr.value as number; break;
         case 10: layout.limMin = parsePointInline(scanner, curr); break;
         case 11: layout.limMax = parsePointInline(scanner, curr); break;

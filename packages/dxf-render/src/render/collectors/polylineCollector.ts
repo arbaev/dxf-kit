@@ -410,7 +410,6 @@ export function collectPolyline(p: CollectEntityParams): boolean {
     entity, colorCtx.layers, colorCtx.lineTypes,
     colorCtx.globalLtScale, colorCtx.blockLineType, colorCtx.headerLtScale,
   );
-  const pattern = ltInfo?.pattern;
 
   // Polyface mesh: vertices define positions + face indices
   if (entity.isPolyfaceMesh) {
@@ -430,6 +429,6 @@ export function collectPolyline(p: CollectEntityParams): boolean {
   }
   const matrix = buildOcsMatrix(entity.extrusionDirection);
   const allPoints = computePolylinePoints(entity);
-  addLineToCollector(collector, layer, entityColor, applyWorld(transformOcsPoints(allPoints, matrix), worldMatrix), pattern);
+  addLineToCollector(collector, layer, entityColor, applyWorld(transformOcsPoints(allPoints, matrix), worldMatrix), ltInfo);
   return true;
 }

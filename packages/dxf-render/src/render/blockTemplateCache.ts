@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { DxfEntity } from "@/types/dxf";
 import { resolveEntityColor, isThemeAdaptiveColor } from "@/utils/colorResolver";
 import {
+  type DashedLine,
   GeometryCollector,
   RENDER_ORDER_MESH,
   RENDER_ORDER_LINE,
@@ -25,6 +26,8 @@ export interface BlockTemplateGeometry {
   lineSegments: number[];  // flat [x,y,z, x,y,z, ...]
   points: number[];
   linetypeDots: number[];
+  /** Segments of dashed lines, kept apart when the context records `dashedLines` */
+  dashedSegments?: number[];
   meshVertices: number[];
   meshIndices: number[];
 }
@@ -35,6 +38,8 @@ export interface BlockTemplate {
   buckets: Map<string, BlockTemplateGeometry>;
   /** Indices of entities that can't be cached (TEXT, INSERT, DIMENSION...) */
   fallbackEntityIndices: number[];
+  /** Dashed lines of the block; layer and color may be sentinels */
+  dashedLines?: DashedLine[];
 }
 
 /** Minimum INSERT count to build a template for a block */
@@ -84,7 +89,8 @@ export function buildBlockTemplate(
   colorCtx: RenderContext,
   collectEntityFn: (p: CollectEntityParams) => boolean,
 ): BlockTemplate {
-  const tempCollector = new GeometryCollector();
+  const dashedLines: DashedLine[] | undefined = colorCtx.dashedLines && [];
+  const tempCollector = new GeometryCollector(undefined, dashedLines);
   const fallbackEntityIndices: number[] = [];
 
   for (let i = 0; i < blockEntities.length; i++) {
@@ -138,6 +144,7 @@ export function buildBlockTemplate(
 
   const allKeys = new Set<string>();
   for (const k of tempCollector.lineSegments.keys()) allKeys.add(k);
+  for (const k of tempCollector.dashedSegments.keys()) allKeys.add(k);
   for (const k of tempCollector.points.keys()) allKeys.add(k);
   for (const k of tempCollector.linetypeDots.keys()) allKeys.add(k);
   for (const k of tempCollector.meshVertices.keys()) allKeys.add(k);
@@ -147,12 +154,13 @@ export function buildBlockTemplate(
       lineSegments: tempCollector.lineSegments.get(key)?.toArray() ?? [],
       points: tempCollector.points.get(key)?.toArray() ?? [],
       linetypeDots: tempCollector.linetypeDots.get(key)?.toArray() ?? [],
+      dashedSegments: tempCollector.dashedSegments.get(key)?.toArray(),
       meshVertices: tempCollector.meshVertices.get(key)?.toArray() ?? [],
       meshIndices: tempCollector.meshIndices.get(key)?.toArray() ?? [],
     });
   }
 
-  return { name: blockName, buckets, fallbackEntityIndices };
+  return { name: blockName, buckets, fallbackEntityIndices, dashedLines };
 }
 
 /**
@@ -182,6 +190,11 @@ export function instantiateBlockTemplate(
       collector.addLineSegments(layer, color, transformFlatVertices(geo.lineSegments, me));
     }
 
+    if (geo.dashedSegments) {
+      const segments = transformFlatVertices(geo.dashedSegments, me);
+      collector.addLineSegments(layer, color, segments, collector.dashedSegments);
+    }
+
     if (geo.points.length >= 3) {
       collector.addPoints(layer, color, transformFlatVertices(geo.points, me));
     }
@@ -203,6 +216,7 @@ export interface SharedBlockGeoEntry {
   rawLayer: string;
   rawColor: string;
   lineGeo?: THREE.BufferGeometry;
+  dashedGeo?: THREE.BufferGeometry;
   meshGeo?: THREE.BufferGeometry;
   pointsGeo?: THREE.BufferGeometry;
   dotsGeo?: THREE.BufferGeometry;
@@ -211,6 +225,7 @@ export interface SharedBlockGeoEntry {
 export interface SharedBlockGeo {
   entries: SharedBlockGeoEntry[];
   fallbackEntityIndices: number[];
+  dashedLines?: DashedLine[];
 }
 
 /**
@@ -234,6 +249,13 @@ export function buildSharedBlockGeo(template: BlockTemplate): SharedBlockGeo {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(geo.lineSegments), 3));
       entry.lineGeo = g;
+      hasGeo = true;
+    }
+
+    if (geo.dashedSegments && geo.dashedSegments.length >= 6) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(geo.dashedSegments), 3));
+      entry.dashedGeo = g;
       hasGeo = true;
     }
 
@@ -262,7 +284,11 @@ export function buildSharedBlockGeo(template: BlockTemplate): SharedBlockGeo {
     if (hasGeo) entries.push(entry);
   }
 
-  return { entries, fallbackEntityIndices: template.fallbackEntityIndices };
+  return {
+    entries,
+    fallbackEntityIndices: template.fallbackEntityIndices,
+    dashedLines: template.dashedLines,
+  };
 }
 
 /**
@@ -290,13 +316,24 @@ export function addSharedBlockInstance(
     mat4.elements[14] -= originOffset.z;
   }
 
+  for (const line of shared.dashedLines ?? []) {
+    colorCtx.dashedLines?.push({
+      layer: line.layer === INHERIT_LAYER ? insertLayer : line.layer,
+      color: line.color === BYBLOCK_COLOR ? insertColor : line.color,
+      points: line.points.map((p) => p.clone().applyMatrix4(worldMatrix)),
+      pattern: line.pattern,
+    });
+  }
+
   for (const entry of shared.entries) {
     const layer = entry.rawLayer === INHERIT_LAYER ? insertLayer : entry.rawLayer;
     const color = entry.rawColor === BYBLOCK_COLOR ? insertColor : entry.rawColor;
 
-    if (entry.lineGeo) {
+    for (const lineGeo of [entry.lineGeo, entry.dashedGeo]) {
+      if (!lineGeo) continue;
       const mat = getLineMaterial(color, colorCtx.materials);
-      const obj = new THREE.LineSegments(entry.lineGeo, mat);
+      const obj = new THREE.LineSegments(lineGeo, mat);
+      if (lineGeo === entry.dashedGeo) obj.userData.dashed = true;
       obj.matrixAutoUpdate = false;
       obj.matrix.copy(mat4);
       obj.frustumCulled = false;
@@ -343,6 +380,7 @@ export function addSharedBlockInstance(
       obj.frustumCulled = false;
       obj.renderOrder = RENDER_ORDER_LINE;
       obj.userData.layerName = layer;
+      obj.userData.dashed = true;
       group.add(obj);
     }
   }

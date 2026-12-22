@@ -570,7 +570,7 @@ scene.add(sheet.group); // sheet.bounds — box to fit the camera to
 
 With your own `WebGLRenderer` set `renderer.localClippingEnabled = true`, otherwise the model is drawn past the viewport borders (`createRenderer` does it for you). Dispose sheets together with the model — they share buffers.
 
-Viewport scale, twist, view direction and per-viewport frozen layers are honoured. Current limits: non-rectangular viewports are clipped by their bounding rectangle (with a warning), side and 3D views are drawn as wireframe without hidden-line removal, `PSLTSCALE` is ignored, and viewports of R12 files (which keep the view in XDATA) are skipped.
+Viewport scale, twist, view direction and per-viewport frozen layers are honoured. So is `PSLTSCALE`: when a sheet has it on, dashes seen through its viewports have the same length on paper at any viewport scale. Current limits: non-rectangular viewports are clipped by their bounding rectangle (with a warning), side and 3D views are drawn as wireframe without hidden-line removal, and viewports of R12 files (which keep the view in XDATA) are skipped.
 
 ### Measurements
 

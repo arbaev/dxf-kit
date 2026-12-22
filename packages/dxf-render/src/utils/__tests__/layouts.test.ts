@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { DxfData, DxfEntity, DxfViewportEntity } from "@/types/dxf";
-import { getLayouts, getLayoutData, getVisibleViewports } from "../layouts";
+import { getLayouts, getLayoutData, getVisibleViewports, usesPaperLinetypeScale } from "../layouts";
 
 const line = (handle: string, extra: object = {}): DxfEntity =>
   ({
@@ -165,5 +165,17 @@ describe("getVisibleViewports", () => {
     expect(visible({ viewHeight: 0 })).toBe(false);
     // -1 = on, but beyond the number of viewports AutoCAD keeps live
     expect(visible({ status: -1 })).toBe(true);
+  });
+});
+
+describe("usesPaperLinetypeScale", () => {
+  it("prefers the sheet's own flag to the header and is on by default", () => {
+    const dxf = makeDxf();
+    expect(usesPaperLinetypeScale(dxf, "B")).toBe(true);
+    dxf.header!.$PSLTSCALE = 0;
+    expect(usesPaperLinetypeScale(dxf, "B")).toBe(false);
+    dxf.objects!.layouts!.find((l) => l.name === "B")!.paperLinetypeScale = true;
+    expect(usesPaperLinetypeScale(dxf, "B")).toBe(true);
+    expect(usesPaperLinetypeScale(dxf, "A")).toBe(false);
   });
 });

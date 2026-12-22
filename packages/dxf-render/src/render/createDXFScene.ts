@@ -7,11 +7,12 @@ import {
   isDimensionEntity,
 } from "@/types/dxf";
 import { TEXT_HEIGHT } from "@/constants";
+import { getLayouts, usesPaperLinetypeScale } from "@/utils/layouts";
 import { computeAutoLtScale } from "@/utils/linetypeResolver";
 import type { RenderContext } from "./primitives";
 import { MaterialCacheStore } from "./materialCache";
 import { resolveDimVarsFromHeader } from "./dimensions";
-import { GeometryCollector } from "./mergeCollectors";
+import { type DashedLine, GeometryCollector } from "./mergeCollectors";
 import {
   type BlockTemplate,
   type SharedBlockGeo,
@@ -84,6 +85,8 @@ export async function createThreeObjectsFromDXF(
   originOffset: { x: number; y: number; z: number };
   warnings?: string;
   unsupportedEntities?: string[];
+  /** Lines with a dash pattern, for `createLayoutObjects`; only if a sheet needs them (PSLTSCALE) */
+  dashedLines?: DashedLine[];
 }> {
   // Clear caches to prevent unbounded memory growth across reloads
   clearGlyphCache();
@@ -92,9 +95,14 @@ export async function createThreeObjectsFromDXF(
   const materials = new MaterialCacheStore();
   materials.darkTheme = options?.darkTheme ?? false;
 
-  const result = await renderDxfEntities(dxf, materials, options);
+  const needsDashedLines = getLayouts(dxf).some(
+    (layout) => layout.viewportCount > 0 && usesPaperLinetypeScale(dxf, layout.name),
+  );
+  const dashedLines: DashedLine[] | undefined = needsDashedLines ? [] : undefined;
+
+  const result = await renderDxfEntities(dxf, materials, options, dashedLines);
   if (options?.signal?.aborted) materials.disposeAll();
-  return { ...result, materials };
+  return { ...result, materials, dashedLines };
 }
 
 /**
@@ -106,6 +114,8 @@ export async function renderDxfEntities(
   dxf: DxfData,
   materials: MaterialCacheStore,
   options?: Pick<CreateDXFSceneOptions, "signal" | "onProgress" | "font">,
+  /** Filled with the lines drawn with a dash pattern, when given */
+  dashedLines?: DashedLine[],
 ): Promise<{
   group: THREE.Group;
   originOffset: { x: number; y: number; z: number };
@@ -261,6 +271,7 @@ export async function renderDxfEntities(
     headerDimtmove,
     blockHandleToName,
     styleHandleToName,
+    dashedLines,
   };
 
   // Compute clip size for XLINE/RAY from drawing extents
@@ -281,7 +292,7 @@ export async function renderDxfEntities(
   }
 
   colorCtx.originOffset = originOffset;
-  const collector = new GeometryCollector(originOffset);
+  const collector = new GeometryCollector(originOffset, dashedLines);
   const errors: string[] = [];
   const unsupportedTypes: string[] = [];
 
