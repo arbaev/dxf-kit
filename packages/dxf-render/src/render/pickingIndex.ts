@@ -248,9 +248,13 @@ function collectEntry(
     ? measureTextEntity(entity, ctx.getTextContext(), parentMatrix ?? undefined)
     : null;
   if (isText && !corners) return;
-  const worldBox = corners ? new THREE.Box3().setFromPoints(corners) : computeLocalBBox(entity);
+  // So is a dimension drawn from its block
+  const drawnBox = corners
+    ? new THREE.Box3().setFromPoints(corners)
+    : dimensionBlockBBox(entity, dxf, parentMatrix, layer, depth, ctx);
+  const worldBox = drawnBox ?? computeLocalBBox(entity);
   if (!worldBox || worldBox.isEmpty()) return;
-  if (!isText && worldMatrix) worldBox.applyMatrix4(worldMatrix);
+  if (!drawnBox && worldMatrix) worldBox.applyMatrix4(worldMatrix);
 
   const id = ctx.instancePath ? `${handle}@${ctx.instancePath}` : handle;
   const entry: PickingEntry = { id, handle, type: entity.type, layer, bbox: worldBox };
@@ -584,6 +588,29 @@ function hatchBBox(entity: {
     }
   }
   return verts.length ? boxFromVertices(verts) : null;
+}
+
+/**
+ * World box of a dimension's drawing, its text included. Dimensions are drawn from the
+ * block that comes with them. Null for other entities and for dimensions without a block:
+ * those have only their definition points.
+ */
+function dimensionBlockBBox(
+  entity: DxfEntity,
+  dxf: DxfData,
+  parentMatrix: THREE.Matrix4 | null,
+  layer: string,
+  depth: number,
+  ctx: BuildContext,
+): THREE.Box3 | null {
+  if (!isDimensionEntity(entity) || !entity.block || depth > MAX_RECURSION_DEPTH) return null;
+  const parts: PickingEntry[] = [];
+  for (const child of dxf.blocks?.[entity.block]?.entities ?? []) {
+    if (child.visible === false) continue;
+    collectEntry(child, dxf, parentMatrix, layer, parts, depth + 1, ctx);
+  }
+  if (parts.length === 0) return null;
+  return parts.reduce((box, part) => box.union(part.bbox), new THREE.Box3());
 }
 
 function dimensionBBox(entity: {

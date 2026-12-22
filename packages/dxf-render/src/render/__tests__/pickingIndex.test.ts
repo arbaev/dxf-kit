@@ -12,6 +12,7 @@ import type {
   DxfAttribEntity,
   DxfXlineEntity,
   DxfBlock,
+  DxfEntity,
 } from "@/types/dxf";
 
 describe("buildPickingIndex", () => {
@@ -464,5 +465,58 @@ describe("buildPickingIndex", () => {
     const aggregate = buildPickingIndex(dxf).byHandle.get("I1")![0];
     expect(aggregate.type).toBe("INSERT");
     expect(aggregate.worldMatrix).toBeDefined();
+  });
+});
+
+describe("DIMENSION box", () => {
+  // Definition points span y 0..10; the text sits above the dimension line
+  const dimension = (extra: object = {}): DxfEntity =>
+    ({
+      type: "DIMENSION",
+      handle: "D1",
+      layer: "DIMS",
+      dimensionType: 0,
+      block: "*D1",
+      anchorPoint: { x: 100, y: 10 },
+      middleOfText: { x: 50, y: 10 },
+      linearOrAngularPoint1: { x: 0, y: 0 },
+      linearOrAngularPoint2: { x: 100, y: 0 },
+      ...extra,
+    }) as unknown as DxfEntity;
+  const blocks = {
+    "*D1": {
+      name: "*D1",
+      position: { x: 0, y: 0 },
+      entities: [
+        { type: "LINE", handle: "B1", layer: "0", vertices: [{ x: 0, y: 10 }, { x: 100, y: 10 }] },
+        { type: "LINE", handle: "B2", layer: "0", vertices: [{ x: 0, y: 1 }, { x: 0, y: 12 }] },
+        { type: "MTEXT", handle: "B3", layer: "0", text: "100", position: { x: 50, y: 15 }, height: 5, attachmentPoint: 5 },
+      ],
+    },
+  } as unknown as DxfData["blocks"];
+
+  it("covers what is drawn from the dimension's block, the text included", () => {
+    const { entries } = buildPickingIndex({ entities: [dimension()], blocks } as DxfData);
+    // The parts of the block are not entries of their own
+    expect(entries.map((e) => e.type)).toEqual(["DIMENSION"]);
+    const { min, max } = entries[0].bbox;
+    expect([min.x, min.y, max.x]).toEqual([0, 1, 100]);
+    expect(max.y).toBeCloseTo(17.5, 0);
+  });
+
+  it("follows the insert the dimension lies in", () => {
+    const outer = { name: "OUT", position: { x: 0, y: 0 }, entities: [dimension()] };
+    const insert = { type: "INSERT", handle: "I1", name: "OUT", position: { x: 1000, y: 0 }, xScale: 2, yScale: 2 };
+    const index = buildPickingIndex({ entities: [insert], blocks: { ...blocks, OUT: outer } } as unknown as DxfData);
+    const { min, max } = index.byHandle.get("D1")![0].bbox;
+    expect([min.x, min.y, max.x]).toEqual([1000, 2, 1200]);
+    expect(max.y).toBeCloseTo(35, 0);
+  });
+
+  it("falls back to the definition points without a drawn block", () => {
+    for (const block of [undefined, "*D404"]) {
+      const { entries } = buildPickingIndex({ entities: [dimension({ block })], blocks } as DxfData);
+      expect([entries[0].bbox.min.y, entries[0].bbox.max.y]).toEqual([0, 10]);
+    }
   });
 });
