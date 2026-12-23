@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1
+
+### Bug Fixes
+
+- **Definition points of dimensions** (`POINT` entities on the `Defpoints` layer) are always drawn as dots, whatever `$PDMODE` says. In drawings with a non-zero `$PDMODE` they were drawn as point symbols, and large circles or crosses covered the drawing. Points on other layers still follow `$PDMODE` / `$PDSIZE`.
+
 ## 1.8.0
 
 ### Features

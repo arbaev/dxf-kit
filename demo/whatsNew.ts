@@ -16,6 +16,11 @@ export interface WhatsNewItem {
 
 export const whatsNew: WhatsNewItem[] = [
   {
+    pkg: "dxf-render",
+    version: "1.8.1",
+    text: "Fix — definition points of dimensions (the Defpoints layer) are always drawn as dots. In drawings with a non-zero $PDMODE they turned into large circles and crosses that covered the drawing.",
+  },
+  {
     pkg: "dxf-vuer",
     version: "3.1.0",
     text: "Paper space sheets — the viewers in dxf-vuer 3.1.0, dxf-react 0.2.0 and dxf-lit 0.2.0 show the drawing's sheets as tabs along the bottom edge (opt-in). Picking, selection, snapping and measuring work on the model seen through the viewports, in the model's own units.",
@@ -267,6 +272,7 @@ export const whatsNew: WhatsNewItem[] = [
 const LATEST_VERSIONS = new Set([
   "dxf-vuer@3.1.0",
   "dxf-render@1.8.0",
+  "dxf-render@1.8.1",
 ]);
 
 export const latestWhatsNew: WhatsNewItem[] = whatsNew.filter((item) =>
