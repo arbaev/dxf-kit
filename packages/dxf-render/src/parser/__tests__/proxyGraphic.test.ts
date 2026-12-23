@@ -129,11 +129,6 @@ describe("decodeProxyGraphic: shell", () => {
     expect((entities[1] as { boundaryPaths: unknown[] }).boundaryPaths).toHaveLength(1);
   });
 
-  it("white fills are masks and are not drawn", () => {
-    const shell = cmd(9, int(4), square, int(5), int(4, 0, 1, 2, 3), int(0, 0, 0));
-    expect(decode(cmd(22, int(0xc2ffffff)), fill(true), shell)).toEqual([]);
-  });
-
   it("an unfilled shell is drawn by its visible edges", () => {
     const shell = (...edgeTraits: Buffer[][]) =>
       cmd(9, int(4), square, int(5), int(4, 0, 1, 2, 3), ...edgeTraits);

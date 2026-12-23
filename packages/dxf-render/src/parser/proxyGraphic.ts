@@ -44,12 +44,6 @@ const EDGE_HAS_VISIBILITY = 0x40;
 /** Points of an arc that a matrix turned into a part of an ellipse */
 const SKEWED_ARC_SEGMENTS = 64;
 const EPSILON = 1e-6;
-/**
- * A fill of this color is a mask that hides the drawing under the object (break lines).
- * Masks need the draw order, which the renderer does not keep, so like WIPEOUT they are
- * not drawn: on a dark background they would be white patches.
- */
-const MASK_COLOR = 0xffffff;
 
 type Vec = [x: number, y: number, z: number];
 /** Row-major 4×4, translation in elements 3, 7, 11 */
@@ -325,7 +319,6 @@ class Decoder {
   }
 
   private addFill(contours: Vec[][]): void {
-    if (this.traits.color === MASK_COLOR) return;
     const boundaryPaths: HatchBoundaryPath[] = contours.map((points) => ({
       polylineVertices: points.map(vertex),
     }));

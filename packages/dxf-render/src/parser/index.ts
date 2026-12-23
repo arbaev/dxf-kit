@@ -7,7 +7,6 @@ import { parseEntities } from "./sections/entities";
 import { parseObjects } from "./sections/objects";
 import { linkRegionsToHatchBoundaries } from "./linkRegions";
 import { linkProxies } from "./linkProxies";
-import { removeCellMasks } from "./cellMasks";
 
 /**
  * Sentinel at the start of every Binary DXF file (followed by \r\n\x1A\0).
@@ -81,7 +80,6 @@ export function parseDxf(dxfText: string): DxfData {
     }
   }
 
-  removeCellMasks(dxf);
   linkProxies(dxf, {
     layers: tableOrder.layers,
     lineTypes: tableOrder.lineTypes.filter((name) => !/^by(layer|block)$/i.test(name)),
