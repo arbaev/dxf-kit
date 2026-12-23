@@ -16,6 +16,31 @@ export interface WhatsNewItem {
 
 export const whatsNew: WhatsNewItem[] = [
   {
+    pkg: "dxf-vuer",
+    version: "3.1.0",
+    text: "Paper space sheets — the viewers in dxf-vuer 3.1.0, dxf-react 0.2.0 and dxf-lit 0.2.0 show the drawing's sheets as tabs along the bottom edge (opt-in). Picking, selection, snapping and measuring work on the model seen through the viewports, in the model's own units.",
+  },
+  {
+    pkg: "dxf-render",
+    version: "1.8.0",
+    text: "Sheets in the engine — getLayouts() lists the tabs, createLayoutObjects() builds a sheet with its viewports at their scale, twist and frozen layers, and dashes keep their paper length (PSLTSCALE). The model's geometry is shared, not copied.",
+  },
+  {
+    pkg: "dxf-render",
+    version: "1.8.0",
+    text: "Tables and CAD add-on objects — ACAD_TABLE is drawn from its ready-made block, and proxy objects (axes, leaders, level marks from SPDS GraphiCS, nanoCAD and others) from the graphics stored in the file.",
+  },
+  {
+    pkg: "dxf-render",
+    version: "1.8.0",
+    text: "Text from older drawings — decodeDxfBuffer() honours the file's code page, so Cyrillic, CJK and other non-Latin text in R12–R2004 files is readable. Text search and the properties panel show MTEXT as drawn, without formatting codes.",
+  },
+  {
+    pkg: "dxf-render",
+    version: "1.8.0",
+    text: "Closer to the original — multileaders get shelves, line breaks and the right arrow size, text in title blocks wraps and aligns as drawn, blocks in other units keep their scale, and clicks hit the text itself. Works with three r188.",
+  },
+  {
     pkg: "dxf-render",
     version: "1.7.3",
     text: "Fix — parseDxfAsync no longer hangs on pages with a strict Content-Security-Policy (e.g. Chrome extension pages): when the inline worker is blocked it falls back to main-thread parsing, so the Vue, React and Lit viewers open files there too. Plus: true color (code 420) is honoured when code 62 is missing, as in DXF from some DWG converters. (#16)",
@@ -240,13 +265,8 @@ export const whatsNew: WhatsNewItem[] = [
 // The most recent release wave, shown on the home page. Everything else is
 // archived on the /changelog page.
 const LATEST_VERSIONS = new Set([
-  "dxf-render@1.7.2",
-  "dxf-render@1.7.1",
-  "dxf-react@0.1.0",
-  "dxf-lit@0.1.0",
-  "dxf-vuer@3.0.0",
-  "dxf-render@1.7.0",
-  "dxf-interaction@0.1.0",
+  "dxf-vuer@3.1.0",
+  "dxf-render@1.8.0",
 ]);
 
 export const latestWhatsNew: WhatsNewItem[] = whatsNew.filter((item) =>

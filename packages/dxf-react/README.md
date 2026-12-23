@@ -24,7 +24,7 @@
 npm install dxf-react dxf-render three
 ```
 
-Peer dependencies: `react >= 18`, `react-dom >= 18`, `three >= 0.160`, `dxf-render >= 1.7.0`.
+Peer dependencies: `react >= 18`, `react-dom >= 18`, `three >= 0.160`, `dxf-render >= 1.8.0`.
 
 ## Quick Start
 
