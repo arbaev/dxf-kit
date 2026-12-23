@@ -1,11 +1,13 @@
 import DxfScanner from "./scanner";
 import type { DxfData } from "@/types/dxf";
 import { parseHeader } from "./sections/header";
-import { parseTables } from "./sections/tables";
+import { parseTables, type ITableOrder } from "./sections/tables";
 import { parseBlocks } from "./sections/blocks";
 import { parseEntities } from "./sections/entities";
 import { parseObjects } from "./sections/objects";
 import { linkRegionsToHatchBoundaries } from "./linkRegions";
+import { linkProxies } from "./linkProxies";
+import { removeCellMasks } from "./cellMasks";
 
 /**
  * Sentinel at the start of every Binary DXF file (followed by \r\n\x1A\0).
@@ -32,6 +34,7 @@ export function parseDxf(dxfText: string): DxfData {
   }
 
   const dxf = {} as DxfData;
+  const tableOrder: ITableOrder = { layers: [], lineTypes: [] };
   const dxfLinesArray = dxfText.split(/\r\n|\r|\n/g);
   const scanner = new DxfScanner(dxfLinesArray);
 
@@ -58,7 +61,7 @@ export function parseDxf(dxfText: string): DxfData {
         dxf.entities = parseEntities(scanner, false) as DxfData["entities"];
         curr = scanner.lastReadGroup;
       } else if (curr.value === "TABLES") {
-        dxf.tables = parseTables(scanner) as DxfData["tables"];
+        dxf.tables = parseTables(scanner, tableOrder) as DxfData["tables"];
         curr = scanner.lastReadGroup;
       } else if (curr.value === "OBJECTS") {
         dxf.objects = parseObjects(scanner);
@@ -77,6 +80,12 @@ export function parseDxf(dxfText: string): DxfData {
       linkRegionsToHatchBoundaries(dxf.blocks[blockName].entities);
     }
   }
+
+  removeCellMasks(dxf);
+  linkProxies(dxf, {
+    layers: tableOrder.layers,
+    lineTypes: tableOrder.lineTypes.filter((name) => !/^by(layer|block)$/i.test(name)),
+  });
 
   return dxf;
 }

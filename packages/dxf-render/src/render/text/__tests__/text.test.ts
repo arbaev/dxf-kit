@@ -333,12 +333,13 @@ describe("parseMTextContent", () => {
     expect(result[0].runs[0].underline).toBeUndefined();
   });
 
-  it("parses \\W width factor and \\Q oblique angle; skips \\T and \\A", () => {
+  it("parses \\W width factor and \\Q oblique angle and \\A alignment; skips \\T", () => {
     const result = parseMTextContent("\\W1.5;\\T0.1;\\Q15;\\A1;text");
     expect(result).toHaveLength(1);
     expect(lineText(result[0])).toBe("text");
     expect(result[0].runs[0].widthFactor).toBe(1.5);
     expect(result[0].runs[0].obliqueAngle).toBe(15);
+    expect(result[0].runs[0].lineAlign).toBe(1);
   });
 
   it("parses paragraph indent \\pi<value>,l<value>;", () => {

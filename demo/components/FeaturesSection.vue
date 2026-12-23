@@ -13,7 +13,7 @@ const features = [
   {
     title: "Built-in Parser",
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
-    body: "Custom DXF parser with zero external dependencies. 22 entity types including dimensions, hatches, splines, multilines, construction lines, regions, and block attributes. Async parsing in a Web Worker keeps the UI responsive.",
+    body: "Custom DXF parser with zero external dependencies. 24 entity types including dimensions, hatches, splines, multilines, construction lines, regions, and block attributes. Async parsing in a Web Worker keeps the UI responsive.",
   },
   {
     title: "Vector Text",

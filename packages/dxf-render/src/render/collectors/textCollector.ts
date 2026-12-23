@@ -16,6 +16,7 @@ import {
 /**
  * Collect TEXT or MTEXT entity as vector glyphs into GeometryCollector.
  * Handles OCS transform and optional world matrix (for block inserts).
+ * `color` replaces the entity's own color when the caller has resolved it.
  */
 export function collectTextOrMText(
   entity: DxfTextEntity,
@@ -23,10 +24,11 @@ export function collectTextOrMText(
   collector: TextSink,
   layer: string,
   worldMatrix?: THREE.Matrix4,
+  color?: string,
 ): void {
   const font = resolveEntityFont(entity.textStyle, colorCtx.styles, colorCtx.serifFont, colorCtx.font!);
   const styleFlags = resolveStyleFlags(entity.textStyle, colorCtx.styles);
-  const entityColor = resolveEntityColor(entity, colorCtx.layers, colorCtx.blockColor);
+  const entityColor = color ?? resolveEntityColor(entity, colorCtx.layers, colorCtx.blockColor);
   const textContent = entity.text;
   if (!textContent) return;
 
@@ -123,6 +125,7 @@ export function collectTextOrMText(
       rotation = Math.atan2(entity.directionVector.y, entity.directionVector.x);
     }
     let height = defaultHeight;
+    let width = entity.width;
 
     if (worldMatrix) {
       pos.applyMatrix4(worldMatrix);
@@ -132,7 +135,10 @@ export function collectTextOrMText(
       rotation += isMirrored
         ? Math.atan2(-m[1], -m[0])
         : Math.atan2(m[1], m[0]);
-      height *= Math.sqrt(m[4] * m[4] + m[5] * m[5]);
+      const scale = Math.sqrt(m[4] * m[4] + m[5] * m[5]);
+      height *= scale;
+      // Glyph widths follow the height, so the same scale keeps the line breaks
+      if (width) width *= scale;
     }
 
     const lines = parseMTextContent(textContent, height, styleFlags.widthFactor);
@@ -143,7 +149,7 @@ export function collectTextOrMText(
       // Enable word wrap only when width is meaningful relative to text height.
       // Very small positive widths (< 5% of height) appear in title block MTEXT
       // where width is a scaling artifact, not an intentional column constraint.
-      width: entity.width && entity.width >= height * 0.05 ? entity.width : undefined,
+      width: width && width >= height * 0.05 ? width : undefined,
       serifFont: colorCtx.serifFont,
       lineSpacingFactor: entity.lineSpacingFactor,
       bold: styleFlags.bold,

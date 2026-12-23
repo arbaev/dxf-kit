@@ -12,6 +12,8 @@ interface IMLeaderBranch {
   lastLeaderPoint?: IPoint;
   doglegVector?: IPoint;
   doglegLength?: number;
+  /** The leader comes to the top or bottom of the text, not to its side (code 271). */
+  verticalAttachment?: boolean;
 }
 
 export interface IMLeaderEntity extends IEntityBase {
@@ -20,8 +22,24 @@ export interface IMLeaderEntity extends IEntityBase {
   text?: string;
   textPosition?: IPoint;
   textHeight?: number;
+  /** Text rotation in radians (CONTEXT_DATA code 42). */
+  textRotation?: number;
+  /** Width to wrap the text at (CONTEXT_DATA code 43), 0 = no wrapping. */
+  textWidth?: number;
+  /** 1 = left, 2 = center, 3 = right (CONTEXT_DATA code 171); textPosition is on the top line. */
+  textAlignment?: number;
+  /** Line spacing factor (CONTEXT_DATA code 45). */
+  textLineSpacing?: number;
+  /** Handle of the text STYLE (CONTEXT_DATA code 340). */
+  textStyleHandle?: string;
+  /** Attachment of leaders on the left / right of the text (CONTEXT_DATA codes 174 / 175), 0-8. */
+  textLeftAttachment?: number;
+  textRightAttachment?: number;
+  /** Arrowhead size in drawing units, annotation scale applied. */
   arrowSize?: number;
   hasArrowHead?: boolean;
+  /** Whether leaders end with a shelf (entity-level code 291). */
+  hasDogleg?: boolean;
   /** Entity-level LeaderLineType (code 170): 0=invisible, 1=straight, 2=spline. */
   leaderLineType?: number;
   /** Entity-level MLEADERSTYLE handle (code 340, after CONTEXT_DATA closes). */
@@ -47,17 +65,24 @@ export interface IMLeaderEntity extends IEntityBase {
  * so the same code dispatches correctly:
  *   - code 40  : ContentScale (CONTEXT_DATA top), DoglegLength (inside LEADER)
  *   - code 41  : TextHeight (CONTEXT_DATA top), DoglegLength (entity-level)
- *   - code 42  : various (CONTEXT_DATA top), ArrowHeadSize (entity-level)
+ *   - code 42  : TextRotation (CONTEXT_DATA top), ArrowHeadSize before scaling (entity-level)
+ *   - code 43  : TextWidth (CONTEXT_DATA top)
+ *   - code 45  : TextLineSpacingFactor (CONTEXT_DATA top), ScaleFactor (entity-level, ignored)
  *   - code 90  : TextColor (CONTEXT_DATA top, raw CmEntityColor),
  *               LeaderBranchIndex (inside LEADER, ignored),
  *               PropertyOverrideFlag (entity-level)
  *   - code 91  : LeaderLineColor (entity-level, raw CmEntityColor);
  *               TextBackgroundColor (CONTEXT_DATA top, not yet supported);
  *               LeaderLineIndex (inside LEADER_LINE, ignored)
- *   - code 140 : LandingGap (CONTEXT_DATA top — not text height!)
+ *   - code 140 : ArrowHeadSize as drawn, scale applied (CONTEXT_DATA top — not text height!)
  *   - code 170 : LeaderLineType (entity-level only — 0/1/2)
+ *   - code 171 : TextAlignment (CONTEXT_DATA top), LeaderLineWeight (entity-level)
+ *   - code 174/175 : left / right text attachment (CONTEXT_DATA top),
+ *               text angle / alignment type (entity-level, ignored)
+ *   - code 271 : attachment direction (inside LEADER, and entity-level, ignored)
+ *   - code 291 : HasDogleg (entity-level); inside CONTEXT_DATA and LEADER — other flags, ignored
  *   - code 340 : LeaderStyleId / styleHandle (entity-level);
- *               TextStyleId (CONTEXT_DATA top, ignored)
+ *               TextStyleId (CONTEXT_DATA top)
  * Inside LEADER_LINE: code 10/20/30 = vertices.
  * Inside LEADER (before LEADER_LINE): code 10/20/30 = lastLeaderPoint,
  * code 11/21/31 = doglegVector.
@@ -160,13 +185,26 @@ export function parseMultiLeader(scanner: DxfScanner, curr: IGroup): IMLeaderEnt
           // OverallContentScale (code 40) is applied by the writer.
           entity.textHeight = curr.value as number;
         }
-        // Entity-level (after CONTEXT_DATA closes): DoglegLength — ignored;
-        // we don't render the dogleg shelf as a separate primitive.
+        // Entity-level (after CONTEXT_DATA closes): DoglegLength — ignored,
+        // each LEADER has its own (code 40).
         break;
       case 42:
         if (!inContextData) {
-          // Entity-level ArrowHeadSize. Inside CONTEXT_DATA code 42 has a
-          // different meaning (line spacing / column-related), skip it.
+          // Entity-level ArrowHeadSize, without the annotation scale: only a fallback
+          // for a missing code 140.
+          entity.arrowSize ??= curr.value as number;
+        } else if (!inLeader) {
+          entity.textRotation = curr.value as number;
+        }
+        break;
+      case 43:
+        if (inContextData && !inLeader) entity.textWidth = curr.value as number;
+        break;
+      case 45:
+        if (inContextData && !inLeader) entity.textLineSpacing = curr.value as number;
+        break;
+      case 140:
+        if (inContextData && !inLeader) {
           entity.arrowSize = curr.value as number;
         }
         break;
@@ -194,8 +232,25 @@ export function parseMultiLeader(scanner: DxfScanner, curr: IGroup): IMLeaderEnt
       case 340:
         if (!inContextData) {
           entity.styleHandle = String(curr.value).toUpperCase();
+        } else if (!inLeader) {
+          entity.textStyleHandle = String(curr.value).toUpperCase();
         }
-        // inside CONTEXT_DATA top: TextStyleId — not yet used
+        break;
+
+      case 174:
+        if (inContextData && !inLeader) entity.textLeftAttachment = curr.value as number;
+        break;
+      case 175:
+        if (inContextData && !inLeader) entity.textRightAttachment = curr.value as number;
+        break;
+      case 271:
+        if (inLeader && currentLeader && !inLeaderLine && curr.value === 1) {
+          currentLeader.verticalAttachment = true;
+        }
+        break;
+      case 291:
+        // Boolean codes come as true/false
+        if (!inContextData) entity.hasDogleg = Boolean(curr.value);
         break;
 
       case 100:
@@ -206,6 +261,8 @@ export function parseMultiLeader(scanner: DxfScanner, curr: IGroup): IMLeaderEnt
         // which we don't resolve yet.
         if (!inContextData) {
           entity.hasArrowHead = (curr.value as number) !== 0;
+        } else if (!inLeader) {
+          entity.textAlignment = curr.value as number;
         }
         break;
 

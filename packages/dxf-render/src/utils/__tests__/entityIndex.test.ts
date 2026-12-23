@@ -129,9 +129,9 @@ describe("extractEntityText", () => {
 
   it("cleans DIMENSION and MULTILEADER text like the renderer does", () => {
     const dim: DxfDimensionEntity = { type: "DIMENSION", text: "{\\fArial;<> %%p0.1}" };
-    const mleader: DxfMLeaderEntity = { type: "MULTILEADER", leaders: [], text: "45%%d \\U+0416" };
+    const mleader: DxfMLeaderEntity = { type: "MULTILEADER", leaders: [], text: "\\L45%%d\\l\\P{\\W0.8;\\U+0416}" };
     expect(extractEntityText(dim)).toBe("<> ±0.1");
-    expect(extractEntityText(mleader)).toBe("45° Ж");
+    expect(extractEntityText(mleader)).toBe("45°\nЖ");
   });
 
   it("falls back to ATTRIB tag if text is missing", () => {

@@ -18,6 +18,8 @@ export interface IInsertEntity extends IEntityBase {
   rowSpacing?: number;
   extrusionDirection?: IPoint;
   attribs?: IAttribEntity[];
+  /** Set when the INSERT stands for an entity of another type, drawn from its block */
+  sourceType?: "ACAD_TABLE" | "ACAD_PROXY_ENTITY";
 }
 
 export function parseInsert(scanner: DxfScanner, curr: IGroup): IInsertEntity {

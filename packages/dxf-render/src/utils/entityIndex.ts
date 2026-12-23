@@ -1,6 +1,6 @@
 import type { DxfData, DxfEntity, DxfBlock } from "@/types/dxf";
 import { isInsertEntity } from "@/types/dxf";
-import { parseMTextContent, getMTextLineText, replaceSpecialChars } from "@/render/text/mtextParser";
+import { parseMTextContent, getMTextLineText } from "@/render/text/mtextParser";
 import { cleanDimensionMText } from "@/render/dimensions";
 
 /**
@@ -78,10 +78,9 @@ function cachedPlainText(entity: DxfEntity, raw: string, convert: (s: string) =>
  * the text as it is drawn, not the raw DXF value:
  * - TEXT / ATTRIB / ATTDEF: the value (`\U+XXXX` already expanded by the parser);
  *   ATTRIB / ATTDEF fall back to the tag;
- * - MTEXT: formatting codes stripped, `\U+XXXX` / `%%` codes expanded,
+ * - MTEXT / MULTILEADER: formatting codes stripped, `\U+XXXX` / `%%` codes expanded,
  *   paragraphs (`\P`) joined with "\n";
- * - DIMENSION: the text override cleaned the same way (`<>` = measured value kept);
- * - MULTILEADER: the inline text with `\U+XXXX` / `%%` codes expanded.
+ * - DIMENSION: the text override cleaned the same way (`<>` = measured value kept).
  * Used by `findEntitiesByText`, associations and the `text` field of picking events.
  */
 export function extractEntityText(entity: DxfEntity): string | undefined {
@@ -90,15 +89,14 @@ export function extractEntityText(entity: DxfEntity): string | undefined {
     case "TEXT":
       return raw;
     case "MTEXT":
+    case "MULTILEADER":
+    case "MLEADER":
       return raw === undefined ? undefined : cachedPlainText(entity, raw, mtextPlainText);
     case "ATTRIB":
     case "ATTDEF":
       return raw ?? (entity as { tag?: string }).tag;
     case "DIMENSION":
       return raw === undefined ? undefined : cachedPlainText(entity, raw, cleanDimensionMText);
-    case "MULTILEADER":
-    case "MLEADER":
-      return raw === undefined ? undefined : cachedPlainText(entity, raw, (s) => replaceSpecialChars(s));
     default:
       return undefined;
   }

@@ -20,6 +20,11 @@ export interface MTextRun {
   widthFactor?: number;
   /** Glyph slant in degrees (DXF `\Q<n>;`, analogous to TEXT code 51). */
   obliqueAngle?: number;
+  /**
+   * Place of a run that is lower than its line (DXF `\A<n>;`): 1 = middle, 2 = top.
+   * Unset = on the baseline.
+   */
+  lineAlign?: 1 | 2;
 }
 
 /**
@@ -82,6 +87,7 @@ interface FormatState {
   strikethrough: boolean;
   widthFactor: number | undefined;
   obliqueAngle: number | undefined;
+  lineAlign: 1 | 2 | undefined;
 }
 
 const initialState = (): FormatState => ({
@@ -95,6 +101,7 @@ const initialState = (): FormatState => ({
   strikethrough: false,
   widthFactor: undefined,
   obliqueAngle: undefined,
+  lineAlign: undefined,
 });
 
 const cloneState = (s: FormatState): FormatState => ({ ...s });
@@ -111,6 +118,7 @@ const snapshotRun = (text: string, s: FormatState): MTextRun => {
   if (s.strikethrough) run.strikethrough = true;
   if (s.widthFactor !== undefined) run.widthFactor = s.widthFactor;
   if (s.obliqueAngle !== undefined) run.obliqueAngle = s.obliqueAngle;
+  if (s.lineAlign !== undefined) run.lineAlign = s.lineAlign;
   return run;
 };
 
@@ -131,7 +139,8 @@ const restorePlaceholders = (s: string): string =>
  * \Q<n>; (obliquing angle in degrees),
  * \p…; (paragraph indent/left margin), \~ (NBSP), \N (column break -> space),
  * \U+XXXX (Unicode), %%d/%%p/%%c/%%nnn (special chars), ^I (tab), ^^ (caret).
- * Codes \T (tracking) and \A (per-run baseline shift) are accepted and skipped.
+ * \A<n>; (place of lower letters in the line: baseline, middle, top).
+ * Code \T (tracking) is accepted and skipped.
  */
 export const parseMTextContent = (
   rawText: string,
@@ -344,7 +353,16 @@ export const parseMTextContent = (
       continue;
     }
 
-    // \T / \A — tracking / per-run baseline shift (not yet implemented, skip).
+    // \A<0|1|2>; — lower letters on the baseline, in the middle or at the top of the line.
+    const alignMatch = rest.match(/^\\A([012]);/);
+    if (alignMatch) {
+      flushRun();
+      state.lineAlign = alignMatch[1] === "1" ? 1 : alignMatch[1] === "2" ? 2 : undefined;
+      i += alignMatch[0].length;
+      continue;
+    }
+
+    // \T — tracking (not yet implemented, skip).
     const skipMatch = rest.match(/^\\[TA][^;]*;/i);
     if (skipMatch) {
       i += skipMatch[0].length;

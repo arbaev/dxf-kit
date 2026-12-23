@@ -8,8 +8,8 @@ import {
   HAlign,
   VAlign,
 } from "../vectorTextBuilder";
-import type { MTextLine, MTextRun } from "../mtextParser";
-import { loadDefaultFont } from "../fontManager";
+import { parseMTextContent, type MTextLine, type MTextRun } from "../mtextParser";
+import { loadDefaultFont, loadSerifFont } from "../fontManager";
 import { clearGlyphCache } from "../glyphCache";
 import type { Font } from "opentype.js";
 
@@ -456,6 +456,23 @@ describe("vectorTextBuilder", () => {
       expect(Math.abs(midX - 50)).toBeLessThan(5);
       expect(Math.abs(midY - 50)).toBeLessThan(8);
     });
+
+    it.each([4, 5, 6])("middle row (%i): the baseline depends on the text height only", async (attachmentPoint) => {
+      const serif = await loadSerifFont();
+      const bounds = (text: string, f = font, rotation = 0) => {
+        const c = new MockCollector();
+        addMTextToCollector(mp({ collector: c as any, font: f, lines: [line(text)], attachmentPoint, rotation }));
+        return c.getBounds();
+      };
+      // Height is 10: the baseline is 5 below the center, in any font
+      expect(bounds("H").yMin).toBeCloseTo(-5, 3);
+      expect(bounds("H", serif).yMin).toBeCloseTo(-5, 3);
+      // A descender hangs below the baseline and does not lift the capitals
+      expect(bounds("Hp").yMax).toBeCloseTo(bounds("H").yMax, 3);
+      expect(bounds("Hp").yMin).toBeLessThan(-6);
+      // Turned by 90 degrees, the text goes down in the +X direction
+      expect(bounds("H", font, Math.PI / 2).xMax).toBeCloseTo(5, 3);
+    });
   });
 
   describe("addMTextToCollector — per-line color", () => {
@@ -534,6 +551,47 @@ describe("vectorTextBuilder", () => {
       const lines: MTextLine[] = [{ runs: [{ text: "X", strikethrough: true }] }];
       addMTextToCollector(mp({ collector: c as any, font, lines }));
       expect(c.lineCalls.length).toBe(1);
+    });
+
+    it.each([1, 4, 7])("italic text (attachment %i) leans around the baseline, right above its underline", (attachmentPoint) => {
+      const draw = (italic: boolean) => {
+        const c = new MockCollector();
+        const lines: MTextLine[] = [{ runs: [{ text: "H", underline: true }] }];
+        addMTextToCollector(mp({ collector: c as any, font, lines, attachmentPoint, italic }));
+        const pts = c.getPositions2D();
+        const yMin = Math.min(...pts.map((p) => p[1]));
+        const footLeft = Math.min(...pts.filter((p) => p[1] < yMin + 0.01).map((p) => p[0]));
+        return { footLeft, underlineLeft: c.lineCalls[0][0] };
+      };
+      const upright = draw(false);
+      const slanted = draw(true);
+      expect(slanted.footLeft).toBeCloseTo(upright.footLeft, 3);
+      expect(slanted.underlineLeft).toBeCloseTo(0, 3);
+      expect(upright.underlineLeft).toBeCloseTo(0, 3);
+    });
+
+    it("\\A puts lower letters on the baseline, in the middle or at the top of a middle-attached line", () => {
+      const lowBottom = (code: string) => {
+        const c = new MockCollector();
+        const lines = parseMTextContent(`${code}H{\\H0.5x;\\C1;H}`, 10);
+        addMTextToCollector(mp({ collector: c as any, font, lines, attachmentPoint: 5 }));
+        return Math.min(...c.getPositions2D(1).map((p) => p[1]));
+      };
+      expect(lowBottom("")).toBeCloseTo(-5, 3);
+      expect(lowBottom("\\A0;")).toBeCloseTo(-5, 3);
+      expect(lowBottom("\\A1;")).toBeCloseTo(-2.5, 3);
+      expect(lowBottom("\\A2;")).toBeCloseTo(0, 3);
+    });
+
+    it("the underline covers the advance width, without the spaces at the end", () => {
+      const end = (text: string) => {
+        const c = new MockCollector();
+        addMTextToCollector(mp({ collector: c as any, font, lines: [{ runs: [{ text, underline: true }] }] }));
+        return c.lineCalls[0][3];
+      };
+      const unit = 10 / (1467 / 2048); // em size at height 10
+      expect(end("8")).toBeCloseTo(font.charToGlyph("8").advanceWidth! / font.unitsPerEm * unit, 3);
+      expect(end("8 ")).toBeLessThan(end("8"));
     });
 
     it("underline still works through the new run pathway", () => {

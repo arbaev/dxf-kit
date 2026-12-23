@@ -3,7 +3,7 @@
 [![license](https://img.shields.io/npm/l/dxf-render)](https://github.com/arbaev/dxf-kit/blob/main/LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue)](https://www.typescriptlang.org/)
 
-Parse and render AutoCAD DXF files in the browser. Custom parser, Three.js rendering, 22 entity types, vector text, hatch patterns.
+Parse and render AutoCAD DXF files in the browser. Custom parser, Three.js rendering, 24 entity types, vector text, hatch patterns.
 
 Just want to look at a DXF file? Open it in the [Live Demo Viewer](https://dxf-kit.netlify.app) — no install, no upload, everything stays in your browser.
 
@@ -156,7 +156,7 @@ npm install dxf-lit dxf-render three
 ### Engine (`dxf-render`)
 
 - **Paper space layouts** — sheets with frames, title blocks and viewports onto the model, with ready-made Model / sheet tabs in every wrapper
-- **22 DXF entity types** — LINE, CIRCLE, ARC, ELLIPSE, SPLINE, POLYLINE, LWPOLYLINE, TEXT, MTEXT, DIMENSION, HATCH, INSERT, SOLID, 3DFACE, LEADER, MULTILEADER, MLINE, XLINE, RAY, ATTDEF, HELIX, REGION (contour via HATCH boundary), plus ATTRIB within blocks
+- **24 DXF entity types** — LINE, CIRCLE, ARC, ELLIPSE, SPLINE, POLYLINE, LWPOLYLINE, TEXT, MTEXT, DIMENSION, HATCH, INSERT, SOLID, 3DFACE, LEADER, MULTILEADER, MLINE, XLINE, RAY, ATTDEF, HELIX, REGION (contour via HATCH boundary), ACAD_TABLE, ACAD_PROXY_ENTITY (objects of add-on applications, drawn from their stored graphics), plus ATTRIB within blocks
 - **Variable-width polylines** — per-vertex `startWidth`/`endWidth` tapering, constant-width, arrows, donuts rendered as mesh geometry with miter joins
 - **Standard arrowhead blocks** — DIMENSION endpoints and LEADER tips honour DIMBLK / DIMLDRBLK; all 18 stock AutoCAD blocks rendered with the correct shape (`_ClosedFilled`, `_Open*`, `_Dot*`, `_Origin*`, `_Box*`, `_Datum*`, `_ArchTick`, `_Integral`, `_None`, …)
 - **Linetype rendering** — DASHED, HIDDEN, CENTER, PHANTOM, DOT, DASHDOT with LTSCALE support
@@ -195,7 +195,7 @@ Rendering requires **WebGL 2** (via Three.js) and runs in all current evergreen 
 
 ## Acknowledgements
 
-The DXF parser was inspired by [dxf-parser](https://github.com/gdsestimating/dxf-parser) by GDS Estimating, and has since been substantially rewritten — 22 entity types across 25 handlers, plus linetype/OCS/hatch systems and a comprehensive test suite.
+The DXF parser was inspired by [dxf-parser](https://github.com/gdsestimating/dxf-parser) by GDS Estimating, and has since been substantially rewritten — 24 entity types across 28 handlers, plus linetype/OCS/hatch systems and a comprehensive test suite.
 
 ## License
 

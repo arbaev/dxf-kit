@@ -62,7 +62,8 @@ export const addLineToCollector = (
 };
 
 /**
- * Extract flat vertices and indices from face points (SOLID, 3DFACE).
+ * Extract flat vertices and indices from SOLID points. They go in zigzag order:
+ * the edges are 1-2, 2-4, 4-3, 3-1.
  */
 export const computeFaceData = (pts: DxfVertex[]): { vertices: number[]; indices: number[] } | null => {
   if (!pts || pts.length < 3) return null;
@@ -76,7 +77,7 @@ export const computeFaceData = (pts: DxfVertex[]): { vertices: number[]; indices
 
   indices.push(0, 1, 2);
   if (pts.length >= 4) {
-    indices.push(0, 2, 3);
+    indices.push(1, 3, 2);
   }
 
   return { vertices, indices };

@@ -13,7 +13,7 @@ Framework-agnostic **AutoCAD DXF parser and Three.js/WebGL renderer** for the br
 
 ## Why dxf-render?
 
-- **Most entities** — 22 rendered types including all dimension variants, LEADER, MULTILEADER, MLINE, REGION (contour via HATCH boundary)
+- **Most entities** — 24 rendered types including all dimension variants, LEADER, MULTILEADER, MLINE, REGION (contour via HATCH boundary), tables and proxy objects of add-on applications
 - **Variable-width polylines** — per-vertex tapering, arrows, donuts rendered as mesh with miter joins
 - **Accurate rendering** — linetype patterns, OCS transforms, hatch patterns, proper color resolution
 - **Picking & associations** — bbox-based raycast index plus DXF-driven entity links (LEADER↔TEXT, INSERT+ATTRIB, MLEADER, DIMENSION, ACAD_GROUP)
@@ -133,7 +133,9 @@ For raw-engine integrations — vanilla TS, a Leaflet overlay, PDF export — se
 
 ## Supported entities
 
-22 rendered entity types: LINE, CIRCLE, ARC, ELLIPSE, POINT, POLYLINE, LWPOLYLINE, SPLINE, TEXT, MTEXT, DIMENSION, INSERT, SOLID, 3DFACE, HATCH, LEADER, MULTILEADER, MLINE, XLINE, RAY, ATTDEF, REGION, plus ATTRIB within INSERT blocks and HELIX via SPLINE.
+24 rendered entity types: LINE, CIRCLE, ARC, ELLIPSE, POINT, POLYLINE, LWPOLYLINE, SPLINE, TEXT, MTEXT, DIMENSION, INSERT, SOLID, 3DFACE, HATCH, LEADER, MULTILEADER, MLINE, XLINE, RAY, ATTDEF, REGION, ACAD_TABLE, ACAD_PROXY_ENTITY, plus ATTRIB within INSERT blocks and HELIX via SPLINE.
+
+ACAD_TABLE and ACAD_PROXY_ENTITY are parsed as `INSERT` of the block with their ready-made drawing: `*T…` from the file for a table, `*PROXY_<handle>` decoded from the proxy graphics (group code 310) for a proxy object. Picking, snapping and search work as for any block. `sourceType` on the INSERT (`"ACAD_TABLE"` / `"ACAD_PROXY_ENTITY"`) tells them from real inserts. Proxy objects saved without graphics are skipped.
 
 REGION entities are rendered without decoding their ACIS modeler data: when a HATCH lists the REGION as a source object via DXF codes 97/330, the REGION borrows that HATCH's already-parsed boundary edges (lines, arcs, ellipses, splines, polyline vertices) for its visible contour. Color, layer and linetype come from the REGION itself; OCS from the HATCH. REGIONs with no HATCH referencing them are silently skipped.
 
@@ -158,7 +160,7 @@ Names are matched case-insensitively, with an optional leading underscore. Unkno
 | ------------------------- | --------------------------- | ------------ | ---------- | --------- |
 | DXF parsing               | ✅                          | ✅           | ✅         | ✅        |
 | Three.js rendering        | ✅                          | ✅           | ❌         | ✅        |
-| Entity types              | 22 rendered                 | ~15          | ~15 parsed | ~8        |
+| Entity types              | 24 rendered                 | ~15          | ~15 parsed | ~8        |
 | Variable-width polylines  | ✅ tapering, arrows, donuts | ❌           | —          | ❌        |
 | Linetype patterns         | ✅ DASHED, CENTER, DOT...   | ❌ all solid | —          | ❌        |
 | Paper space layouts       | ✅ sheets + viewports       | ❌           | —          | ❌        |

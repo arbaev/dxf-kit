@@ -72,7 +72,7 @@ const ENGINE_FEATURES: FeatureItem[] = [
     body: "Measure distances, areas and angles with CAD-style geometry snap, rectangle-select entities (window / crossing), inspect the picked entity in a properties panel, and read off DPI-aware rulers.",
   },
   {
-    title: "22 DXF entity types",
+    title: "24 DXF entity types",
     body: "Lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered accurately from the DXF.",
   },
   {
@@ -185,7 +185,7 @@ import "dxf-vuer/style.css";
       },
       {
         q: "Which DXF entities are supported?",
-        a: "22 entity types, including lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered by the shared dxf-render engine.",
+        a: "24 entity types, including lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered by the shared dxf-render engine.",
       },
       {
         q: "Is dxf-vuer written in TypeScript?",
@@ -236,7 +236,7 @@ export default function Viewer() {
       },
       {
         q: "Which DXF entities are supported?",
-        a: "22 entity types, including lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered by the shared dxf-render engine.",
+        a: "24 entity types, including lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered by the shared dxf-render engine.",
       },
       {
         q: "Is dxf-react written in TypeScript?",
@@ -292,7 +292,7 @@ export default function Viewer() {
       },
       {
         q: "Which DXF entities are supported?",
-        a: "22 entity types, including lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered by the shared dxf-render engine.",
+        a: "24 entity types, including lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered by the shared dxf-render engine.",
       },
     ],
   },

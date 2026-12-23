@@ -16,7 +16,7 @@
 
 - **One tag** — drop in `<DXFViewer>` with reactive props, `v-model`, and slots
 - **Runs in the browser** — DXF is parsed client-side in a Web Worker; no backend, no AutoCAD, nothing uploaded
-- **22 entity types** — lines, arcs, splines, hatches, dimensions, leaders, multilines, regions, and block inserts with attributes
+- **24 entity types** — lines, arcs, splines, hatches, dimensions, leaders, multilines, regions, and block inserts with attributes
 - **Crisp vector text** — triangulated opentype.js glyphs stay sharp at any zoom
 - **Interactive** — pan, zoom, layer toggles, measure tools, dark theme, and PNG export
 - **TypeScript-native** — fully typed props with `entity-hover` / `entity-click` events over the [dxf-render](https://www.npmjs.com/package/dxf-render) engine

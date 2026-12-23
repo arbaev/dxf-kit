@@ -166,6 +166,8 @@ export interface DxfInsertEntity extends DxfEntityBase {
   rowSpacing?: number;
   attribs?: DxfAttribEntity[];
   extrusionDirection?: DxfVertex;
+  /** Set when the INSERT stands for an entity of another type, drawn from its block */
+  sourceType?: "ACAD_TABLE" | "ACAD_PROXY_ENTITY";
 }
 
 export interface DxfSolidEntity extends DxfEntityBase {
@@ -279,6 +281,7 @@ export interface MLeaderBranch {
   lastLeaderPoint?: DxfVertex; // Landing point -- leader end closest to text
   doglegVector?: DxfVertex;    // Direction of the horizontal shelf
   doglegLength?: number;
+  verticalAttachment?: boolean; // Comes to the top or bottom of the text, not to its side
 }
 
 export interface DxfMLeaderEntity extends DxfEntityBase {
@@ -287,8 +290,17 @@ export interface DxfMLeaderEntity extends DxfEntityBase {
   text?: string;
   textPosition?: DxfVertex;
   textHeight?: number;
-  arrowSize?: number;
+  textRotation?: number; // Radians
+  textWidth?: number; // Width to wrap the text at, 0 = no wrapping
+  textAlignment?: number; // 1 = left, 2 = center, 3 = right; textPosition is on the top line
+  textLineSpacing?: number;
+  textStyleHandle?: string; // Handle of the text STYLE
+  /** How leaders on the left / right of the text attach to it (0-8); 5, 6 and 8 run on under the text. */
+  textLeftAttachment?: number;
+  textRightAttachment?: number;
+  arrowSize?: number; // In drawing units, annotation scale applied
   hasArrowHead?: boolean; // Defaults to true for MLEADER
+  hasDogleg?: boolean; // Leaders end with a shelf, doglegLength long
   /** Entity-level LeaderLineType (DXF code 170): 0=invisible, 1=straight, 2=spline. */
   leaderLineType?: number;
   /** Entity-level MLEADERSTYLE handle (DXF code 340, post-CONTEXT_DATA). */

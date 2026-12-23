@@ -674,16 +674,21 @@ describe("parseMultiLeader", () => {
     expect(entity.leaders).toHaveLength(1);
   });
 
-  it("parses textPosition (12 inside CONTEXT_DATA), textHeight (41 inside CONTEXT_DATA) and arrowSize (entity-level 42)", () => {
+  it("parses textPosition (12 inside CONTEXT_DATA), textHeight (41 inside CONTEXT_DATA) and arrowSize (140 inside CONTEXT_DATA)", () => {
     const { scanner, group } = createScannerAt(
       "0", "MULTILEADER",
       "300", "CONTEXT_DATA{",
       "40", "1.0",          // ContentScale — must NOT become textHeight
       "41", "2.5",          // TextHeight (CONTEXT_DATA)
-      "140", "0.36",        // LandingGap — must NOT become textHeight
+      "140", "0.36",        // ArrowHeadSize as drawn — must NOT become textHeight
       "12", "15.0",         // textPosition X
       "22", "15.0",
       "304", "Test",
+      "340", "1f",          // TextStyleId
+      "42", "0.5",          // text rotation — must NOT become arrowSize
+      "43", "20.0",         // text width
+      "45", "1.2",          // line spacing — not the entity-level ScaleFactor
+      "171", "3",           // text alignment — must NOT become hasArrowHead
       "302", "LEADER{",
       "304", "LEADER_LINE{",
       "10", "0.0",
@@ -694,7 +699,8 @@ describe("parseMultiLeader", () => {
       "303", "}",
       "301", "}",
       "41", "0.18",         // entity-level DoglegLength — must NOT overwrite textHeight
-      "42", "1.0",          // ArrowHeadSize (entity-level)
+      "42", "1.0",          // ArrowHeadSize before scaling — must NOT overwrite 140
+      "45", "50.0",         // ScaleFactor — must NOT overwrite the line spacing
       "0", "ENDSEC",
       "0", "EOF",
     );
@@ -702,11 +708,57 @@ describe("parseMultiLeader", () => {
     const entity = parseMultiLeader(scanner, group);
 
     expect(entity.textHeight).toBe(2.5);
-    expect(entity.arrowSize).toBe(1.0);
+    expect(entity.arrowSize).toBe(0.36);
+    expect(entity).toMatchObject({
+      textStyleHandle: "1F",
+      textRotation: 0.5,
+      textWidth: 20,
+      textLineSpacing: 1.2,
+      textAlignment: 3,
+      hasArrowHead: true,
+    });
     expect(entity.textPosition).toBeDefined();
     expect(entity.textPosition!.x).toBe(15);
     expect(entity.textPosition!.y).toBe(15);
     expect(entity.text).toBe("Test");
+  });
+
+  it("parses the shelf: codes 174, 175, 271, 291 mean different things in each scope", () => {
+    const leader = (direction: string) => [
+      "302", "LEADER{",
+      "290", "1",
+      "291", "1",           // has dogleg vector — must NOT become hasDogleg
+      "10", "5.0", "20", "5.0",
+      "11", "1.0", "21", "0.0",
+      "40", "0.36",
+      "304", "LEADER_LINE{", "10", "0.0", "20", "0.0", "305", "}",
+      "271", direction,
+      "303", "}",
+    ];
+    const { scanner, group } = createScannerAt(
+      "0", "MULTILEADER",
+      "300", "CONTEXT_DATA{",
+      "174", "6",
+      "175", "5",
+      "291", "1",           // window background fill — must NOT become hasDogleg
+      ...leader("0"),
+      ...leader("1"),
+      "301", "}",
+      "291", "0",           // HasDogleg
+      "174", "1",           // text angle type — must NOT become textLeftAttachment
+      "175", "0",           // text alignment type
+      "271", "0",
+      "0", "ENDSEC",
+      "0", "EOF",
+    );
+
+    const entity = parseMultiLeader(scanner, group);
+
+    expect(entity).toMatchObject({ hasDogleg: false, textLeftAttachment: 6, textRightAttachment: 5 });
+    expect(entity.leaders.map((l) => [l.doglegLength, l.verticalAttachment])).toEqual([
+      [0.36, undefined],
+      [0.36, true],
+    ]);
   });
 
   it("parses entity-level leaderLineType (code 170 = 2 → spline)", () => {
