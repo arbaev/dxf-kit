@@ -82,6 +82,11 @@ export const viewerStyles = css`
     padding-left: calc(var(--dxfk-ruler-size, 24px) + var(--dxfk-spacing-sm, 8px));
   }
 
+  /* Keep the bottom overlays above the layout tabs. */
+  .dxfk-overlay-grid--with-tabs {
+    padding-bottom: calc(var(--dxfk-layout-tabs-height, 28px) + var(--dxfk-spacing-sm, 8px));
+  }
+
   .dxfk-ruler-corner {
     position: absolute;
     top: 0;

@@ -10,6 +10,7 @@ export interface ILayer {
   frozen: boolean;
   locked?: boolean;
   lineType?: string;
+  handle?: string; // code 5: referenced by per-viewport frozen layers
 }
 
 export interface ILineType {
@@ -78,7 +79,16 @@ interface ITableDefinition {
   parseTableRecords: () => unknown;
 }
 
-export function parseTables(scanner: DxfScanner): Record<string, IBaseTable> {
+/** Record names in file order. The records themselves are objects, which put keys like "30" first. */
+export interface ITableOrder {
+  layers: string[];
+  lineTypes: string[];
+}
+
+export function parseTables(
+  scanner: DxfScanner,
+  order: ITableOrder = { layers: [], lineTypes: [] },
+): Record<string, IBaseTable> {
   const tables: Record<string, IBaseTable> = {};
   let curr = scanner.next();
 
@@ -93,13 +103,13 @@ export function parseTables(scanner: DxfScanner): Record<string, IBaseTable> {
       tableRecordsProperty: "lineTypes",
       tableName: "lineType",
       dxfSymbolName: "LTYPE",
-      parseTableRecords: () => parseLineTypes(scanner),
+      parseTableRecords: () => parseLineTypes(scanner, order.lineTypes),
     },
     LAYER: {
       tableRecordsProperty: "layers",
       tableName: "layer",
       dxfSymbolName: "LAYER",
-      parseTableRecords: () => parseLayers(scanner),
+      parseTableRecords: () => parseLayers(scanner, order.layers),
     },
     STYLE: {
       tableRecordsProperty: "styles",
@@ -187,7 +197,7 @@ function parseTable(
   return table;
 }
 
-function parseLayers(scanner: DxfScanner): Record<string, ILayer> {
+function parseLayers(scanner: DxfScanner, order: string[]): Record<string, ILayer> {
   const layers: Record<string, ILayer> = {};
   let layer = { visible: true, frozen: false, locked: false } as ILayer;
   let layerName: string | undefined;
@@ -198,6 +208,11 @@ function parseLayers(scanner: DxfScanner): Record<string, ILayer> {
       case 2:
         layer.name = curr.value as string;
         layerName = curr.value as string;
+        order.push(layerName);
+        curr = scanner.next();
+        break;
+      case 5:
+        layer.handle = curr.value as string;
         curr = scanner.next();
         break;
       case 6:
@@ -240,7 +255,7 @@ function parseLayers(scanner: DxfScanner): Record<string, ILayer> {
   return layers;
 }
 
-function parseLineTypes(scanner: DxfScanner): Record<string, ILineType> {
+function parseLineTypes(scanner: DxfScanner, order: string[]): Record<string, ILineType> {
   const ltypes: Record<string, ILineType> = {};
   let ltype = {} as ILineType;
   let length = 0;
@@ -252,6 +267,7 @@ function parseLineTypes(scanner: DxfScanner): Record<string, ILineType> {
       case 2:
         ltype.name = curr.value as string;
         ltypeName = curr.value as string;
+        order.push(ltypeName);
         curr = scanner.next();
         break;
       case 3:

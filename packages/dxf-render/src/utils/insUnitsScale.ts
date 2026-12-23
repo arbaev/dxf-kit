@@ -1,9 +1,5 @@
 /**
- * DXF $INSUNITS auto-scaling for block insertion.
- *
- * When a block's BLOCK_RECORD units differ from the drawing's $INSUNITS,
- * AutoCAD applies a conversion factor so the block renders at the correct size.
- * If either value is 0 (Unitless), no scaling is applied.
+ * Conversion between DXF units ($INSUNITS codes).
  */
 
 // Conversion factor from each INSUNITS code to millimeters.
@@ -33,8 +29,11 @@ const UNITS_TO_MM: ReadonlyArray<number> = [
 ];
 
 /**
- * Returns the uniform scale factor to apply to block geometry when inserting
- * a block whose units (`blockUnits`) differ from the drawing units (`drawingUnits`).
+ * Returns the scale factor for inserting a new block whose units (`blockUnits`)
+ * differ from the drawing units (`drawingUnits`).
+ *
+ * Not for rendering: CAD applies this factor once, on insertion, and an INSERT entity
+ * stores the resulting scale. Multiplying by it again blows blocks up.
  *
  * Both values use the DXF INSUNITS encoding (0–20).
  * Returns 1 when no conversion is needed:

@@ -246,6 +246,21 @@ describe("resolveEntityColor", () => {
     expect(result).toBe(ACI7_COLOR);
   });
 
+  it("keeps fills of color 255 white in any theme, hatch lines follow the theme", () => {
+    const layers = makeLayer("White", { colorIndex: 255, color: 0xffffff });
+    const fills = [
+      { type: "SOLID", points: [] },
+      { type: "HATCH", solid: true, boundaryPaths: [] },
+    ] as unknown as DxfEntity[];
+    for (const fill of fills) {
+      expect(resolveEntityColor({ ...fill, colorIndex: 255 }, {})).toBe("#ffffff");
+      expect(resolveEntityColor({ ...fill, layer: "White" }, layers)).toBe("#ffffff");
+      expect(resolveEntityColor({ ...fill, colorIndex: 7 }, {})).toBe(ACI7_COLOR);
+    }
+    const lines = { type: "HATCH", solid: false, boundaryPaths: [], colorIndex: 255 } as unknown as DxfEntity;
+    expect(resolveEntityColor(lines, {})).toBe(ACI7_COLOR);
+  });
+
   it("returns ACI7_COLOR for colorIndex=255 (same rule as ACI 7)", () => {
     const entity = makeEntity({ colorIndex: 255 });
     const result = resolveEntityColor(entity, {});

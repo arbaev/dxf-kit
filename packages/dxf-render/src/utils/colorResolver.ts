@@ -1,4 +1,5 @@
 import type { DxfEntity, DxfLayer } from "@/types/dxf";
+import { isHatchEntity, isSolidEntity } from "@/types/dxf";
 import ACI_PALETTE from "@/parser/acadColorIndex";
 
 /** Sentinel value for ACI 7/255 colors — theme-dependent (black on light, white on dark) */
@@ -145,6 +146,11 @@ export function resolveMLeaderColor(
   return resolveEntityColor(entity, layers, blockColor);
 }
 
+function entityAciToColor(entity: DxfEntity, colorIndex: number): string {
+  const isFill = isSolidEntity(entity) || (isHatchEntity(entity) && entity.solid);
+  return isFill && colorIndex === 255 ? "#ffffff" : aciToColor(colorIndex);
+}
+
 /**
  * Resolve entity color following AutoCAD priority rules:
  * trueColor (code 420) > colorIndex (code 62) > layerColor
@@ -152,6 +158,9 @@ export function resolveMLeaderColor(
  * Returns sentinel strings for theme-dependent colors (ACI 7/255 and
  * dark grays 250-251) instead of concrete hex values. This allows
  * materials to be updated at runtime without full re-render.
+ *
+ * AutoCAD adapts only ACI 7 to the background, 255 is always white. Fills follow it;
+ * lines and text do not, or drawings made in color 255 would vanish on a light theme.
  */
 export function resolveEntityColor(
   entity: DxfEntity,
@@ -171,7 +180,7 @@ export function resolveEntityColor(
     if (trueColor !== undefined) {
       return rgbNumberToHex(trueColor);
     }
-    return aciToColor(colorIndex);
+    return entityAciToColor(entity, colorIndex);
   }
 
   // trueColor (code 420) without an explicit ACI (code 62): some writers omit
@@ -195,10 +204,10 @@ export function resolveEntityColor(
     const layer = layers[layerName];
     // layer.color is an ACI palette RGB value (from getAcadColor), not trueColor
     if (layer.color !== undefined && layer.color !== 0) {
-      return aciToColor(layer.colorIndex);
+      return entityAciToColor(entity, layer.colorIndex);
     }
     if (layer.colorIndex >= 1 && layer.colorIndex <= 255) {
-      return aciToColor(layer.colorIndex);
+      return entityAciToColor(entity, layer.colorIndex);
     }
   }
 

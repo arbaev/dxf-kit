@@ -24,7 +24,6 @@ export function collectRegion(p: CollectEntityParams): boolean {
     entity, colorCtx.layers, colorCtx.lineTypes,
     colorCtx.globalLtScale, colorCtx.blockLineType, colorCtx.headerLtScale,
   );
-  const pattern = ltInfo?.pattern;
 
   const ocsMatrix = buildOcsMatrix(entity.contourExtrusionDirection);
 
@@ -36,7 +35,7 @@ export function collectRegion(p: CollectEntityParams): boolean {
         layer,
         entityColor,
         applyWorld(transformOcsPoints(pts, ocsMatrix), worldMatrix),
-        pattern,
+        ltInfo,
       );
     }
   }

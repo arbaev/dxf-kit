@@ -13,12 +13,12 @@ Framework-agnostic **AutoCAD DXF parser and Three.js/WebGL renderer** for the br
 
 ## Why dxf-render?
 
-- **Most entities** — 22 rendered types including all dimension variants, LEADER, MULTILEADER, MLINE, REGION (contour via HATCH boundary)
+- **Most entities** — 24 rendered types including all dimension variants, LEADER, MULTILEADER, MLINE, REGION (contour via HATCH boundary), tables and proxy objects of add-on applications
 - **Variable-width polylines** — per-vertex tapering, arrows, donuts rendered as mesh with miter joins
 - **Accurate rendering** — linetype patterns, OCS transforms, hatch patterns, proper color resolution
 - **Picking & associations** — bbox-based raycast index plus DXF-driven entity links (LEADER↔TEXT, INSERT+ATTRIB, MLEADER, DIMENSION, ACAD_GROUP)
 - **Two entry points** — full renderer or parser-only (zero deps, works in Node.js)
-- **Battle-tested** — 1306 tests covering parser, renderer, and utilities
+- **Battle-tested** — 1499 tests covering parser, renderer, and utilities
 - **Modern stack** — TypeScript native, ES modules, tree-shakeable, Vite-built
 - **Framework-agnostic** — works with React, Svelte, Angular, vanilla JS, or any framework
 
@@ -37,11 +37,11 @@ npm install dxf-render
 ### Parse and render
 
 ```ts
-import { parseDxf, createThreeObjectsFromDXF, useCamera, useControls } from "dxf-render";
+import { parseDxf, decodeDxfBuffer, createThreeObjectsFromDXF, useCamera, useControls } from "dxf-render";
 import * as THREE from "three";
 
-// Parse DXF text
-const dxf = parseDxf(dxfText);
+// Decode the file bytes (handles the code page of pre-2007 DXF) and parse
+const dxf = parseDxf(decodeDxfBuffer(await file.arrayBuffer()));
 
 // Create Three.js objects. TEXT/MTEXT use the embedded default font
 // automatically — no manual font loading required.
@@ -89,6 +89,26 @@ for (const entity of dxf.entities) {
 }
 ```
 
+### File encodings
+
+`parseDxf` takes a string, so the bytes must be decoded first. Use `decodeDxfBuffer(bytes)` rather than `file.text()` / `response.text()`, which always assume UTF-8:
+
+- DXF from AutoCAD 2007 (AC1021) on is UTF-8.
+- Older DXF (R12–R2004) stores text in the drawing code page from `$DWGCODEPAGE` — e.g. `ANSI_1251` for Cyrillic, `ANSI_932` for Japanese. Read as UTF-8, every non-ASCII character turns into `�`.
+
+`decodeDxfBuffer` honours UTF-16 / UTF-8 byte order marks, reads `$ACADVER` and `$DWGCODEPAGE` from the header and decodes with that code page (`ANSI_n` → `windows-n`, `ANSI_932/936/949/950` → Shift_JIS / GBK / EUC-KR / Big5, `DOS866` → IBM866). Bytes that are valid UTF-8 stay UTF-8 even if the header names a code page — some exporters label UTF-8 text that way. Unknown code pages fall back to UTF-8.
+
+```ts
+import { parseDxf, decodeDxfBuffer } from "dxf-render/parser";
+
+const bytes = await (await fetch("/drawing.dxf")).arrayBuffer();
+const dxf = parseDxf(decodeDxfBuffer(bytes));
+```
+
+Characters outside the code page are stored in pre-2007 DXF as `\U+XXXX` escapes. `parseDxf` expands them in layer, block, style and linetype names and in TEXT / ATTRIB / ATTDEF values; MTEXT and dimension text keep their raw value and are expanded at render time.
+
+DWG and Binary DXF are rejected by `parseDxf` with a clear error; convert them to text DXF first.
+
 ### Async parsing (Web Worker)
 
 ```ts
@@ -113,7 +133,9 @@ For raw-engine integrations — vanilla TS, a Leaflet overlay, PDF export — se
 
 ## Supported entities
 
-22 rendered entity types: LINE, CIRCLE, ARC, ELLIPSE, POINT, POLYLINE, LWPOLYLINE, SPLINE, TEXT, MTEXT, DIMENSION, INSERT, SOLID, 3DFACE, HATCH, LEADER, MULTILEADER, MLINE, XLINE, RAY, ATTDEF, REGION, plus ATTRIB within INSERT blocks and HELIX via SPLINE.
+24 rendered entity types: LINE, CIRCLE, ARC, ELLIPSE, POINT, POLYLINE, LWPOLYLINE, SPLINE, TEXT, MTEXT, DIMENSION, INSERT, SOLID, 3DFACE, HATCH, LEADER, MULTILEADER, MLINE, XLINE, RAY, ATTDEF, REGION, ACAD_TABLE, ACAD_PROXY_ENTITY, plus ATTRIB within INSERT blocks and HELIX via SPLINE.
+
+ACAD_TABLE and ACAD_PROXY_ENTITY are parsed as `INSERT` of the block with their ready-made drawing: `*T…` from the file for a table, `*PROXY_<handle>` decoded from the proxy graphics (group code 310) for a proxy object. Picking, snapping and search work as for any block. `sourceType` on the INSERT (`"ACAD_TABLE"` / `"ACAD_PROXY_ENTITY"`) tells them from real inserts. Proxy objects saved without graphics are skipped.
 
 REGION entities are rendered without decoding their ACIS modeler data: when a HATCH lists the REGION as a source object via DXF codes 97/330, the REGION borrows that HATCH's already-parsed boundary edges (lines, arcs, ellipses, splines, polyline vertices) for its visible contour. Color, layer and linetype come from the REGION itself; OCS from the HATCH. REGIONs with no HATCH referencing them are silently skipped.
 
@@ -138,9 +160,10 @@ Names are matched case-insensitively, with an optional leading underscore. Unkno
 | ------------------------- | --------------------------- | ------------ | ---------- | --------- |
 | DXF parsing               | ✅                          | ✅           | ✅         | ✅        |
 | Three.js rendering        | ✅                          | ✅           | ❌         | ✅        |
-| Entity types              | 22 rendered                 | ~15          | ~15 parsed | ~8        |
+| Entity types              | 24 rendered                 | ~15          | ~15 parsed | ~8        |
 | Variable-width polylines  | ✅ tapering, arrows, donuts | ❌           | —          | ❌        |
 | Linetype patterns         | ✅ DASHED, CENTER, DOT...   | ❌ all solid | —          | ❌        |
+| Paper space layouts       | ✅ sheets + viewports       | ❌           | —          | ❌        |
 | All dimension types       | ✅ 7 types                  | linear only  | —          | ❌        |
 | Standard arrowhead blocks | ✅ 18 kinds (DIMBLK)        | ❌           | —          | ❌        |
 | LEADER / MULTILEADER      | ✅                          | ❌           | —          | ❌        |
@@ -150,7 +173,7 @@ Names are matched case-insensitively, with an optional leading underscore. Unkno
 | Geometry merging          | ✅                          | ✅           | —          | ❌        |
 | Dark theme                | ✅ instant switch           | bg only      | —          | ❌        |
 | TypeScript                | ✅ native                   | .d.ts        | ✅         | ❌        |
-| Tests                     | 1306 tests                  | 0            | ✅         | 0         |
+| Tests                     | 1499 tests                  | 0            | ✅         | 0         |
 | Web Worker parsing        | ✅                          | ✅           | ❌         | ❌        |
 | Parser-only entry         | ✅ zero deps                | ❌           | ✅         | ❌        |
 | Framework                 | agnostic                    | agnostic     | —          | agnostic  |
@@ -178,6 +201,7 @@ The full surface is large — most apps only need `parseDxf` + `createThreeObjec
 ### Parser
 
 - `parseDxf(text: string): DxfData` — synchronous DXF parser
+- `decodeDxfBuffer(bytes: ArrayBuffer | ArrayBufferView): string` — decode DXF file bytes to text: BOM, and the `$DWGCODEPAGE` code page of DXF older than R2007 (see [File encodings](#file-encodings))
 - `parseDxfAsync(text: string): Promise<DxfData>` — async parser via Web Worker
 - `terminateParserWorker(): void` — terminate the parser Web Worker
 
@@ -188,6 +212,7 @@ The full surface is large — most apps only need `parseDxf` + `createThreeObjec
   - `options.onProgress` — progress callback (0–1)
   - `options.darkTheme` — dark theme mode
   - `options.font` — custom opentype.js Font object (optional; the embedded default font is used automatically when omitted)
+- `createLayoutObjects(dxf, layoutName, { model }): Promise<LayoutObjects>` — build a paper space sheet on top of the rendered model (see [Layouts](#layouts-paper-space))
 - `MaterialCacheStore` — material cache with `switchTheme()` for instant dark mode
 
 ### Scene helpers
@@ -200,37 +225,32 @@ The full surface is large — most apps only need `parseDxf` + `createThreeObjec
 
 ### Antialiasing
 
-Six modes available via `AntialiasingMode = "msaa" | "smaa" | "fxaa" | "taa" | "ssaa" | "none"`:
+Five modes available via `AntialiasingMode = "msaa" | "smaa" | "fxaa" | "ssaa" | "none"`:
 
-| Mode   | Use case                                                                                                                                                                           |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `msaa` | Hardware multisampling (default). Crisp geometric edges, almost free runtime cost. Best for CAD with thin lines and text                                                           |
-| `smaa` | Edge-detection post-processing. Cheap and works while panning. Note: may fade pixels at corners of 1px lines (line-art limitation)                                                 |
-| `fxaa` | Cheapest fullscreen AA — single shader pass. Smooths edges but tends to blur thin lines and small text                                                                             |
-| `taa`  | Temporal AA: 32 jittered frames accumulated when the camera stops. Smooth on static views; first frame after movement looks aliased. Skipped when `prefers-reduced-motion: reduce` |
-| `ssaa` | Super-sampling: renders at higher resolution and downscales. Reference quality; expensive                                                                                          |
-| `none` | No antialiasing. Maximum performance and pixel sharpness                                                                                                                           |
+| Mode   | Use case                                                                                                                           |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `msaa` | Hardware multisampling (default). Crisp geometric edges, almost free runtime cost. Best for CAD with thin lines and text           |
+| `smaa` | Edge-detection post-processing. Cheap and works while panning. Note: may fade pixels at corners of 1px lines (line-art limitation) |
+| `fxaa` | Cheapest fullscreen AA — single shader pass. Smooths edges but tends to blur thin lines and small text                             |
+| `ssaa` | Super-sampling: renders at higher resolution and downscales. Reference quality; expensive                                          |
+| `none` | No antialiasing. Maximum performance and pixel sharpness                                                                           |
+
+`"taa"` is deprecated: three r188 removed `TAARenderPass`, so it now behaves as `"msaa"` and logs a one-time warning. It will be removed in the next major release. The `taaPass` field returned by `createComposer` is always `null` and deprecated as well.
 
 ```ts
 import * as THREE from "three";
-import { createRenderer, createComposer, isReducedMotionPreferred } from "dxf-render";
+import { createRenderer, createComposer } from "dxf-render";
 
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(/* ... */);
-const renderer = createRenderer({ aaMode: "msaa" });
-const { composer, taaPass } = createComposer({ aaMode: "msaa", scene, camera, renderer });
+const renderer = createRenderer({ aaMode: "smaa" });
+const { composer } = createComposer({ aaMode: "smaa", scene, camera, renderer });
 
 function render() {
-  if (taaPass && composer) {
-    taaPass.accumulateIndex = -1;
-    composer.render();
-    if (!isReducedMotionPreferred()) {
-      // schedule next jittered frame via requestAnimationFrame...
-    }
-  } else if (composer) {
+  if (composer) {
     composer.render();
   } else {
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); // msaa / none
   }
 }
 ```
@@ -251,12 +271,18 @@ import {
 
 const dxf = parseDxf(dxfText);
 
-// 1. Per-entity bounding boxes (expands INSERTs, ATTRIBs, $INSUNITS, OCS).
+// 1. Per-entity bounding boxes (expands INSERTs, ATTRIBs, OCS).
 //    Each entry also exposes `worldMatrix` (composed parent-INSERT × OCS)
 //    and INSERT aggregates expose `childIds` listing all child pick ids.
+//    Text boxes are measured with the drawing's fonts: build the index after
+//    rendering, and pass `{ font }` if you render with your own one.
+//    Text entries also have `corners`: the four corners of the rectangle turned
+//    with the text (`bbox` is always axis-aligned).
 const pickingIndex = buildPickingIndex(dxf);
 
-// 2. Invisible THREE.Group of BoxGeometry meshes — one per entity
+// 2. Invisible THREE.Group of BoxGeometry meshes — one per entity.
+//    Flat boxes (lines, points) are widened to 0.5 drawing units; pass a smaller
+//    third argument for small-scale drawings such as paper sheets in inches.
 const pickingGroup = createPickingGroup(pickingIndex, originOffset);
 scene.add(pickingGroup);
 
@@ -323,7 +349,7 @@ const geom: HighlightGeometry = buildHighlightGeometry(entity, entry.worldMatrix
 
 if (geom.fallbackToBBox) {
   // No precise outline available (TEXT, MTEXT, ATTRIB, ATTDEF, DIMENSION,
-  // POINT, INSERT) — draw the entry's bbox edges instead.
+  // POINT, INSERT) — draw the entry's `corners` (text) or bbox edges instead.
 } else {
   for (const polyline of geom.polylines) {
     // Each polyline is a connected sequence of world-space points, ready
@@ -408,7 +434,8 @@ const rect: WorldRect = {
   maxY: 600,
 };
 
-// AutoCAD convention: window = bbox fully inside, crossing = bbox overlaps.
+// AutoCAD convention: window = bbox fully inside, crossing = bbox overlaps
+// (for slanted text, its turned rectangle).
 const entries = findEntriesInRect(pickingIndex, rect, { mode: "crossing" });
 for (const entry of entries) {
   console.log(entry.handle, entry.type, entry.layer);
@@ -481,7 +508,7 @@ through `buildAssociations`. Each `DxfGroup` carries its `handle`, optional
 
 ### Text search
 
-`findEntitiesByText(dxf, query, options?)` is a pure utility that returns handles of all entities whose displayable text matches `query`. Searches TEXT, MTEXT, ATTRIB, ATTDEF, DIMENSION text override, and MULTILEADER inline text — across top-level entities, INSERT ATTRIBs, and entities inside blocks.
+`findEntitiesByText(dxf, query, options?)` is a pure utility that returns handles of all entities whose displayable text matches `query`. Searches TEXT, MTEXT, ATTRIB, ATTDEF, DIMENSION text override, and MULTILEADER inline text — across top-level entities, INSERT ATTRIBs, and entities inside blocks. It matches the text as drawn (via `extractEntityText`): MTEXT formatting codes are stripped and `\U+XXXX` / `%%` codes expanded, so searching `⌀50` finds `%%c50` and `{\fArial;Note}` is found by `Note`.
 
 ```ts
 import { findEntitiesByText } from "dxf-render";
@@ -519,6 +546,33 @@ findEntitiesByType(dxf, ["TEXT", "MTEXT"]);
 // Single type
 findEntitiesByType(dxf, "DIMENSION");
 ```
+
+### Layouts (paper space)
+
+A DXF file can hold several tabs: the model and any number of sheets with frames, title blocks and viewports that show parts of the model at a given scale.
+
+```ts
+import { createLayoutObjects, createThreeObjectsFromDXF, getLayoutData, getLayouts } from "dxf-render";
+
+getLayouts(dxf);
+// [{ name: "Model", isModel: true, isActive: false, viewportCount: 0, entityCount: 967, ... },
+//  { name: "A1.0", isModel: false, isActive: true, viewportCount: 2, entityCount: 31, ... }]
+
+const model = await createThreeObjectsFromDXF(dxf, { darkTheme });
+const sheet = await createLayoutObjects(dxf, "A1.0", { model });
+
+scene.remove(model.group);
+scene.add(sheet.group); // sheet.bounds — box to fit the camera to
+```
+
+- `getLayouts(dxf)` — tabs in order, the model first. `isActive` marks the tab the file was saved on. Works without LAYOUT objects too (falls back to `*Paper_Space*` blocks)
+- `getModelScaleAt(sheetData, points)` — model units per sheet unit where the points lie: the scale of the viewport that holds them all, otherwise 1. Multiply a length measured on the sheet by it
+- `getLayoutData(dxf, name)` — the sheet as a `DxfData` of its own, so `buildPickingIndex`, `findEntitiesByText` and the other utilities work on it unchanged. The model's entities are in `modelEntities`: the picking index holds those visible in the viewports, in sheet coordinates (`clipBox` is the viewport's rectangle), while text search covers all of them. Returns `dxf` itself for the model, `null` for an unknown name
+- `createLayoutObjects(dxf, name, { model, signal?, onProgress?, font? })` — `{ group, originOffset, bounds, warnings?, unsupportedEntities? }`. `model` is the result of `createThreeObjectsFromDXF` for the same file: viewports reuse its geometry, and `model.materials.switchTheme()` recolors the sheets as well
+
+With your own `WebGLRenderer` set `renderer.localClippingEnabled = true`, otherwise the model is drawn past the viewport borders (`createRenderer` does it for you). Dispose sheets together with the model — they share buffers.
+
+Viewport scale, twist, view direction and per-viewport frozen layers are honoured. So is `PSLTSCALE`: when a sheet has it on, dashes seen through its viewports have the same length on paper at any viewport scale. Current limits: non-rectangular viewports are clipped by their bounding rectangle (with a warning), side and 3D views are drawn as wireframe without hidden-line removal, and viewports of R12 files (which keep the view in XDATA) are skipped.
 
 ### Measurements
 
@@ -621,7 +675,7 @@ import {
 - `resolveEntityColor()` — resolve entity color with full priority chain
 - `resolveEntityLinetype()` — resolve entity linetype
 - `collectDXFStatistics()` — collect file statistics
-- `getInsUnitsScale()` — unit conversion factor
+- `getInsUnitsScale(drawingUnits, blockUnits)` — unit conversion factor for inserting a new block. Do not apply it to INSERT entities read from a file: their scale already includes it
 
 Geometry-measurement helpers (`measureDistance`, `measureArea`, …) have their own section above — see [Measurements](#measurements).
 
@@ -638,6 +692,10 @@ Full TypeScript types exported: `DxfData`, `DxfEntity`, `DxfLayer`, `DxfHeader`,
 | Main bundle  | ~960 KB | Includes font + opentype.js + inline worker  |
 | Parser chunk | ~50 KB  | Zero dependencies                            |
 | Serif font   | ~525 KB | Lazy-loaded only when serif fonts referenced |
+
+## Custom development
+
+Need a DXF viewer built into your product, support for drawings that don't render correctly yet, or a custom CAD tool for the web? The author of dxf-kit is available for contract work: [get in touch](https://arbaev.com/en#contacts), and attach a sample drawing if you can. Bug reports and questions are welcome in [Issues](https://github.com/arbaev/dxf-kit/issues) as always.
 
 ## License
 

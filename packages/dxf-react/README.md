@@ -13,7 +13,7 @@
 
 - **One tag** — drop in `<DXFViewer>` with typed props, refs, and callbacks
 - **Runs in the browser** — DXF is parsed client-side in a Web Worker; no backend, no AutoCAD, nothing uploaded
-- **22 entity types** — lines, arcs, splines, hatches, dimensions, leaders, multilines, regions, and block inserts with attributes
+- **24 entity types** — lines, arcs, splines, hatches, dimensions, leaders, multilines, regions, and block inserts with attributes
 - **Crisp vector text** — triangulated opentype.js glyphs stay sharp at any zoom
 - **Interactive** — pan, zoom, layer toggles, measure tools, dark theme, and PNG export
 - **TypeScript-native** — fully typed props with `onEntityHover` / `onEntityClick` callbacks over the [dxf-render](https://www.npmjs.com/package/dxf-render) engine
@@ -24,7 +24,7 @@
 npm install dxf-react dxf-render three
 ```
 
-Peer dependencies: `react >= 18`, `react-dom >= 18`, `three >= 0.160`, `dxf-render >= 1.7.0`.
+Peer dependencies: `react >= 18`, `react-dom >= 18`, `three >= 0.160`, `dxf-render >= 1.8.0`.
 
 ## Quick Start
 
@@ -39,7 +39,8 @@ export function App() {
   async function loadFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    viewer.current?.loadDXFFromText(await file.text());
+    // Bytes, not file.text(): the viewer decodes the code page of pre-2007 DXF
+    viewer.current?.loadDXFFromBlob(file);
   }
 
   return (
@@ -76,6 +77,7 @@ const dxfData = parseDxf(text);
 | `FileUploader`        | `.dxf` file input button. Fires `onFileSelected(file)`                               |
 | `LayerPanel`          | Collapsible layer-visibility panel with color swatches + prefix grouping             |
 | `PropertiesPanel`     | Read-only property inspector for the clicked entity                                  |
+| `LayoutTabs`          | Model / sheet tabs along the bottom edge of the viewer                               |
 | `UnsupportedEntities` | Collapsible list of unsupported entity types                                         |
 | `DXFStatistics`       | File statistics (entities, layers, blocks, AutoCAD version)                          |
 
@@ -93,6 +95,9 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
 - **Measurement (controlled):** `measureMode` + `onMeasureModeChange`, `measureUnits`,
   `measureAreaUnits`, `measureAngleUnits`, `measureColor`, `snapToGeometry`
 - **Layers:** `groupLayers`, `persistLayersKey`, `hiddenLayers` (controlled) + `onHiddenLayersChange`
+- **Layouts (paper space):** `showLayoutTabs` — Model / sheet tabs; `layout` (controlled: `"Model"` or a
+  sheet name) + `onLayoutChange`. Undefined `layout` — the tabs switch on their own. When the tabs do
+  not fit, a ☰ button with the list of all layouts appears
 - **Rulers:** `rulerUnits`
 - **Styling:** `classes` (a `ViewerClasses` map of `.dxfk-*` hook classes), `*Position` overlay placement
 
@@ -101,7 +106,8 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
 `onDxfLoaded`, `onDxfData`, `onError`, `onUnsupportedEntities`, `onResetView`,
 `onFileDropped`, `onEntityHover`, `onEntityClick`, `onEntitiesSelect`,
 `onSelectionStart`, `onSelectionEnd`, `onLayerHover`, `onHiddenLayersChange`,
-`onMeasureModeChange`, `onMeasure`, `onMeasureArea`, `onMeasureAngle`, `onMeasureCancel`.
+`onMeasureModeChange`, `onMeasure`, `onMeasureArea`, `onMeasureAngle`, `onMeasureCancel`,
+`onLayoutsLoaded` (`DxfLayoutInfo[]`, the model first), `onLayoutChange`.
 
 ### Render-props (custom UI)
 

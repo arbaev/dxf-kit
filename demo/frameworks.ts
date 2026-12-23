@@ -72,7 +72,7 @@ const ENGINE_FEATURES: FeatureItem[] = [
     body: "Measure distances, areas and angles with CAD-style geometry snap, rectangle-select entities (window / crossing), inspect the picked entity in a properties panel, and read off DPI-aware rulers.",
   },
   {
-    title: "22 DXF entity types",
+    title: "24 DXF entity types",
     body: "Lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered accurately from the DXF.",
   },
   {
@@ -115,10 +115,11 @@ export const FRAMEWORKS: FrameworkInfo[] = [
     install: "npm install dxf-render three",
     lang: "ts",
     snippet: `import * as THREE from "three";
-import { parseDxf, createThreeObjectsFromDXF, useCamera } from "dxf-render";
+import { parseDxf, decodeDxfBuffer, createThreeObjectsFromDXF, useCamera } from "dxf-render";
 
-// Parse the DXF text and build a Three.js group from it
-const dxf = parseDxf(await (await fetch("/drawing.dxf")).text());
+// Decode the bytes (pre-R2007 DXF uses its own code page), parse, build a Three.js group
+const bytes = await (await fetch("/drawing.dxf")).arrayBuffer();
+const dxf = parseDxf(decodeDxfBuffer(bytes));
 const { group } = await createThreeObjectsFromDXF(dxf);
 
 const scene = new THREE.Scene();
@@ -184,7 +185,7 @@ import "dxf-vuer/style.css";
       },
       {
         q: "Which DXF entities are supported?",
-        a: "22 entity types, including lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered by the shared dxf-render engine.",
+        a: "24 entity types, including lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered by the shared dxf-render engine.",
       },
       {
         q: "Is dxf-vuer written in TypeScript?",
@@ -235,7 +236,7 @@ export default function Viewer() {
       },
       {
         q: "Which DXF entities are supported?",
-        a: "22 entity types, including lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered by the shared dxf-render engine.",
+        a: "24 entity types, including lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered by the shared dxf-render engine.",
       },
       {
         q: "Is dxf-react written in TypeScript?",
@@ -291,7 +292,7 @@ export default function Viewer() {
       },
       {
         q: "Which DXF entities are supported?",
-        a: "22 entity types, including lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered by the shared dxf-render engine.",
+        a: "24 entity types, including lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered by the shared dxf-render engine.",
       },
     ],
   },

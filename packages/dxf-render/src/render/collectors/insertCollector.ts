@@ -2,8 +2,7 @@ import * as THREE from "three";
 import type { DxfEntity, DxfData, DxfAttribEntity } from "@/types/dxf";
 import { isInsertEntity, isTextEntity, isDimensionEntity } from "@/types/dxf";
 import { resolveEntityColor } from "@/utils/colorResolver";
-import { buildOcsMatrix, transformOcsPoint } from "@/utils/ocsTransform";
-import { getInsUnitsScale } from "@/utils/insUnitsScale";
+import { buildOcsMatrix } from "@/utils/ocsTransform";
 import { type RenderContext, degreesToRadians } from "../primitives";
 import type { GeometryCollector } from "../mergeCollectors";
 import {
@@ -13,14 +12,7 @@ import {
   instantiateBlockTemplate,
   addSharedBlockInstance,
 } from "../blockTemplateCache";
-import { resolveEntityFont, resolveStyleFlags } from "../text/fontClassifier";
-import { replaceSpecialChars } from "../text/mtextParser";
-import {
-  addTextToCollector,
-  HAlign,
-  VAlign,
-} from "../text/vectorTextBuilder";
-import { collectTextOrMText } from "./textCollector";
+import { collectAttribEntity, collectTextOrMText } from "./textCollector";
 import { collectDimensionEntity } from "./dimensionCollector";
 import { collectLeaderEntity } from "./leaderCollector";
 
@@ -63,73 +55,20 @@ export type CollectEntityFn = (p: CollectEntityParams) => boolean;
 
 // ─── ATTRIB rendering (shared by template and slow paths) ─────────────
 
-/**
- * Shared ATTRIB rendering logic used in both the template fast path
- * and the slow path of INSERT processing.
- */
 function renderAttribs(
   attribs: DxfAttribEntity[],
   colorCtx: RenderContext,
   collector: GeometryCollector,
   insertLayer: string,
   insertColor: string,
+  /** Matrix of the block the INSERT lies in: ATTRIBs are stored in the INSERT's own space */
+  parentMatrix: THREE.Matrix4 | null,
 ): void {
   for (const attrib of attribs) {
-    if (attrib.invisible) continue;
-    const text = attrib.text;
-    if (!text) continue;
-
     // Pass insertColor as blockColor: it lets ByBlock (colorIndex=0) and
     // layer "0" (ByLayer) both resolve to the parent INSERT's effective color.
-    const attribColor = resolveEntityColor(attrib, colorCtx.layers, insertColor);
-    const textHeight = attrib.textHeight || colorCtx.defaultTextHeight;
-    const hAlign = attrib.horizontalJustification ?? HAlign.LEFT;
-    const isFitOrAligned = hAlign === HAlign.FIT || hAlign === HAlign.ALIGNED;
-
-    const hasJustification =
-      (attrib.horizontalJustification && attrib.horizontalJustification > 0) ||
-      (attrib.verticalJustification && attrib.verticalJustification > 0);
-    // FIT/ALIGNED use startPoint as origin and endPoint as the second alignment
-    // point; other justified modes anchor at endPoint (DXF spec).
-    const posCoord = isFitOrAligned
-      ? attrib.startPoint
-      : hasJustification && attrib.endPoint
-        ? attrib.endPoint
-        : attrib.startPoint;
-    if (!posCoord) continue;
-
-    const attribMatrix = buildOcsMatrix(attrib.extrusionDirection);
-    const attribPos = transformOcsPoint(
-      new THREE.Vector3(posCoord.x, posCoord.y, 0),
-      attribMatrix,
-    );
-
-    let endX: number | undefined;
-    let endY: number | undefined;
-    if (isFitOrAligned && attrib.endPoint) {
-      const ep = transformOcsPoint(
-        new THREE.Vector3(attrib.endPoint.x, attrib.endPoint.y, attrib.endPoint.z || 0),
-        attribMatrix,
-      );
-      endX = ep.x;
-      endY = ep.y;
-    }
-
-    const rotation = attrib.rotation ? degreesToRadians(attrib.rotation) : 0;
-    const attribFont = resolveEntityFont(attrib.textStyle, colorCtx.styles, colorCtx.serifFont, colorCtx.font!);
-    const attribStyleFlags = resolveStyleFlags(attrib.textStyle, colorCtx.styles);
-    addTextToCollector({
-      collector, layer: insertLayer, color: attribColor, font: attribFont,
-      text: replaceSpecialChars(text), height: textHeight,
-      posX: attribPos.x, posY: attribPos.y, posZ: attribPos.z, rotation,
-      hAlign,
-      vAlign: attrib.verticalJustification ?? VAlign.BASELINE,
-      widthFactor: attrib.scale ?? attribStyleFlags.widthFactor,
-      endPosX: endX, endPosY: endY,
-      obliqueAngle: attrib.obliqueAngle,
-      bold: attribStyleFlags.bold,
-      italic: attribStyleFlags.italic,
-    });
+    const color = resolveEntityColor(attrib, colorCtx.layers, insertColor);
+    collectAttribEntity(attrib, colorCtx, collector, insertLayer, color, parentMatrix ?? undefined);
   }
 }
 
@@ -266,12 +205,8 @@ export async function collectInsertEntity(
   // Compute INSERT transform matrix: position + rotation + scale + array offset
   const pos = insertEntity.position;
 
-  // Auto-scale blocks by $INSUNITS vs BLOCK_RECORD units
-  const drawingUnits = dxf.header?.$INSUNITS ?? 0;
-  const blockRecord = dxf.tables?.blockRecord;
-  const blockUnits = (blockRecord as { blockRecords?: Record<string, { units: number }> })?.blockRecords?.[insertEntity.name]?.units ?? 0;
-  const unitScale = getInsUnitsScale(drawingUnits, blockUnits);
-
+  // The scale in the file is final: CAD applies the $INSUNITS / block units ratio once,
+  // when the block is inserted, and stores the result
   const insertMatrix = new THREE.Matrix4().compose(
     new THREE.Vector3(
       pos.x + col * colSpacing,
@@ -283,9 +218,9 @@ export async function collectInsertEntity(
       insertEntity.rotation ? degreesToRadians(insertEntity.rotation) : 0,
     ),
     new THREE.Vector3(
-      (insertEntity.xScale || 1) * unitScale,
-      (insertEntity.yScale || 1) * unitScale,
-      (insertEntity.zScale || 1) * unitScale,
+      insertEntity.xScale || 1,
+      insertEntity.yScale || 1,
+      insertEntity.zScale || 1,
     ),
   );
 
@@ -360,7 +295,7 @@ export async function collectInsertEntity(
 
     // Handle ATTRIBs for template path (only for first array instance)
     if (row === 0 && col === 0 && insertEntity.attribs && insertEntity.attribs.length > 0) {
-      renderAttribs(insertEntity.attribs, colorCtx, collector, insertLayer, insertColor);
+      renderAttribs(insertEntity.attribs, colorCtx, collector, insertLayer, insertColor, parentMatrix);
     }
 
     continue;
@@ -422,7 +357,7 @@ export async function collectInsertEntity(
 
   // Handle ATTRIB entities (only for first array instance)
   if (row === 0 && col === 0 && insertEntity.attribs && insertEntity.attribs.length > 0) {
-    renderAttribs(insertEntity.attribs, colorCtx, collector, insertLayer, insertColor);
+    renderAttribs(insertEntity.attribs, colorCtx, collector, insertLayer, insertColor, parentMatrix);
   }
 
   } // for col

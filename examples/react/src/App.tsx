@@ -46,9 +46,8 @@ export function App() {
     const file = e.target.files?.[0];
     if (!file) return;
     setFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => viewerRef.current?.loadDXFFromText(reader.result as string);
-    reader.readAsText(file);
+    // Bytes, not text: the viewer decodes the code page of pre-R2007 DXF
+    void viewerRef.current?.loadDXFFromBlob(file);
   }
 
   return (
@@ -107,6 +106,7 @@ export function App() {
           pickingEnabled={pickingEnabled}
           rectangleSelection
           showRulers={showRulers}
+          showLayoutTabs
           showCoordinates
           showZoomLevel
           showPropertiesPanel={showProperties}

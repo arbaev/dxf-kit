@@ -19,7 +19,10 @@ import {
 export interface AreaMeasureResult {
   /** Closed polygon vertices in DXF world coordinates (first vertex not repeated). */
   points: MeasurePoint[];
-  /** Raw polygon area in DXF world units² (Shoelace, absolute). */
+  /**
+   * Raw polygon area in DXF world units² (Shoelace, absolute). Inside one viewport of a
+   * sheet the area and the perimeter are those in the model; `points` stay on the sheet.
+   */
   areaRaw: number;
   /** Area scaled to the displayed units (`areaRaw * areaScale`). */
   area: number;
@@ -48,6 +51,8 @@ export interface AreaMeasureState {
   hoverWorld: MeasurePoint | null;
   closed: boolean;
   originSnap: boolean;
+  /** Model units per unit of the sheet where the points lie; 1 when absent. */
+  modelScale?: number;
 }
 
 export interface AreaMeasureCallbacks {
@@ -55,6 +60,11 @@ export interface AreaMeasureCallbacks {
   onChange?: (state: AreaMeasureState) => void;
   onCancel?: () => void;
   snap?: (rawWorld: MeasurePoint, clientX: number, clientY: number) => MeasurePoint;
+  /**
+   * Model units per sheet unit for the measured points, for sheets whose viewports show
+   * the model at a scale (see `getModelScaleAt` of dxf-render). Default: 1.
+   */
+  modelScale?: (points: MeasurePoint[]) => number;
 }
 
 const emptyState = (): AreaMeasureState => ({
@@ -197,6 +207,8 @@ export function createAreaMeasurementController(
   };
 
   const emitChange = (): void => {
+    const modelScale = tool.getCallbacks().modelScale?.(displayPolygon()) ?? 1;
+    stateRef.current = { ...stateRef.current, modelScale };
     tool.getCallbacks().onChange?.(stateRef.current);
     refreshOverlay();
     tool.render();
@@ -215,8 +227,9 @@ export function createAreaMeasurementController(
     if (pts.length < 3) return;
     stateRef.current = { points: pts, hoverWorld: null, closed: true, originSnap: false };
     emitChange();
-    const areaRaw = measureArea(pts);
-    const perimeterRaw = measurePerimeter(pts);
+    const modelScale = stateRef.current.modelScale ?? 1;
+    const areaRaw = measureArea(pts) * modelScale ** 2;
+    const perimeterRaw = measurePerimeter(pts) * modelScale;
     tool.getCallbacks().onResult?.({
       points: pts.map((p) => ({ x: p.x, y: p.y, z: p.z ?? 0 })),
       areaRaw,

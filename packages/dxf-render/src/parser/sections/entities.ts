@@ -27,6 +27,8 @@ import { parseMline } from "../entities/mline";
 import { parseXline } from "../entities/xline";
 import { parse3DSolid } from "../entities/3dsolid";
 import { parseRegion } from "../entities/region";
+import { parseTable } from "../entities/table";
+import { parseProxyEntity } from "../entities/proxyEntity";
 
 type EntityHandler = (scanner: DxfScanner, curr: IGroup) => IEntityBase;
 
@@ -75,6 +77,8 @@ const entityHandlers: Record<string, EntityHandler> = {
   RAY: parseXline,
   "3DSOLID": parse3DSolid,
   REGION: parseRegion,
+  ACAD_TABLE: parseTable,
+  ACAD_PROXY_ENTITY: parseProxyEntity,
 };
 
 /**

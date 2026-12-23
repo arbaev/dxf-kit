@@ -7,7 +7,6 @@ import {
   SCENE_BG_COLOR,
   createRenderer,
   createComposer,
-  isReducedMotionPreferred,
   type AntialiasingMode,
   type AntialiasingPipeline,
 } from "dxf-render";
@@ -68,8 +67,6 @@ export function createThreeSceneController(setters: ThreeSceneSetters): ThreeSce
   let camera: THREE.OrthographicCamera | null = null;
   let renderer: THREE.WebGLRenderer | null = null;
   let composer: AntialiasingPipeline["composer"] = null;
-  let taaPass: AntialiasingPipeline["taaPass"] = null;
-  let accumulationFrameId: number | null = null;
 
   const {
     initControls,
@@ -188,7 +185,6 @@ export function createThreeSceneController(setters: ThreeSceneSetters): ThreeSce
 
     const pipeline = createComposer({ aaMode, scene, camera, renderer });
     composer = pipeline.composer;
-    taaPass = pipeline.taaPass;
 
     container.appendChild(renderer.domElement);
 
@@ -217,12 +213,10 @@ export function createThreeSceneController(setters: ThreeSceneSetters): ThreeSce
 
     cleanupControls();
 
-    stopAccumulation();
     if (composer) {
       composer.dispose();
       composer = null;
     }
-    taaPass = null;
 
     if (renderer) {
       renderer.dispose();
@@ -238,38 +232,8 @@ export function createThreeSceneController(setters: ThreeSceneSetters): ThreeSce
     setters.setError(null);
   };
 
-  const stopAccumulation = () => {
-    if (accumulationFrameId !== null) {
-      cancelAnimationFrame(accumulationFrameId);
-      accumulationFrameId = null;
-    }
-  };
-
-  const accumulateFrame = () => {
-    if (!composer || !taaPass) return;
-    // 32 jitter offsets for full TAA quality
-    if (taaPass.accumulateIndex >= 32) {
-      accumulationFrameId = null;
-      return;
-    }
-    composer.render();
-    accumulationFrameId = requestAnimationFrame(accumulateFrame);
-  };
-
   const renderScene = () => {
     if (!renderer || !scene || !camera) return;
-
-    if (taaPass && composer) {
-      stopAccumulation();
-      taaPass.accumulateIndex = -1;
-      composer.render();
-      // Skip jittered accumulation loop when user prefers reduced motion —
-      // the slowly-resolving frames read as animation
-      if (!isReducedMotionPreferred()) {
-        accumulationFrameId = requestAnimationFrame(accumulateFrame);
-      }
-      return;
-    }
 
     if (composer) {
       composer.render();

@@ -34,6 +34,21 @@ describe("parseTables", () => {
       expect(layers.MyLayer.frozen).toBe(false);
     });
 
+    it("keeps the layer handle, which viewports refer to", () => {
+      const scanner = createScanner(
+        "0", "TABLE",
+        "2", "LAYER",
+        "0", "LAYER",
+        "5", "1C",
+        "2", "MyLayer",
+        "0", "ENDTAB",
+        "0", "ENDSEC",
+        "0", "EOF",
+      );
+      const layers = parseTables(scanner).layer.layers as Record<string, ILayer>;
+      expect(layers.MyLayer.handle).toBe("1C");
+    });
+
     it("marks layer as invisible when colorIndex is negative", () => {
       const scanner = createScanner(
         "0", "TABLE",

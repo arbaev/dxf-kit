@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   buildHighlightGeometry,
+  clipPolyline,
   type DxfEntity,
   type PickingEntry,
   type PickingIndex,
@@ -97,18 +98,27 @@ export function createHighlightController(): HighlightController {
 
     const entity = entityIndex?.get(entry.handle);
     if (!entity) {
-      addBBoxEdges(entry.bbox);
+      addBox(entry);
       return;
     }
 
     const geom = buildHighlightGeometry(entity, entry.worldMatrix ?? null);
     if (geom.fallbackToBBox) {
-      addBBoxEdges(entry.bbox);
+      addBox(entry);
       return;
     }
-    for (const polyline of geom.polylines) {
-      addPolyline(polyline);
-    }
+    for (const polyline of geom.polylines) addClipped(polyline, entry);
+  };
+
+  /** Seen through a viewport, an outline is not drawn past its border. */
+  const addClipped = (points: THREE.Vector3[], { clipBox }: PickingEntry): void => {
+    const parts = clipBox ? clipPolyline(points, clipBox) : [points];
+    parts.forEach(addPolyline);
+  };
+
+  const addBox = (entry: PickingEntry): void => {
+    if (entry.corners) addClipped([...entry.corners, entry.corners[0]], entry);
+    else addBBoxEdges(entry.bbox);
   };
 
   const addPolyline = (points: THREE.Vector3[]): void => {

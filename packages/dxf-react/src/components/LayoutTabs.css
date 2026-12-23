@@ -1,0 +1,116 @@
+.dxfk-layout-tabs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 13;
+  box-sizing: border-box;
+  height: var(--dxfk-layout-tabs-height, 28px);
+  display: flex;
+  background-color: var(--dxfk-layout-tabs-bg, #f0f0f0);
+  border-top: 1px solid var(--dxfk-border-color, #e0e0e0);
+}
+
+/* Scrolled by wheel, touch and the menu: a scrollbar would eat into the tab height. */
+.dxfk-layout-tabs-list {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dxfk-layout-tabs-list::-webkit-scrollbar {
+  display: none;
+}
+
+/* List of all layouts: an icon with an invisible native select on top. */
+.dxfk-layout-menu {
+  position: relative;
+  flex-shrink: 0;
+  width: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px solid var(--dxfk-border-color, #e0e0e0);
+  color: var(--dxfk-text-secondary, #757575);
+}
+
+.dxfk-layout-menu:hover {
+  color: var(--dxfk-text-color, #212121);
+}
+
+.dxfk-layout-menu:focus-within {
+  outline: 2px solid var(--dxfk-primary-color, #1040b0);
+  outline-offset: -2px;
+}
+
+.dxfk-layout-menu-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  /* iOS zooms the page into selects with a smaller font */
+  font-size: 16px;
+}
+
+.dxfk-layout-tab {
+  flex-shrink: 0;
+  padding: 0 12px;
+  border: none;
+  border-right: 1px solid var(--dxfk-border-color, #e0e0e0);
+  background: transparent;
+  color: var(--dxfk-text-secondary, #757575);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dxfk-layout-tab:hover {
+  color: var(--dxfk-text-color, #212121);
+}
+
+.dxfk-layout-tab:focus-visible {
+  outline: 2px solid var(--dxfk-primary-color, #1040b0);
+  outline-offset: -2px;
+}
+
+.dxfk-layout-tab--active {
+  background-color: var(--dxfk-bg-color, #fafafa);
+  color: var(--dxfk-text-color, #212121);
+  font-weight: 600;
+}
+
+.dxfk-layout-tabs.dxfk-dark {
+  background-color: #262626;
+  border-color: #444;
+}
+
+.dxfk-dark .dxfk-layout-tab,
+.dxfk-dark .dxfk-layout-menu {
+  border-color: #444;
+  color: #aaa;
+}
+
+.dxfk-dark .dxfk-layout-tab:hover,
+.dxfk-dark .dxfk-layout-menu:hover {
+  color: #e0e0e0;
+}
+
+.dxfk-dark .dxfk-layout-tab:focus-visible,
+.dxfk-dark .dxfk-layout-menu:focus-within {
+  outline-color: #6b8fd4;
+}
+
+.dxfk-dark .dxfk-layout-menu-select {
+  color-scheme: dark;
+}
+
+.dxfk-dark .dxfk-layout-tab--active {
+  background-color: #1a1a1a;
+  color: #e0e0e0;
+}

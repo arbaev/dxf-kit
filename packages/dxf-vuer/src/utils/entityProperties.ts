@@ -32,7 +32,7 @@ import type {
   DxfAttribEntity,
   DxfAttdefEntity,
 } from "dxf-render";
-import { rgbNumberToHex, ACI_PALETTE } from "dxf-render";
+import { rgbNumberToHex, ACI_PALETTE, extractEntityText } from "dxf-render";
 
 /** ACI indices that map to theme-adaptive sentinels in the renderer. */
 const THEME_ADAPTIVE_ACI = new Set([7, 250, 251, 255]);
@@ -431,7 +431,8 @@ interface TextLike {
 const buildTextSection = (entity: DxfEntity): PropertySection | null => {
   const t = entity as TextLike;
   if (!t.text || typeof t.text !== "string") return null;
-  const rows: PropertyRow[] = [{ label: "Text", value: t.text }];
+  // Displayed text (MTEXT codes stripped, \U+XXXX expanded); raw value otherwise
+  const rows: PropertyRow[] = [{ label: "Text", value: extractEntityText(entity) ?? t.text }];
   const style = t.textStyle ?? t.styleName;
   if (style) rows.push({ label: "Style", value: style });
   return { title: "Text", rows };

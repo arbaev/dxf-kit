@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.0
+
+### Features
+
+- **Paper space sheets.** The model inside viewports can be picked; the highlight is cut at the viewport's border. The distance and area tools take a `modelScale(points)` callback: `state.modelScale` holds its value, and the results are multiplied by it.
+- **`pickEntryAt(entries, point, minSize, visibleLayers?)`** — the pure hit test behind the picking controller.
+- **`installPickingData()`** takes an optional `{ font }`, the font the drawing is rendered with.
+
+### Bug Fixes
+
+- **Hover and click pick the entity under the cursor at any drawing scale.** Pick boxes were widened to at least 0.5 drawing units, so on small-scale drawings (paper sheets in inches) they covered the neighbouring lines of text and the wrong one was picked. The aperture is now 8 screen pixels, which also makes thin lines easy to hit on large drawings.
+- **Slanted text** is picked and highlighted by a rectangle turned with it, not by its axis-aligned bounding box.
+
+### Performance
+
+- The debug picking meshes are built only when the debug mode is turned on, not for every drawing.
+
+### Dependencies
+
+- `dxf-render` peer range raised to `^1.8.0`.
+
 ## 0.1.2
 
 ### Bug Fixes

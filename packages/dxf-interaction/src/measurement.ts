@@ -16,7 +16,10 @@ export interface MeasureResult {
   kind: MeasureKind;
   p1: MeasurePoint;
   p2: MeasurePoint;
-  /** Raw value in DXF world units (Euclidean distance). */
+  /**
+   * Raw value in DXF world units (Euclidean distance). Between points inside one viewport
+   * of a sheet it is the length in the model, while `p1` / `p2` stay in sheet coordinates.
+   */
   valueRaw: number;
   /** Value scaled to the displayed units (`valueRaw * unitsScale`). */
   value: number;
@@ -29,6 +32,8 @@ export interface MeasureState {
   points: MeasurePoint[];
   /** Live cursor position in DXF world coords (set while a measurement is in-flight). */
   hoverWorld: MeasurePoint | null;
+  /** Model units per unit of the sheet where the points lie; 1 when absent. */
+  modelScale?: number;
 }
 
 export interface MeasureCallbacks {
@@ -40,6 +45,11 @@ export interface MeasureCallbacks {
   onCancel?: () => void;
   /** Optional geometry-snap resolver (see dxf-react's `useSnap`). */
   snap?: (rawWorld: MeasurePoint, clientX: number, clientY: number) => MeasurePoint;
+  /**
+   * Model units per sheet unit for the measured points, for sheets whose viewports show
+   * the model at a scale (see `getModelScaleAt` of dxf-render). Default: 1.
+   */
+  modelScale?: (points: MeasurePoint[]) => number;
 }
 
 export interface MeasurementController {
@@ -119,6 +129,10 @@ export function createMeasurementController(
   };
 
   const emitChange = (): void => {
+    const { points, hoverWorld } = stateRef.current;
+    const measured = points.length === 1 && hoverWorld ? [...points, hoverWorld] : points;
+    const modelScale = tool.getCallbacks().modelScale?.(measured) ?? 1;
+    stateRef.current = { points, hoverWorld, modelScale };
     tool.getCallbacks().onChange?.(stateRef.current);
     refreshOverlay();
     tool.render();
@@ -142,10 +156,10 @@ export function createMeasurementController(
     if (pts.length === 1) {
       const a = pts[0];
       const b = world;
-      const valueRaw = measureDistance(a, b);
       // Settle the second point and keep it visible until a new measurement starts.
       stateRef.current = { points: [a, b], hoverWorld: null };
       emitChange();
+      const valueRaw = measureDistance(a, b) * (stateRef.current.modelScale ?? 1);
       tool.getCallbacks().onResult?.({
         kind: "distance",
         p1: a,

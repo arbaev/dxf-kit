@@ -25,7 +25,14 @@ export function trackEvent(
 export function trackEvent(
   name: "external-link",
   props: {
-    target: "github" | "github-releases" | "npm-render" | "npm-vuer" | "npm-react" | "npm-lit";
+    target:
+      | "github"
+      | "github-releases"
+      | "npm-render"
+      | "npm-vuer"
+      | "npm-react"
+      | "npm-lit"
+      | "contact";
   },
 ): void;
 export function trackEvent(

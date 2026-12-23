@@ -11,11 +11,12 @@ import {
   resolveDimVarsFromHeader,
   applyDimStyleVars,
   mergeEntityDimVars,
+  resolveLeaderArrowSize,
   createLinearDimensionLines,
   createRotatedDimensionLines,
   DEFAULT_DIM_VARS,
 } from "../dimensions";
-import type { DxfDimensionEntity, DxfDimStyle } from "@/types/dxf";
+import type { DxfDimensionEntity, DxfDimStyle, DxfLeaderEntity } from "@/types/dxf";
 
 // Helper to build minimal DxfDimensionEntity objects for testing
 const makeDimEntity = (
@@ -684,6 +685,40 @@ describe("resolveDimVarsFromHeader", () => {
   it("falls back to closed-filled for unknown $DIMBLK", () => {
     const dv = resolveDimVarsFromHeader({ "$DIMBLK": "MyCustomArrow" });
     expect(dv.arrowKind).toBe("closed-filled");
+  });
+});
+
+// =====================================================================
+// resolveLeaderArrowSize
+// =====================================================================
+
+describe("resolveLeaderArrowSize", () => {
+  const leader = (overrides: Partial<DxfLeaderEntity> = {}): DxfLeaderEntity =>
+    ({ type: "LEADER", vertices: [], ...overrides }) as DxfLeaderEntity;
+  const header = { "$DIMSCALE": 96, "$DIMASZ": 0.5 };
+
+  it("uses the leader's own style, not the header", () => {
+    expect(resolveLeaderArrowSize(leader(), { name: "S", dimasz: 2.5, dimscale: 20 }, header)).toBeCloseTo(50);
+  });
+
+  it("treats a style without DIMSCALE as scale 1", () => {
+    expect(resolveLeaderArrowSize(leader(), { name: "S", dimasz: 0.09375 }, header)).toBeCloseTo(0.09375);
+  });
+
+  it("treats DIMSCALE=0 as 1", () => {
+    expect(resolveLeaderArrowSize(leader(), { name: "S", dimasz: 2.5, dimscale: 0 }, header)).toBeCloseTo(2.5);
+  });
+
+  it("multiplies the entity's DIMASZ override by the style scale", () => {
+    expect(resolveLeaderArrowSize(leader({ arrowSize: 5 }), { name: "S", dimasz: 2.5, dimscale: 0.025 }, header)).toBeCloseTo(0.125);
+  });
+
+  it("prefers the entity's DIMSCALE override", () => {
+    expect(resolveLeaderArrowSize(leader({ dimScale: 10 }), { name: "S", dimasz: 2.5, dimscale: 20 }, header)).toBeCloseTo(25);
+  });
+
+  it("falls back to the header when the style is missing", () => {
+    expect(resolveLeaderArrowSize(leader(), undefined, header)).toBeCloseTo(48);
   });
 });
 

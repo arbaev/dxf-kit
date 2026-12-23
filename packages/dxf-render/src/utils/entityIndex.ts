@@ -1,9 +1,12 @@
 import type { DxfData, DxfEntity, DxfBlock } from "@/types/dxf";
 import { isInsertEntity } from "@/types/dxf";
+import { parseMTextContent, getMTextLineText } from "@/render/text/mtextParser";
+import { cleanDimensionMText } from "@/render/dimensions";
 
 /**
  * Build a flat handle → DxfEntity map covering top-level entities,
- * entities inside blocks, and ATTRIBs attached to INSERTs.
+ * entities inside blocks, and ATTRIBs attached to INSERTs. For a sheet from
+ * `getLayoutData()` the model's entities are covered too.
  *
  * Used for O(1) lookup when a picking event needs to resolve an
  * entity's full data (text content, layer, type, raw fields) by handle.
@@ -11,7 +14,7 @@ import { isInsertEntity } from "@/types/dxf";
 export function buildEntityIndex(dxf: DxfData): Map<string, DxfEntity> {
   const map = new Map<string, DxfEntity>();
 
-  for (const entity of dxf.entities ?? []) {
+  for (const entity of [...(dxf.entities ?? []), ...(dxf.modelEntities ?? [])]) {
     addEntity(entity, map);
     if (isInsertEntity(entity) && entity.attribs) {
       for (const attrib of entity.attribs) {
@@ -43,26 +46,57 @@ function normalizeHandle(handle: string | number | undefined): string | null {
   return typeof handle === "string" ? handle : handle.toString(16).toUpperCase();
 }
 
+/** Plain text of MTEXT content: formatting codes stripped, \P as line breaks. */
+function mtextPlainText(raw: string): string {
+  return parseMTextContent(raw)
+    .map((line) => {
+      const text = getMTextLineText(line);
+      return line.stackedTop !== undefined || line.stackedBottom !== undefined
+        ? `${text}${line.stackedTop ?? ""}/${line.stackedBottom ?? ""}`
+        : text;
+    })
+    .join("\n");
+}
+
 /**
- * Extract a human-readable text representation from an entity, if any.
- * Returns the TEXT/MTEXT contents, ATTRIB value, DIMENSION text, or
- * MULTILEADER inline text. Used to populate the `text` field of
- * picking events.
+ * Displayed text per entity: text search runs on every keystroke, and parsing
+ * every MTEXT each time adds up on large drawings. Keyed by the entity object,
+ * so it is released together with the DxfData; `raw` guards against edits.
+ */
+const plainTextCache = new WeakMap<DxfEntity, { raw: string; text: string }>();
+
+function cachedPlainText(entity: DxfEntity, raw: string, convert: (s: string) => string): string {
+  const hit = plainTextCache.get(entity);
+  if (hit && hit.raw === raw) return hit.text;
+  const text = convert(raw);
+  plainTextCache.set(entity, { raw, text });
+  return text;
+}
+
+/**
+ * Extract a human-readable text representation from an entity, if any —
+ * the text as it is drawn, not the raw DXF value:
+ * - TEXT / ATTRIB / ATTDEF: the value (`\U+XXXX` already expanded by the parser);
+ *   ATTRIB / ATTDEF fall back to the tag;
+ * - MTEXT / MULTILEADER: formatting codes stripped, `\U+XXXX` / `%%` codes expanded,
+ *   paragraphs (`\P`) joined with "\n";
+ * - DIMENSION: the text override cleaned the same way (`<>` = measured value kept).
+ * Used by `findEntitiesByText`, associations and the `text` field of picking events.
  */
 export function extractEntityText(entity: DxfEntity): string | undefined {
+  const raw = (entity as { text?: string }).text;
   switch (entity.type) {
     case "TEXT":
+      return raw;
     case "MTEXT":
-      return (entity as { text?: string }).text;
-    case "ATTRIB":
-    case "ATTDEF":
-      return (entity as { text?: string; tag?: string }).text
-        ?? (entity as { tag?: string }).tag;
-    case "DIMENSION":
-      return (entity as { text?: string }).text;
     case "MULTILEADER":
     case "MLEADER":
-      return (entity as { text?: string }).text;
+      return raw === undefined ? undefined : cachedPlainText(entity, raw, mtextPlainText);
+    case "ATTRIB":
+    case "ATTDEF":
+      return raw ?? (entity as { tag?: string }).tag;
+    case "DIMENSION":
+      return raw === undefined ? undefined : cachedPlainText(entity, raw, cleanDimensionMText);
     default:
       return undefined;
   }

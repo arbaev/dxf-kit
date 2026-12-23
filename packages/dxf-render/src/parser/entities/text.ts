@@ -1,6 +1,7 @@
 import type DxfScanner from "../scanner";
 import type { IGroup } from "../scanner";
 import * as helpers from "../parseHelpers";
+import { decodeUnicodeEscapes } from "@/utils/unicodeEscapes";
 import type { IPoint, IEntityBase } from "../parseHelpers";
 
 export interface ITextEntity extends IEntityBase {
@@ -39,7 +40,7 @@ export function parseText(scanner: DxfScanner, curr: IGroup): ITextEntity {
         entity.rotation = curr.value as number;
         break;
       case 1:
-        entity.text = curr.value as string;
+        entity.text = decodeUnicodeEscapes(curr.value as string);
         break;
       case 7:
         entity.textStyle = curr.value as string;

@@ -194,4 +194,30 @@ describe("findEntriesInRect", () => {
       expect(result.map((e) => e.id)).toEqual(["A"]);
     });
   });
+
+  describe("slanted text", () => {
+    // 10 x 1 rectangle at 45 degrees from the origin
+    const k = Math.SQRT1_2;
+    const corners = [[0, 0], [10, 0], [10, 1], [0, 1]].map(
+      ([x, y]) => new THREE.Vector3((x - y) * k, (x + y) * k, 0),
+    ) as PickingEntry["corners"];
+    const idx = makeIndex([
+      { ...makeEntry("T", "T", "TEXT", [-k, 0, 0], [10 * k, 11 * k, 0]), corners },
+    ]);
+
+    it("is not crossed by a rectangle in the empty corner of its bbox", () => {
+      expect(findEntriesInRect(idx, rect(5, 0, 7, 2))).toHaveLength(0);
+      expect(findEntriesInRect(idx, rect(-0.7, 5, 1, 7))).toHaveLength(0);
+    });
+
+    it("is crossed by a rectangle over the text itself", () => {
+      expect(findEntriesInRect(idx, rect(3, 3, 4, 4))).toHaveLength(1);
+      expect(findEntriesInRect(idx, rect(3, 0, 7, 3.2))).toHaveLength(1);
+    });
+
+    it("needs the whole text inside in window mode", () => {
+      expect(findEntriesInRect(idx, rect(-1, -1, 8, 8), { mode: "window" })).toHaveLength(1);
+      expect(findEntriesInRect(idx, rect(0, 0, 8, 8), { mode: "window" })).toHaveLength(0);
+    });
+  });
 });

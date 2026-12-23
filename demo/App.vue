@@ -126,6 +126,7 @@
           :show-zoom-level="showZoomLevel"
           :show-debug-info="showDebugInfo"
           :show-layer-panel="showLayerPanel"
+          :show-layout-tabs="true"
           :group-layers="groupLayers"
           :show-properties-panel="showPropertiesPanel"
           :allow-drop="true"
@@ -279,7 +280,6 @@
                   <option value="msaa">MSAA (hardware, default)</option>
                   <option value="smaa">SMAA</option>
                   <option value="fxaa">FXAA</option>
-                  <option value="taa">TAA (jittered, idle-only)</option>
                   <option value="ssaa">SSAA (high quality, slow)</option>
                 </select>
               </label>
@@ -588,6 +588,7 @@
       <FeaturesSection />
       <FrameworkTabs />
       <ExamplesSection />
+      <HireSection />
       <WhatsNewSection />
 
       <footer class="app-footer">
@@ -655,10 +656,14 @@ import { findEntitiesByText } from "dxf-render";
 import HeroSection from "./components/HeroSection.vue";
 import StatsSection from "./components/StatsSection.vue";
 import FeaturesSection from "./components/FeaturesSection.vue";
+import HireSection from "./components/HireSection.vue";
 import WhatsNewSection from "./components/WhatsNewSection.vue";
 import ExamplesSection from "./components/ExamplesSection.vue";
 import FrameworkTabs from "./components/FrameworkTabs.vue";
 import { trackEvent } from "./analytics";
+
+// "taa" is a deprecated alias of "msaa" — the demo offers only the supported modes
+type DemoAaMode = Exclude<AntialiasingMode, "taa">;
 
 const THEME_STORAGE_KEY = "dxf-vuer-demo:dark-theme";
 
@@ -696,7 +701,7 @@ const currentFileName = ref<string>("");
 const dxfViewerRef = ref<InstanceType<typeof DXFViewer> | null>(null);
 const isLoadingSample = ref(false);
 const loadingSampleFile = ref<string | null>(null);
-const aaMode = ref<AntialiasingMode>("msaa");
+const aaMode = ref<DemoAaMode>("msaa");
 const pickingEnabled = ref(true);
 const pickingDebug = ref(false);
 const highlightOnHover = ref(true);
@@ -955,11 +960,10 @@ const onCellClick = (row: OverlayRow, pos: OverlayPosition) => {
   }
 };
 
-const aaDescriptions: Record<AntialiasingMode, string> = {
+const aaDescriptions: Record<DemoAaMode, string> = {
   msaa: "Hardware multisampling: crisp geometric edges with no blur and almost free runtime cost. Best default for CAD lines and text.",
   smaa: "Edge-detection post-processing AA. Smooths jagged lines without softening text noticeably; cheap and works while panning.",
   fxaa: "Cheapest fullscreen AA — single shader pass. Smooths edges but tends to blur thin lines and small text.",
-  taa: "Temporal AA: accumulates 32 jittered frames after the camera stops. Very smooth on static views, but the first frame after movement looks aliased.",
   ssaa: "Super-sampling: renders at higher resolution and downscales. Reference-quality image; expensive — not for interactive use on big drawings.",
   none: "No antialiasing — raw rasterization. Maximum performance and pixel sharpness, with visible staircase aliasing on diagonal lines.",
 };
@@ -971,7 +975,7 @@ const aaDescription = computed(() => aaDescriptions[aaMode.value]);
 // visitors a guided path; fine-tuning the individual controls is still possible
 // (any manual tweak drops the panel into the "Custom" state — see activePreset).
 interface SettingsState {
-  aaMode: AntialiasingMode;
+  aaMode: DemoAaMode;
   pickingEnabled: boolean;
   pickingDebug: boolean;
   highlightOnHover: boolean;
@@ -1174,11 +1178,12 @@ async function loadSample(
   }
   try {
     const response = await fetch(sample.file);
-    const text = await response.text();
+    // Bytes, not text: the viewer decodes the code page of pre-R2007 DXF
+    const blob = await response.blob();
     currentFileName.value = sample.label;
     loadingSampleFile.value = null;
     if (dxfViewerRef.value) {
-      dxfViewerRef.value.loadDXFFromText(text);
+      dxfViewerRef.value.loadDXFFromBlob(blob);
     }
   } catch {
     error.value = `Failed to load ${sample.label}`;
@@ -1201,12 +1206,10 @@ const handleFileSelected = async (file: File) => {
     unsupportedEntities.value = [];
     currentFileName.value = file.name;
 
-    const text = await file.text();
-
-    // Parsing and display happen inside DXFViewer
-    // via the exposed loadDXFFromText method
+    // Decoding, parsing and display happen inside DXFViewer via the exposed
+    // loadDXFFromBlob method (it handles the code page of pre-R2007 DXF)
     if (dxfViewerRef.value) {
-      dxfViewerRef.value.loadDXFFromText(text);
+      await dxfViewerRef.value.loadDXFFromBlob(file);
     }
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Error loading file";

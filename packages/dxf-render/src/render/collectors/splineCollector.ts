@@ -82,11 +82,10 @@ export function collectSpline(p: CollectEntityParams): boolean {
     entity, colorCtx.layers, colorCtx.lineTypes,
     colorCtx.globalLtScale, colorCtx.blockLineType, colorCtx.headerLtScale,
   );
-  const pattern = ltInfo?.pattern;
 
   const points = computeSplinePoints(entity);
   if (points) {
-    addLineToCollector(collector, layer, entityColor, applyWorld(points, worldMatrix), pattern);
+    addLineToCollector(collector, layer, entityColor, applyWorld(points, worldMatrix), ltInfo);
     return true;
   }
   return false;

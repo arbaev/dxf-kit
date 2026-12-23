@@ -8,6 +8,8 @@ const AUTO_LTSCALE_PATTERN_THRESHOLD = 0.005;
 export interface LinetypeInfo {
   /** Scaled DXF pattern: positive = dash, negative = gap, 0 = dot */
   pattern: number[];
+  /** The pattern at the scale the file asks for, without the automatic LTSCALE */
+  filePattern: number[];
 }
 
 /** Result of applying a linetype pattern to a polyline */
@@ -223,7 +225,10 @@ export function resolveEntityLinetype(
   const hasExplicitScale = entity.lineTypeScale != null;
   const effectiveScale = hasExplicitScale ? headerLtScale : globalLtScale;
   const scaled = scalePattern(ltDef.pattern, entityScale, effectiveScale);
-  return { pattern: scaled };
+  const filePattern = effectiveScale === headerLtScale
+    ? scaled
+    : scalePattern(ltDef.pattern, entityScale, headerLtScale);
+  return { pattern: scaled, filePattern };
 }
 
 /**

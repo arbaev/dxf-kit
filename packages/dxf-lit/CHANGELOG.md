@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0
+
+### Features
+
+- **Paper space layouts.** `show-layout-tabs` adds Model / sheet tabs along the bottom edge, the `layout` property holds the tab, `layouts-loaded` lists the tabs and `layout-change` reports clicks. When the tabs do not fit, a ☰ button lists them all, and the strip scrolls with the mouse wheel. On a sheet, picking, selection and snapping also cover the model seen through the viewports, and distances and areas measured inside a viewport are those of the model. The model still opens by default.
+- **Tables, proxy objects of CAD add-ons and better leaders** come with `dxf-render` 1.8.0, along with many text and picking fixes. See its [changelog](https://github.com/arbaev/dxf-kit/blob/main/packages/dxf-render/CHANGELOG.md).
+
+### Bug Fixes
+
+- **Pre-R2007 DXF with a non-UTF-8 code page** (e.g. `ANSI_1251`) shows correct text and layer names when loaded by drag-and-drop, the `url` prop, `loadDXFFromBuffer` or `loadDXFFromBlob`.
+- **The properties panel** shows MTEXT, DIMENSION and MULTILEADER text as drawn (formatting codes stripped, `\U+XXXX` / `%%` expanded) instead of the raw DXF value.
+
+### Deprecated
+
+- `antialiasing="taa"` renders as MSAA: three r188 removed the pass it was built on. The frame-accumulation loop is gone.
+
+### Dependencies
+
+- `dxf-render` peer range raised to `^1.8.0`.
+
 ## 0.1.2
 
 ### Bug Fixes

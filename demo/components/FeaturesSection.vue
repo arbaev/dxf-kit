@@ -13,7 +13,7 @@ const features = [
   {
     title: "Built-in Parser",
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
-    body: "Custom DXF parser with zero external dependencies. 22 entity types including dimensions, hatches, splines, multilines, construction lines, regions, and block attributes. Async parsing in a Web Worker keeps the UI responsive.",
+    body: "Custom DXF parser with zero external dependencies. 24 entity types including dimensions, hatches, splines, multilines, construction lines, regions, and block attributes. Async parsing in a Web Worker keeps the UI responsive.",
   },
   {
     title: "Vector Text",
@@ -23,7 +23,7 @@ const features = [
   {
     title: "WebGL Rendering",
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
-    body: "Three.js-powered rendering with 6 antialiasing modes (MSAA, SMAA, FXAA, TAA, SSAA, none), pan, zoom, layer visibility, instant dark theme switching, drag-and-drop, and PNG export.",
+    body: "Three.js-powered rendering with 5 antialiasing modes (MSAA, SMAA, FXAA, SSAA, none), pan, zoom, layer visibility, instant dark theme switching, drag-and-drop, and PNG export.",
   },
   {
     title: "High Performance",
@@ -33,7 +33,7 @@ const features = [
   {
     title: "22 Entity Types",
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
-    body: "Lines, arcs, splines, multilines, construction lines, hatches with 29 AutoCAD patterns, architectural dimensions, block inserts with attributes, leader/multileader. Variable-width polylines with per-vertex tapering, arrows, and donuts. Linetypes, OCS transforms, and paper space filtering.",
+    body: "Lines, arcs, splines, multilines, construction lines, hatches with 29 AutoCAD patterns, architectural dimensions, block inserts with attributes, leader/multileader. Variable-width polylines with per-vertex tapering, arrows, and donuts. Linetypes, OCS transforms, and paper space layouts with viewports.",
   },
   {
     title: "Picking & Associations",

@@ -18,6 +18,12 @@
  */
 export const CLICK_DISTANCE_THRESHOLD_PX = 4;
 
+/**
+ * Smallest on-screen side of an entity's pick area: thinner boxes (lines, points,
+ * text seen from afar) are widened to it, so they can still be hit.
+ */
+export const MIN_PICK_SIZE_PX = 8;
+
 /** Max gap (ms) between two clicks to count as a double-click (e.g. closes an area polygon). */
 export const DOUBLE_CLICK_MS = 350;
 /** Max screen-pixel gap between two clicks to still count as a double-click. */

@@ -8,6 +8,7 @@ export { default as FileUploader } from "./components/FileUploader.vue";
 export { default as UnsupportedEntities } from "./components/UnsupportedEntities.vue";
 export { default as DXFStatistics } from "./components/DXFStatistics.vue";
 export { default as ViewerToolbar } from "./components/ViewerToolbar.vue";
+export { default as LayoutTabs } from "./components/LayoutTabs.vue";
 
 // Vue composables
 export { useDXFRenderer } from "./composables/useDXFRenderer";

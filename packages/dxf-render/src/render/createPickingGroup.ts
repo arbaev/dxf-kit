@@ -14,10 +14,15 @@ const MIN_PICK_SIZE = 0.5;
  * separate raycast call against this group only.
  *
  * Coordinates are stored relative to `originOffset` (matching the main scene).
+ *
+ * `minSize` is the smallest box side in drawing units: lines and points have flat
+ * boxes a ray would miss. Pick it to suit the drawing: boxes inflated beyond the
+ * size of its text overlap their neighbours.
  */
 export function createPickingGroup(
   index: PickingIndex,
   originOffset?: { x: number; y: number; z: number },
+  minSize: number = MIN_PICK_SIZE,
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = "dxf-picking-group";
@@ -42,16 +47,25 @@ export function createPickingGroup(
     entry.bbox.getSize(size);
     const center = new THREE.Vector3();
     entry.bbox.getCenter(center);
+    let rotation = 0;
+    if (entry.corners) {
+      // Text: a box turned with it
+      const [a, b, c] = entry.corners;
+      size.set(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - b.x, c.y - b.y), 0);
+      center.addVectors(a, c).multiplyScalar(0.5);
+      rotation = Math.atan2(b.y - a.y, b.x - a.x);
+    }
 
     // Inflate degenerate dimensions (lines, points, flat shapes) so the
     // bbox actually has volume to intersect.
-    const sx = Math.max(size.x, MIN_PICK_SIZE);
-    const sy = Math.max(size.y, MIN_PICK_SIZE);
-    const sz = Math.max(size.z, MIN_PICK_SIZE);
+    const sx = Math.max(size.x, minSize);
+    const sy = Math.max(size.y, minSize);
+    const sz = Math.max(size.z, minSize);
 
     const geo = new THREE.BoxGeometry(sx, sy, sz);
     const mesh = new THREE.Mesh(geo, material);
     mesh.position.set(center.x - ox, center.y - oy, center.z - oz);
+    mesh.rotation.z = rotation;
     mesh.frustumCulled = false;
     mesh.userData.pickId = entry.id;
     mesh.userData.handle = entry.handle;

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import "../../index"; // registers the custom elements as a side effect
+import type { DxfData } from "dxf-render";
 import type { DxfViewerElement } from "../../dxf-viewer";
 
 /**
@@ -21,6 +22,7 @@ describe("<dxf-viewer> (smoke)", () => {
     expect(customElements.get("dxf-layer-panel")).toBeTruthy();
     expect(customElements.get("dxf-properties-panel")).toBeTruthy();
     expect(customElements.get("dxf-ruler")).toBeTruthy();
+    expect(customElements.get("dxf-layout-tabs")).toBeTruthy();
   });
 
   it("mounts and shows the empty-state placeholder when no DXF is provided", async () => {
@@ -99,5 +101,137 @@ describe("<dxf-viewer> events + methods", () => {
     expect(el.loadingPhase).toBe("");
     expect(el.zoomPercent).toBe(100);
     expect(el.errorMessage).toBeNull();
+  });
+});
+
+describe("<dxf-viewer> layouts", () => {
+  const line = { type: "LINE", vertices: [{ x: 0, y: 0 }, { x: 1, y: 1 }] };
+  const sheet = (name: string, tabOrder: number, blockRecordHandle: string) => ({ name, tabOrder, blockRecordHandle });
+  const dxf = {
+    entities: [line],
+    blocks: { "*Paper_Space": { entities: [line] }, "*Paper_Space0": { entities: [line] } },
+    tables: {
+      blockRecord: {
+        blockRecords: {
+          a: { name: "*Paper_Space", handle: "A" },
+          b: { name: "*Paper_Space0", handle: "B" },
+          c: { name: "*Paper_Space1", handle: "C" },
+        },
+      },
+    },
+    objects: { layouts: [sheet("S1", 1, "A"), sheet("S2", 2, "B"), sheet("Unused", 3, "C")] },
+  } as unknown as DxfData;
+
+  /** jsdom has no WebGL: replace scene building, keep the element's switching logic. */
+  async function mountLoaded(markup: string) {
+    const el = await mount(markup);
+    const shown: string[] = [];
+    const renderer = (el as unknown as { _renderer: Record<string, unknown> })._renderer;
+    renderer.displayDXF = async () => { shown.push("load"); return []; };
+    renderer.displayLayout = async (name: string) => { shown.push(name); return true; };
+    const changes: string[] = [];
+    el.addEventListener("layout-change", (e) => changes.push((e as CustomEvent).detail));
+    const settle = async () => {
+      await new Promise((r) => setTimeout(r));
+      await el.updateComplete;
+    };
+    await el.loadDXFFromData(dxf);
+    await settle();
+    const tabs = () => [
+      ...el.shadowRoot!.querySelector("dxf-layout-tabs")!.shadowRoot!.querySelectorAll<HTMLButtonElement>(".dxfk-layout-tab"),
+    ];
+    return { el, shown, changes, settle, tabs };
+  }
+
+  it("shows tabs for the model and the sheets that have content", async () => {
+    const { el, tabs } = await mountLoaded(`<dxf-viewer show-layout-tabs></dxf-viewer>`);
+    expect(tabs().map((t) => t.textContent!.trim())).toEqual(["Model", "S1", "S2"]);
+    expect(el.layouts.map((l) => l.name)).toEqual(["Model", "S1", "S2", "Unused"]);
+    expect(el.currentLayout).toBe("Model");
+  });
+
+  it("switches on a tab click and reports it", async () => {
+    const { el, shown, changes, settle, tabs } = await mountLoaded(`<dxf-viewer show-layout-tabs></dxf-viewer>`);
+    tabs()[1].click();
+    await settle();
+    expect(el.layout).toBe("S1");
+    expect(el.currentLayout).toBe("S1");
+    expect(changes).toEqual(["S1"]);
+    expect(shown).toEqual(["load", "S1"]);
+  });
+
+  it("opens the sheet named by the attribute", async () => {
+    const { el, changes } = await mountLoaded(`<dxf-viewer layout="S2"></dxf-viewer>`);
+    expect(el.currentLayout).toBe("S2");
+    expect(changes).toEqual([]);
+  });
+
+  it("falls back to the model when the drawing has no such sheet", async () => {
+    const { el, changes } = await mountLoaded(`<dxf-viewer layout="Nope"></dxf-viewer>`);
+    expect(el.currentLayout).toBe("Model");
+    expect(changes).toEqual(["Model"]);
+  });
+
+  it("does not switch while another drawing is loading, then applies the layout", async () => {
+    const { el, shown, settle } = await mountLoaded(`<dxf-viewer></dxf-viewer>`);
+    let finish!: () => void;
+    const renderer = (el as unknown as { _renderer: Record<string, unknown> })._renderer;
+    renderer.displayDXF = () => new Promise<string[]>((r) => { finish = () => r([]); });
+    shown.length = 0;
+    const loading = el.loadDXFFromData(dxf);
+    el.layout = "S1";
+    await settle();
+    expect(shown).toEqual([]);
+    finish();
+    await loading;
+    expect(shown).toEqual(["S1"]);
+    expect(el.currentLayout).toBe("S1");
+  });
+
+  it("keeps the loading state while a sheet opened from layouts-loaded is being built", async () => {
+    const { el, settle } = await mountLoaded(`<dxf-viewer></dxf-viewer>`);
+    let finish!: () => void;
+    const renderer = (el as unknown as { _renderer: Record<string, unknown> })._renderer;
+    renderer.displayLayout = () => new Promise<boolean>((r) => { finish = () => r(true); });
+    el.addEventListener("layouts-loaded", () => { el.layout = "S1"; });
+    await el.loadDXFFromData(dxf);
+    await settle();
+    expect(el.loadingPhase).toBe("rendering");
+    finish();
+    await settle();
+    expect(el.loadingPhase).toBe("");
+    expect(el.currentLayout).toBe("S1");
+  });
+
+  it("offers a menu with every tab when they do not fit", async () => {
+    const { el, changes, settle } = await mountLoaded(`<dxf-viewer show-layout-tabs></dxf-viewer>`);
+    const strip = el.shadowRoot!.querySelector("dxf-layout-tabs")!;
+    const menu = () => strip.shadowRoot!.querySelector("select");
+    expect(menu()).toBeNull();
+
+    // jsdom has no layout: pretend the tabs are wider than the strip
+    const list = strip.shadowRoot!.querySelector(".dxfk-layout-tabs-list")!;
+    Object.defineProperty(list, "scrollWidth", { value: 500 });
+    strip.requestUpdate();
+    await strip.updateComplete;
+    await strip.updateComplete;
+    expect([...menu()!.options].map((o) => o.value)).toEqual(["Model", "S1", "S2"]);
+    expect(menu()!.value).toBe("Model");
+
+    menu()!.value = "S2";
+    menu()!.dispatchEvent(new Event("change"));
+    await settle();
+    expect(changes).toEqual(["S2"]);
+    expect(el.currentLayout).toBe("S2");
+    expect(menu()!.value).toBe("S2");
+  });
+
+  it("does not touch the tab strip when the viewer re-renders for other reasons", async () => {
+    const { el } = await mountLoaded(`<dxf-viewer show-layout-tabs></dxf-viewer>`);
+    const strip = el.shadowRoot!.querySelector("dxf-layout-tabs")!;
+    await strip.updateComplete;
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(strip.isUpdatePending).toBe(false);
   });
 });

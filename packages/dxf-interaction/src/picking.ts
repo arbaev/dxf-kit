@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import type * as THREE from "three";
 import {
   buildPickingIndex,
   createPickingGroup,
@@ -8,12 +8,15 @@ import {
   buildAssociations,
   extractEntityText,
   CLICK_DISTANCE_THRESHOLD_PX,
+  MIN_PICK_SIZE_PX,
   type DxfData,
   type DxfEntity,
   type PickingEntry,
   type PickingIndex,
+  type PickingIndexOptions,
   type EntityAssociation,
 } from "dxf-render";
+import { screenToWorldPoint, worldPerPixel } from "./pointerTool";
 
 /**
  * Picking event payload — emitted on hover and click.
@@ -40,6 +43,8 @@ export interface PickingController {
     dxf: DxfData,
     scene: THREE.Scene,
     originOffset: { x: number; y: number; z: number },
+    /** `font` — the one the drawing is rendered with, when it is not the built-in one */
+    options?: PickingIndexOptions,
   ) => void;
   removePickingData: (scene: THREE.Scene | null) => void;
   attach: (
@@ -68,6 +73,7 @@ export interface PickingController {
  */
 export function createPickingController(): PickingController {
   let pickingGroup: THREE.Group | null = null;
+  let pickingScene: THREE.Scene | null = null;
   let entityIndex: Map<string, DxfEntity> | null = null;
   let pickingIndex: PickingIndex | null = null;
   let associations: EntityAssociation[] = [];
@@ -78,12 +84,9 @@ export function createPickingController(): PickingController {
   let onHoverCb: ((e: PickingEvent | null) => void) | null = null;
   let onClickCb: ((e: PickingEvent) => void) | null = null;
   // Set of layer names currently visible. `null` = no filtering (pick anything).
-  // The raycaster in three.js 0.182 ignores `mesh.visible`, so we must filter
-  // hits by layer here rather than toggling the picking meshes' visibility.
   let visibleLayers: Set<string> | null = null;
 
-  const raycaster = new THREE.Raycaster();
-  const mouse = new THREE.Vector2();
+  let originOffset = { x: 0, y: 0, z: 0 };
   let lastHoverHandle: string | null = null;
   let lastHoverTime = 0;
   let mouseDownX = 0;
@@ -93,18 +96,29 @@ export function createPickingController(): PickingController {
   const installPickingData = (
     dxf: DxfData,
     scene: THREE.Scene,
-    originOffset: { x: number; y: number; z: number },
+    offset: { x: number; y: number; z: number },
+    options?: PickingIndexOptions,
   ): void => {
     removePickingData(scene);
-    pickingIndex = buildPickingIndex(dxf);
+    originOffset = offset;
+    pickingIndex = buildPickingIndex(dxf, options);
     entityIndex = buildEntityIndex(dxf);
     associations = buildAssociations(dxf);
     associationsByHandle = indexAssociationsByHandle(associations);
-    pickingGroup = createPickingGroup(pickingIndex, originOffset);
-    scene.add(pickingGroup);
-    // Force matrixWorld computation now — without this, raycasts before the
-    // first render miss every mesh (their matrixWorld is still identity).
-    pickingGroup.updateMatrixWorld(true);
+    pickingScene = scene;
+  };
+
+  /**
+   * One mesh per entity, so it is built only when asked for: hits are tested in
+   * pickEntryAt, the group just shows the boxes in debug mode.
+   */
+  const ensurePickingGroup = (): THREE.Group | null => {
+    if (!pickingGroup && pickingIndex && pickingScene) {
+      pickingGroup = createPickingGroup(pickingIndex, originOffset, 0);
+      pickingScene.add(pickingGroup);
+      pickingGroup.updateMatrixWorld(true);
+    }
+    return pickingGroup;
   };
 
   const removePickingData = (scene: THREE.Scene | null): void => {
@@ -114,6 +128,7 @@ export function createPickingController(): PickingController {
       disposePickingGroup(group);
       pickingGroup = null;
     }
+    pickingScene = null;
     pickingIndex = null;
     entityIndex = null;
     associations = [];
@@ -122,7 +137,7 @@ export function createPickingController(): PickingController {
   };
 
   const handlePointerMove = (e: PointerEvent) => {
-    if (!enabled || !pickingGroup || !canvas || !camera) return;
+    if (!enabled || !pickingIndex || !canvas || !camera) return;
     const now = performance.now();
     if (now - lastHoverTime < HOVER_THROTTLE_MS) return;
     lastHoverTime = now;
@@ -158,65 +173,16 @@ export function createPickingController(): PickingController {
   };
 
   const pickAtClientXY = (clientX: number, clientY: number): PickingEvent | null => {
-    if (!pickingGroup || !canvas || !camera) return null;
+    if (!pickingIndex || !canvas || !camera) return null;
     const rect = canvas.getBoundingClientRect();
-    mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(mouse, camera);
-
-    // Force-intersect the invisible picking group (raycaster skips invisible by default)
-    const wasVisible = pickingGroup.visible;
-    pickingGroup.visible = true;
-    const hits = raycaster.intersectObject(pickingGroup, true);
-    pickingGroup.visible = wasVisible;
-
-    if (hits.length === 0) return null;
-
-    // Drop hits on hidden/frozen layers — entities you can't see shouldn't be
-    // pickable. `visibleLayers === null` means no layer state yet (pick all).
-    const candidates =
-      visibleLayers === null
-        ? hits
-        : hits.filter((h) => {
-            const layerName = h.object.userData.layerName as string | undefined;
-            return layerName === undefined || visibleLayers!.has(layerName);
-          });
-    if (candidates.length === 0) return null;
-
-    // Choose the most specific hit: lowest type-priority number wins (foreground
-    // entities like text/dimension/leader beat background polylines and hatches),
-    // and within the same priority the smallest bbox wins.
-    let best = candidates[0];
-    let bestPriority = typePriorityOf(best.object);
-    let bestSize = bboxSizeOf(best.object);
-    for (let i = 1; i < candidates.length; i++) {
-      const obj = candidates[i].object;
-      const pr = typePriorityOf(obj);
-      const sz = bboxSizeOf(obj);
-      if (pr < bestPriority || (pr === bestPriority && sz < bestSize)) {
-        best = candidates[i];
-        bestPriority = pr;
-        bestSize = sz;
-      }
-    }
-
-    const pickId = best.object.userData.pickId as string | undefined;
-    const handle = best.object.userData.handle as string | undefined;
-    const type = best.object.userData.dxfType as string | undefined;
-    const layer = best.object.userData.layerName as string | undefined;
-    if (!handle || !type) return null;
-
-    const entity = entityIndex?.get(handle);
-    const association = associationsByHandle.get(handle)?.[0];
-    return {
-      handle,
-      pickId,
-      type,
-      layer: layer ?? "0",
-      text: association?.text ?? (entity ? extractEntityText(entity) : undefined),
-      entity,
-      association,
-    };
+    if (rect.width === 0 || rect.height === 0) return null;
+    const entry = pickEntryAt(
+      pickingIndex.entries,
+      screenToWorldPoint(clientX, clientY, rect, camera, originOffset),
+      MIN_PICK_SIZE_PX * worldPerPixel(rect, camera),
+      visibleLayers,
+    );
+    return entry ? buildEventForEntry(entry) : null;
   };
 
   const attach = (
@@ -281,9 +247,10 @@ export function createPickingController(): PickingController {
   const getAssociations = (): EntityAssociation[] => associations;
   const findAssociationsByHandle = (handle: string): EntityAssociation[] =>
     associationsByHandle.get(handle) ?? [];
-  const getPickingGroup = () => pickingGroup;
+  const getPickingGroup = () => ensurePickingGroup();
   const setDebug = (on: boolean): void => {
-    if (pickingGroup) setPickingGroupDebug(pickingGroup, on);
+    const group = on ? ensurePickingGroup() : pickingGroup;
+    if (group) setPickingGroupDebug(group, on);
   };
 
   return {
@@ -319,27 +286,75 @@ function indexAssociationsByHandle(
   return map;
 }
 
-function bboxSizeOf(obj: THREE.Object3D): number {
-  const mesh = obj as THREE.Mesh;
-  if (!mesh.geometry?.boundingBox) {
-    mesh.geometry?.computeBoundingBox();
+/**
+ * Find the entry under `point` (DXF world coordinates). Boxes thinner than `minSize`
+ * are widened to it, so lines and small entities stay easy to hit; pass a pixel size
+ * converted to world units, so that the widening does not depend on the drawing scale.
+ *
+ * The most specific entry wins: lowest type priority first (text, dimensions and
+ * leaders beat background polylines and hatches), then the smallest box. Among
+ * annotations, one actually under the cursor beats a neighbour that is only near it.
+ */
+export function pickEntryAt(
+  entries: ReadonlyArray<PickingEntry>,
+  point: { x: number; y: number },
+  minSize: number,
+  visibleLayers: ReadonlySet<string> | null = null,
+): PickingEntry | null {
+  let best: PickingEntry | null = null;
+  let bestPriority = Infinity;
+  let bestNear = false;
+  let bestArea = Infinity;
+
+  for (const entry of entries) {
+    const { min, max } = entry.bbox;
+    // Size of the box and distance from its center to the point, along its sides
+    let width = max.x - min.x;
+    let height = max.y - min.y;
+    let dx = Math.abs(point.x - (min.x + max.x) / 2);
+    let dy = Math.abs(point.y - (min.y + max.y) / 2);
+    if (dx > Math.max(width, minSize) / 2 || dy > Math.max(height, minSize) / 2) continue;
+    // Entities you can't see shouldn't be pickable
+    if (visibleLayers && !visibleLayers.has(entry.layer)) continue;
+
+    if (entry.corners) {
+      // Text: the same test in its own, turned rectangle
+      const [a, b, c] = entry.corners;
+      const px = point.x - (a.x + c.x) / 2;
+      const py = point.y - (a.y + c.y) / 2;
+      width = Math.hypot(b.x - a.x, b.y - a.y);
+      height = Math.hypot(c.x - b.x, c.y - b.y);
+      dx = Math.abs(px * (b.x - a.x) + py * (b.y - a.y)) / (width || 1);
+      dy = Math.abs(px * (c.x - b.x) + py * (c.y - b.y)) / (height || 1);
+      if (dx > Math.max(width, minSize) / 2 || dy > Math.max(height, minSize) / 2) continue;
+    }
+
+    const priority = typePriorityOf(entry.type);
+    if (priority > bestPriority) continue;
+    const near = priority === ANNOTATION_PRIORITY && (dx > width / 2 || dy > height / 2);
+    const area = Math.max(width, minSize) * Math.max(height, minSize);
+    if (
+      priority < bestPriority ||
+      (near === bestNear ? area < bestArea : bestNear)
+    ) {
+      best = entry;
+      bestPriority = priority;
+      bestNear = near;
+      bestArea = area;
+    }
   }
-  const bb = mesh.geometry?.boundingBox;
-  if (!bb) return Infinity;
-  const sx = bb.max.x - bb.min.x;
-  const sy = bb.max.y - bb.min.y;
-  const sz = bb.max.z - bb.min.z;
-  return sx * sy + sx * sz + sy * sz;
+  return best;
 }
+
+const ANNOTATION_PRIORITY = 1;
 
 /**
  * Lower number = higher precedence when multiple entities overlap under the cursor.
  * Foreground annotations (text, dimensions, leaders) beat geometric primitives,
  * which in turn beat polylines/splines, which beat fills and aggregate INSERTs.
  */
-function typePriorityOf(obj: THREE.Object3D): number {
-  const t = obj.userData.dxfType as string | undefined;
-  switch (t) {
+function typePriorityOf(type: string): number {
+  switch (type) {
     case "TEXT":
     case "MTEXT":
     case "ATTRIB":
@@ -348,7 +363,7 @@ function typePriorityOf(obj: THREE.Object3D): number {
     case "LEADER":
     case "MULTILEADER":
     case "MLEADER":
-      return 1;
+      return ANNOTATION_PRIORITY;
     case "LINE":
     case "CIRCLE":
     case "ARC":

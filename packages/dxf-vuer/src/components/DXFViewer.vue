@@ -66,7 +66,23 @@
       </div>
     </template>
 
-    <div v-if="hasDXFData" class="dxfk-overlay-grid" :class="{ 'dxfk-overlay-grid--with-rulers': showRulers }">
+    <LayoutTabs
+      v-if="layoutTabsVisible"
+      :class="classes?.layoutTabs"
+      :layouts="layoutTabs"
+      :current="currentLayout"
+      :dark-theme="darkTheme"
+      @select="selectLayout"
+    />
+
+    <div
+      v-if="hasDXFData"
+      class="dxfk-overlay-grid"
+      :class="{
+        'dxfk-overlay-grid--with-rulers': showRulers,
+        'dxfk-overlay-grid--with-tabs': layoutTabsVisible,
+      }"
+    >
       <div
         v-for="pos in overlayPositions"
         :key="pos"
@@ -355,7 +371,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick, toRaw, markRaw } from "vue";
+import { ref, shallowRef, computed, onMounted, onBeforeUnmount, watch, nextTick, toRaw, markRaw } from "vue";
 import * as THREE from "three";
 import { useDXFRenderer } from "../composables/useDXFRenderer";
 import { useLayers } from "../composables/useLayers";
@@ -375,6 +391,7 @@ import { useAngleMeasurement, type AngleMeasureResult } from "../composables/use
 import type {
   DxfData,
   DxfLayer,
+  DxfLayoutInfo,
   PickingEntry,
   EntityAssociation,
   MeasurePoint,
@@ -385,6 +402,11 @@ import {
   findEntitiesByLayer,
   buildPickingIndex,
   buildEntityIndex,
+  decodeDxfBuffer,
+  getLayouts,
+  getLayoutData,
+  getModelScaleAt,
+  MODEL_LAYOUT_NAME,
 } from "dxf-render";
 import { useSnap } from "../composables/useSnap";
 import { useViewerUnits } from "../composables/useViewerUnits";
@@ -405,6 +427,7 @@ import LayerPanel from "./LayerPanel.vue";
 import PropertiesPanel from "./PropertiesPanel.vue";
 import ViewerToolbar from "./ViewerToolbar.vue";
 import Ruler from "./Ruler.vue";
+import LayoutTabs from "./LayoutTabs.vue";
 
 const overlayPositions: OverlayPosition[] = [
   "top-left", "top-center", "top-right",
@@ -465,6 +488,14 @@ interface Props {
    * an AutoCAD-style marker under the cursor. Default `true`.
    */
   snapToGeometry?: boolean;
+  /**
+   * Drawing tab to show: `"Model"` or a sheet name from the `layouts-loaded` event.
+   * Supports `v-model:layout`. Leave undefined to let the tabs switch on their own,
+   * starting from the model. A name the drawing does not have falls back to the model.
+   */
+  layout?: string;
+  /** Show the Model / sheet tabs along the bottom edge when the drawing has sheets. */
+  showLayoutTabs?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -514,6 +545,8 @@ const props = withDefaults(defineProps<Props>(), {
   measureAngleUnits: "deg",
   measureColor: "#ff6b1a",
   snapToGeometry: true,
+  layout: undefined,
+  showLayoutTabs: false,
 });
 
 interface Emits {
@@ -535,6 +568,8 @@ interface Emits {
   (e: "measure-area", result: AreaMeasureResult): void;
   (e: "measure-angle", result: AngleMeasureResult): void;
   (e: "measure-cancel"): void;
+  (e: "layouts-loaded", layouts: DxfLayoutInfo[]): void;
+  (e: "update:layout", layoutName: string): void;
 }
 
 const emit = defineEmits<Emits>();
@@ -560,6 +595,7 @@ const {
   initThreeJS,
   parseDXFAsync,
   displayDXF,
+  displayLayout,
   handleResize,
   resetView,
   zoomToBox,
@@ -571,6 +607,7 @@ const {
   getScene,
   getControls,
   getOriginOffset,
+  getFont,
   render: renderScene,
 } = useDXFRenderer();
 
@@ -606,7 +643,7 @@ const setupPickingForDxf = (dxf: DxfData): void => {
   if (!scene) return;
   const oo = getOriginOffset();
   const offset = { x: oo.x, y: oo.y, z: oo.z };
-  picking.installPickingData(dxf, scene, offset);
+  picking.installPickingData(dxf, scene, offset, { font: getFont() });
   highlightCtl.init(scene, offset, props.highlightColor);
   const entityIdx = picking.getEntityIndex();
   const pickingIdx = picking.getPickingIndex();
@@ -637,7 +674,7 @@ const teardownPicking = (): void => {
  * Clears the data when snapping is off or there is no DXF.
  */
 const ensureSnapData = (dxf?: DxfData | null): void => {
-  const data = dxf ?? activeDxf.value;
+  const data = dxf ?? viewDxf.value;
   if (!props.snapToGeometry || !data) {
     snap.setData(null, null);
     return;
@@ -769,11 +806,14 @@ const attachMeasurementIfReady = (): void => {
   ensureSnapData();
   const snapResolver = (raw: MeasurePoint, x: number, y: number): MeasurePoint =>
     snap.resolve(raw, x, y);
+  // On a sheet, what is measured inside a viewport is in model units
+  const modelScale = (points: MeasurePoint[]): number => getModelScaleAt(sheetDxf.value, points);
 
   measurement.attach(renderer.domElement, scene, camera, controls, getOriginOffset, render, {
     onResult: handleMeasureResult,
     onCancel: handleMeasureCancel,
     snap: snapResolver,
+    modelScale,
   });
   measurement.setColor(props.measureColor);
   measurement.setUnitsScale(measureUnitsScale.value, currentMeasureUnits.value);
@@ -782,6 +822,7 @@ const attachMeasurementIfReady = (): void => {
     onResult: handleMeasureAreaResult,
     onCancel: handleMeasureCancel,
     snap: snapResolver,
+    modelScale,
   });
   areaMeasurement.setColor(props.measureColor);
   areaMeasurement.setUnits(areaUnitScales.value);
@@ -873,6 +914,19 @@ const zoomToLayer = (layerName: string): void => {
 };
 
 const loadingPhase = ref<"" | "fetching" | "parsing" | "rendering">("");
+
+// Loads and tab switches overlap (a drawing may open straight on a sheet), so they are
+// counted: the loading overlay stays until the last of them is done.
+let pendingLoads = 0;
+const startLoading = () => {
+  pendingLoads++;
+  isLoading.value = true;
+};
+const endLoading = () => {
+  if (--pendingLoads > 0) return;
+  loadingPhase.value = "";
+  isLoading.value = false;
+};
 const { errorMessage, setError, clearError } = useLoadError();
 
 const formatK = (n: number): string => {
@@ -945,6 +999,20 @@ const hasDXFData = computed(() => {
   const dxf = activeDxf.value;
   return !!(dxf && dxf.entities && dxf.entities.length > 0);
 });
+
+// Tabs of the loaded drawing and the one on screen
+const layouts = shallowRef<DxfLayoutInfo[]>([]);
+const currentLayout = ref(MODEL_LAYOUT_NAME);
+const layoutTabs = computed(() =>
+  layouts.value.filter((l) => l.isModel || l.viewportCount + l.entityCount > 0),
+);
+const layoutTabsVisible = computed(
+  () => props.showLayoutTabs && hasDXFData.value && layoutTabs.value.length > 1,
+);
+
+// What picking and snapping work on: the drawing itself, or the shown sheet's entities
+const sheetDxf = shallowRef<DxfData | null>(null);
+const viewDxf = computed<DxfData | null>(() => sheetDxf.value ?? activeDxf.value);
 
 // $INSUNITS-based scale factors + labels shared by the rulers and the three
 // measurement tools (distance / area / angle).
@@ -1057,6 +1125,7 @@ const handleHideAllLayers = () => {
 
 const handleLoadError = (error: unknown, fallbackMsg: string) => {
   clearLayers();
+  layouts.value = [];
   const msg = setError(error, fallbackMsg);
   emit("error", msg);
   emit("dxf-loaded", false);
@@ -1070,11 +1139,88 @@ const clearMeasurements = () => {
   angleMeasurement.clear();
 };
 
+/** Hook the interaction tools up to the tab that is now in the scene. */
+const installView = (dxf: DxfData) => {
+  syncLayerVisibility();
+  setupPickingForDxf(dxf);
+  ensureSnapData(dxf);
+  refreshRulerOriginOffset();
+};
+
+// Tab being shown or built. Guards against switching to the same tab twice while its
+// sheet is still under construction, and against a stale switch finishing late.
+let targetLayout = MODEL_LAYOUT_NAME;
+let viewRequest = 0;
+// The drawing `layouts` belong to; null while the next one is loading, so that a tab switch
+// cannot abort the load. finishLoading() applies the `layout` prop afterwards.
+let displayedDxf: DxfData | null = null;
+
+const findLayout = (name: string | undefined): DxfLayoutInfo | undefined =>
+  layouts.value.find((l) => l.name === name || (l.isModel && name === MODEL_LAYOUT_NAME));
+
+const switchLayout = async (layoutName: string): Promise<void> => {
+  const dxf = displayedDxf;
+  const layout = findLayout(layoutName);
+  if (!dxf || !layout || layout.name === targetLayout) return;
+
+  const request = ++viewRequest;
+  targetLayout = layout.name;
+  clearError();
+  startLoading();
+  loadingPhase.value = "rendering";
+  try {
+    if (!(await displayLayout(layout.name, props.fontUrl))) return;
+    selectedEntity.value = null;
+    clearMeasurements();
+    highlightCtl.clear();
+    currentLayout.value = layout.name;
+    sheetDxf.value = layout.isModel ? null : getLayoutData(dxf, layout.name);
+    installView(sheetDxf.value ?? dxf);
+  } catch (error) {
+    if (request !== viewRequest) return;
+    targetLayout = currentLayout.value;
+    emit("error", setError(error, "Unknown error displaying layout"));
+  } finally {
+    endLoading();
+  }
+};
+
+/** Tab click: with `layout` bound the parent decides, otherwise switch right away. */
+const selectLayout = (layoutName: string) => {
+  if (layoutName === targetLayout) return;
+  emit("update:layout", layoutName);
+  if (props.layout === undefined) switchLayout(layoutName);
+};
+
+/** Everything that follows displayDXF(): the model is in the scene at this point. */
+const finishLoading = async (dxf: DxfData, unsupportedEntities: string[] | undefined) => {
+  displayedDxf = toRaw(dxf);
+  layouts.value = getLayouts(displayedDxf);
+  const model = layouts.value[0];
+  targetLayout = currentLayout.value = model.name;
+  sheetDxf.value = null;
+  initLayersFromDXF(dxf, props.darkTheme);
+
+  installView(dxf);
+  if (props.layout !== undefined) await switchLayout(props.layout);
+
+  emit("dxf-loaded", true);
+  emit("dxf-data", dxf);
+  emit("layouts-loaded", layouts.value);
+  if (props.layout !== undefined && !findLayout(props.layout)) emit("update:layout", model.name);
+
+  if (unsupportedEntities && unsupportedEntities.length > 0) {
+    emit("unsupported-entities", unsupportedEntities);
+  }
+};
+
 const loadDXFFromText = async (dxfText: string) => {
   clearError();
+  viewRequest++;
+  displayedDxf = null;
   selectedEntity.value = null;
   clearMeasurements();
-  isLoading.value = true;
+  startLoading();
   try {
     loadingPhase.value = "parsing";
     const dxf = await parseDXFAsync(dxfText);
@@ -1084,69 +1230,49 @@ const loadDXFFromText = async (dxfText: string) => {
 
     loadingPhase.value = "rendering";
     const unsupportedEntities = await displayDXF(dxf, props.darkTheme, props.fontUrl);
-    initLayersFromDXF(dxf, props.darkTheme);
-    syncLayerVisibility();
-    setupPickingForDxf(dxf);
-    ensureSnapData(dxf);
-    refreshRulerOriginOffset();
-    emit("dxf-loaded", true);
-    emit("dxf-data", dxf);
-
-    if (unsupportedEntities && unsupportedEntities.length > 0) {
-      emit("unsupported-entities", unsupportedEntities);
-    }
+    await finishLoading(dxf, unsupportedEntities);
   } catch (error) {
     handleLoadError(error, "Unknown error loading DXF");
   } finally {
-    loadingPhase.value = "";
-    isLoading.value = false;
+    endLoading();
   }
 };
 
 const loadDXFFromData = async (dxfData: DxfData) => {
   clearError();
+  viewRequest++;
+  displayedDxf = null;
   selectedEntity.value = null;
   clearMeasurements();
-  isLoading.value = true;
+  startLoading();
   loadingPhase.value = "rendering";
   loadedDxfRef.value = dxfData;
   try {
     const unsupportedEntities = await displayDXF(dxfData, props.darkTheme, props.fontUrl);
-    initLayersFromDXF(dxfData, props.darkTheme);
-    syncLayerVisibility();
-    setupPickingForDxf(dxfData);
-    ensureSnapData(dxfData);
-    refreshRulerOriginOffset();
-    emit("dxf-loaded", true);
-    emit("dxf-data", dxfData);
-
-    if (unsupportedEntities && unsupportedEntities.length > 0) {
-      emit("unsupported-entities", unsupportedEntities);
-    }
+    await finishLoading(dxfData, unsupportedEntities);
   } catch (error) {
     handleLoadError(error, "Unknown error displaying DXF");
   } finally {
-    loadingPhase.value = "";
-    isLoading.value = false;
+    endLoading();
   }
 };
 
 const loadDXFFromUrl = async (url: string) => {
   clearError();
-  isLoading.value = true;
+  startLoading();
   loadingPhase.value = "fetching";
   try {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    const text = await response.text();
+    // Bytes, not response.text(): pre-R2007 DXF is not UTF-8
+    const text = decodeDxfBuffer(await response.arrayBuffer());
     await loadDXFFromText(text);
   } catch (error) {
     // loadDXFFromText has its own error handling;
     // this catch handles fetch errors only
     handleLoadError(error, "Failed to fetch DXF");
   } finally {
-    loadingPhase.value = "";
-    isLoading.value = false;
+    endLoading();
   }
 };
 
@@ -1174,6 +1300,13 @@ watch(
 );
 
 watch(
+  () => props.layout,
+  (layoutName) => {
+    if (layoutName !== undefined) switchLayout(layoutName);
+  },
+);
+
+watch(
   () => props.darkTheme,
   (newDark) => {
     // Instant theme switch: update material colors + scene background without re-render
@@ -1196,7 +1329,7 @@ watch(
       teardownPicking();
       rectSelection.detach();
     } else if (lastDxfForPicking == null) {
-      const dxf = props.dxfData ?? null;
+      const dxf = viewDxf.value;
       if (dxf && dxf.entities?.length) setupPickingForDxf(dxf);
     }
     // (Re-)attach pointer listeners to the canvas if picking just turned on
@@ -1468,6 +1601,11 @@ defineExpose({
 .dxfk-overlay-grid--with-rulers {
   padding-top: calc(var(--dxfk-ruler-size, 24px) + var(--dxfk-spacing-sm, 8px));
   padding-left: calc(var(--dxfk-ruler-size, 24px) + var(--dxfk-spacing-sm, 8px));
+}
+
+/* Keep the bottom overlays above the layout tabs. */
+.dxfk-overlay-grid--with-tabs {
+  padding-bottom: calc(var(--dxfk-layout-tabs-height, 28px) + var(--dxfk-spacing-sm, 8px));
 }
 
 .dxfk-ruler-corner {

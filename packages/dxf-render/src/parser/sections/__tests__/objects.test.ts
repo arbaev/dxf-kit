@@ -302,4 +302,64 @@ describe("parseObjects", () => {
       expect(objects.groups).toBeUndefined();
     });
   });
+
+  describe("LAYOUT", () => {
+    const layout = (handle: string, name: string, tabOrder: string, record: string) => [
+      "0", "LAYOUT",
+      "5", handle,
+      "330", "1A",
+      "100", "AcDbPlotSettings",
+      "1", "page setup",
+      "44", "420",
+      "45", "297",
+      "100", "AcDbLayout",
+      "1", name,
+      "71", tabOrder,
+      "10", "-5", "20", "-6",
+      "11", "425", "21", "303",
+      "14", "1", "24", "2", "34", "0",
+      "15", "400", "25", "290", "35", "0",
+      "330", record,
+    ];
+
+    it("reads the fields of each subclass", () => {
+      const scanner = createScanner(...layout("59", "Sheet 1", "2", "58"), "0", "ENDSEC", "0", "EOF");
+      const [sheet] = parseObjects(scanner).layouts!;
+
+      // Codes 1 and 330 repeat outside AcDbLayout: page setup name, owner dictionary
+      expect(sheet.name).toBe("Sheet 1");
+      expect(sheet.blockRecordHandle).toBe("58");
+      expect(sheet.handle).toBe("59");
+      expect(sheet.tabOrder).toBe(2);
+      expect(sheet.limMin).toMatchObject({ x: -5, y: -6 });
+      expect(sheet.limMax).toMatchObject({ x: 425, y: 303 });
+      expect(sheet.extMin).toMatchObject({ x: 1, y: 2 });
+      expect(sheet.extMax).toMatchObject({ x: 400, y: 290 });
+      expect(sheet.plotSettings).toMatchObject({ paperWidth: 420, paperHeight: 297 });
+    });
+
+    it("reads PSLTSCALE from the first bit of the layout flags", () => {
+      const flagged = (flags: string) =>
+        parseObjects(
+          createScanner(
+            "0", "LAYOUT", "100", "AcDbPlotSettings", "70", "688",
+            "100", "AcDbLayout", "1", "Sheet", "70", flags, "71", "1",
+            "0", "ENDSEC", "0", "EOF",
+          ),
+        ).layouts![0].paperLinetypeScale;
+      expect(flagged("1")).toBe(true);
+      expect(flagged("3")).toBe(true);
+      expect(flagged("2")).toBe(false);
+    });
+
+    it("collects every layout and leaves the key out when there are none", () => {
+      const two = createScanner(
+        ...layout("22", "Model", "0", "1F"),
+        ...layout("59", "Sheet 1", "1", "58"),
+        "0", "ENDSEC", "0", "EOF",
+      );
+      expect(parseObjects(two).layouts!.map((l) => l.name)).toEqual(["Model", "Sheet 1"]);
+      expect(parseObjects(createScanner("0", "ENDSEC", "0", "EOF")).layouts).toBeUndefined();
+    });
+  });
 });

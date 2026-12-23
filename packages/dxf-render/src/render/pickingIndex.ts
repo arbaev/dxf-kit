@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Font } from "opentype.js";
 import type {
   DxfData,
   DxfEntity,
@@ -28,9 +29,11 @@ import {
   isMLeaderEntity,
   isInsertEntity,
 } from "@/types/dxf";
+import { getVisibleViewports } from "@/utils/layouts";
+import { getFrozenLayerNames, getViewportMatrix, getViewportRect } from "./viewportTransform";
 import { buildOcsMatrix } from "@/utils/ocsTransform";
-import { getInsUnitsScale } from "@/utils/insUnitsScale";
-import { degreesToRadians } from "./primitives";
+import { degreesToRadians, type TextLayoutContext } from "./primitives";
+import { createTextContext, measureTextEntity, type TextCorners } from "./text/textBounds";
 
 const MAX_RECURSION_DEPTH = 10;
 
@@ -43,6 +46,12 @@ export interface PickingEntry {
   layer: string;
   /** Axis-aligned bounding box in world coordinates (after OCS + INSERT transforms) */
   bbox: THREE.Box3;
+  /**
+   * For text only (TEXT, MTEXT, ATTRIB, ATTDEF): the corners of the rectangle around it,
+   * turned with the text, in order around it. `bbox` is the axis-aligned box of these, so
+   * it is larger than slanted text. Not cut by `clipBox`.
+   */
+  corners?: TextCorners;
   /**
    * Composed local→world transform (parent INSERT chain × OCS). `undefined`
    * for top-level entities with no OCS. Consumers that need to project local
@@ -59,6 +68,11 @@ export interface PickingEntry {
    * full entries list. Undefined for non-INSERT entries.
    */
   childIds?: string[];
+  /**
+   * Set for model entities seen through a sheet's viewport: the viewport's rectangle.
+   * `bbox` is already cut by it, geometry built with `worldMatrix` is not.
+   */
+  clipBox?: THREE.Box3;
 }
 
 export interface PickingIndex {
@@ -69,6 +83,11 @@ export interface PickingIndex {
   byId: Map<string, PickingEntry>;
 }
 
+export interface PickingIndexOptions {
+  /** The font the drawing is rendered with. Default: the built-in one, as in rendering. */
+  font?: Font;
+}
+
 /**
  * Build a flat list of pickable entries with world-space bounding boxes.
  * Pure data — no Three.js objects. Used to construct an invisible picking
@@ -77,17 +96,29 @@ export interface PickingIndex {
  * INSERTs are expanded recursively: each entity inside the block becomes
  * its own entry, transformed by the INSERT's world matrix. ATTRIB entities
  * attached to an INSERT are emitted as separate entries so they can be
- * highlighted independently.
+ * highlighted independently. For a sheet from `getLayoutData()` the index also holds
+ * the model entities visible in its viewports, once per viewport. ATTDEFs inside blocks
+ * are skipped: they are not drawn.
+ *
+ * Text boxes are measured with the drawing's fonts, so build the index after rendering:
+ * that is when the serif font gets loaded, if the drawing uses one.
  */
-export function buildPickingIndex(dxf: DxfData): PickingIndex {
+export function buildPickingIndex(dxf: DxfData, options: PickingIndexOptions = {}): PickingIndex {
   const entries: PickingEntry[] = [];
-  const ctx: BuildContext = { instancePath: "", instanceCounter: { n: 0 } };
+  // Created on first use: a drawing without text needs no font
+  let textContext: TextLayoutContext | undefined;
+  const ctx: BuildContext = {
+    instancePath: "",
+    instanceCounter: { n: 0 },
+    getTextContext: () => (textContext ??= createTextContext(dxf, options.font)),
+  };
 
   for (const entity of dxf.entities ?? []) {
     if (entity.inPaperSpace) continue;
     if (entity.visible === false) continue;
     collectEntry(entity, dxf, null, entity.layer || "0", entries, 0, ctx);
   }
+  addViewportEntries(dxf, entries, options);
 
   // Assign unique ids: prefer the DXF handle when it's globally unique (top-level
   // entities), otherwise suffix with the INSERT instance path so each instance of
@@ -107,11 +138,80 @@ export function buildPickingIndex(dxf: DxfData): PickingIndex {
   return { entries, byHandle, byId };
 }
 
+/** Add the model entities that the sheet's viewports show, in sheet coordinates. */
+function addViewportEntries(dxf: DxfData, out: PickingEntry[], options: PickingIndexOptions): void {
+  if (!dxf.modelEntities?.length) return;
+  const viewports = getVisibleViewports(dxf.entities);
+  if (viewports.length === 0) return;
+
+  const modelEntries = buildPickingIndex(
+    { ...dxf, entities: dxf.modelEntities, modelEntities: undefined },
+    options,
+  ).entries;
+
+  viewports.forEach((viewport, i) => {
+    const matrix = getViewportMatrix(viewport, NO_OFFSET, NO_OFFSET);
+    const clipBox = getViewportRect(viewport, NO_OFFSET);
+    const frozenLayers = getFrozenLayerNames(viewport, dxf);
+    // "@" marks entries nested in an INSERT, so viewports use their own separator
+    const suffix = `#${normalizeHandle(viewport.handle) ?? `vp${i}`}`;
+    const visibleIds = new Set<string>();
+
+    for (const entry of modelEntries) {
+      if (frozenLayers.has(entry.layer) && !entry.childIds) continue;
+      if (!isInRect(entry.bbox, matrix, clipBox)) continue;
+
+      const childIds = entry.childIds?.map((id) => id + suffix).filter((id) => visibleIds.has(id));
+      if (childIds?.length === 0) continue;
+
+      const id = entry.id + suffix;
+      visibleIds.add(id);
+      const corners = entry.corners?.map((c) => c.clone().applyMatrix4(matrix)) as TextCorners | undefined;
+      const bbox = corners
+        ? new THREE.Box3().setFromPoints(corners)
+        : entry.bbox.clone().applyMatrix4(matrix);
+      out.push({
+        ...entry,
+        id,
+        bbox: bbox.intersect(clipBox),
+        worldMatrix: entry.worldMatrix
+          ? new THREE.Matrix4().multiplyMatrices(matrix, entry.worldMatrix)
+          : matrix,
+        clipBox,
+        ...(childIds && { childIds }),
+        ...(corners && { corners }),
+      });
+    }
+  });
+}
+
+/**
+ * Whether a box touches the rectangle after the transform. Allocates nothing: it runs
+ * for every model entity and viewport, and most of them do not meet.
+ */
+function isInRect(box: THREE.Box3, matrix: THREE.Matrix4, rect: THREE.Box3): boolean {
+  const m = matrix.elements;
+  const cx = (box.min.x + box.max.x) / 2;
+  const cy = (box.min.y + box.max.y) / 2;
+  const cz = (box.min.z + box.max.z) / 2;
+  const hx = box.max.x - cx;
+  const hy = box.max.y - cy;
+  const hz = box.max.z - cz;
+  const x = m[0] * cx + m[4] * cy + m[8] * cz + m[12];
+  const y = m[1] * cx + m[5] * cy + m[9] * cz + m[13];
+  const ex = Math.abs(m[0]) * hx + Math.abs(m[4]) * hy + Math.abs(m[8]) * hz;
+  const ey = Math.abs(m[1]) * hx + Math.abs(m[5]) * hy + Math.abs(m[9]) * hz;
+  return x + ex >= rect.min.x && x - ex <= rect.max.x && y + ey >= rect.min.y && y - ey <= rect.max.y;
+}
+
+const NO_OFFSET = { x: 0, y: 0, z: 0 };
+
 interface BuildContext {
   /** Path of nested INSERT instance ids: "" for top level, "1F6" inside one INSERT, "1F6/1F8" nested. */
   instancePath: string;
   /** Monotonic counter to generate unique ids for entities without a handle. */
   instanceCounter: { n: number };
+  getTextContext: () => TextLayoutContext;
 }
 
 function collectEntry(
@@ -135,9 +235,6 @@ function collectEntry(
   const handle = normalizeHandle(entity.handle);
   if (!handle) return;
 
-  const localBox = computeLocalBBox(entity);
-  if (!localBox || localBox.isEmpty()) return;
-
   // Apply OCS transform if present (entity → WCS)
   const ocs = "extrusionDirection" in entity
     ? buildOcsMatrix((entity as { extrusionDirection?: DxfVertex }).extrusionDirection)
@@ -145,13 +242,24 @@ function collectEntry(
 
   // Compose: parentMatrix * ocs
   const worldMatrix = composeMatrices(parentMatrix, ocs);
-  const worldBox = worldMatrix
-    ? localBox.clone().applyMatrix4(worldMatrix)
-    : localBox.clone();
+  const isText = isTextEntity(entity) || isAttdefEntity(entity) || isAttribEntity(entity);
+  // Text is measured in place: its layout applies the OCS itself
+  const corners = isText
+    ? measureTextEntity(entity, ctx.getTextContext(), parentMatrix ?? undefined)
+    : null;
+  if (isText && !corners) return;
+  // So is a dimension drawn from its block
+  const drawnBox = corners
+    ? new THREE.Box3().setFromPoints(corners)
+    : dimensionBlockBBox(entity, dxf, parentMatrix, layer, depth, ctx);
+  const worldBox = drawnBox ?? computeLocalBBox(entity);
+  if (!worldBox || worldBox.isEmpty()) return;
+  if (!drawnBox && worldMatrix) worldBox.applyMatrix4(worldMatrix);
 
   const id = ctx.instancePath ? `${handle}@${ctx.instancePath}` : handle;
   const entry: PickingEntry = { id, handle, type: entity.type, layer, bbox: worldBox };
   if (worldMatrix) entry.worldMatrix = worldMatrix;
+  if (corners) entry.corners = corners;
   out.push(entry);
 }
 
@@ -188,11 +296,6 @@ function expandInsert(
   const colSpacing = insert.columnSpacing ?? 0;
   const rowSpacing = insert.rowSpacing ?? 0;
 
-  const drawingUnits = dxf.header?.$INSUNITS ?? 0;
-  const blockRecord = dxf.tables?.blockRecord;
-  const blockUnits = blockRecord?.blockRecords?.[insert.name]?.units ?? 0;
-  const unitScale = getInsUnitsScale(drawingUnits, blockUnits);
-
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const pos = insert.position;
@@ -207,9 +310,9 @@ function expandInsert(
           insert.rotation ? degreesToRadians(insert.rotation) : 0,
         ),
         new THREE.Vector3(
-          (insert.xScale ?? 1) * unitScale,
-          (insert.yScale ?? 1) * unitScale,
-          (insert.zScale ?? 1) * unitScale,
+          insert.xScale ?? 1,
+          insert.yScale ?? 1,
+          insert.zScale ?? 1,
         ),
       );
 
@@ -233,18 +336,22 @@ function expandInsert(
           ? `${ctx.instancePath}/${instanceSegment}`
           : instanceSegment,
         instanceCounter: ctx.instanceCounter,
+        getTextContext: ctx.getTextContext,
       };
 
       for (const child of blockEntities) {
         if (child.visible === false) continue;
+        // ATTDEF is a template: the insert shows its ATTRIBs instead
+        if (child.type === "ATTDEF") continue;
         collectEntry(child, dxf, worldMatrix, insertLayer, out, depth + 1, childCtx);
       }
 
-      // ATTRIBs: attached to this INSERT instance, transformed by world matrix
+      // ATTRIBs are stored already placed, in the space the INSERT itself lives in, so
+      // only the parent's matrix applies to them
       if (row === 0 && col === 0 && insert.attribs?.length) {
         for (const attrib of insert.attribs) {
           if (attrib.invisible) continue;
-          collectEntry(attrib as unknown as DxfEntity, dxf, worldMatrix, insertLayer, out, depth + 1, childCtx);
+          collectEntry(attrib as unknown as DxfEntity, dxf, parentMatrix, insertLayer, out, depth + 1, childCtx);
         }
       }
 
@@ -346,21 +453,6 @@ function computeLocalBBox(entity: DxfEntity): THREE.Box3 | null {
     // XLINE/RAY are infinite — picking by bbox doesn't make sense.
     // Skip them to avoid covering the entire scene with a pick target.
     return null;
-  }
-
-  if (isTextEntity(entity)) {
-    return textBBox(entity, entity.type);
-  }
-
-  if (isAttdefEntity(entity) || isAttribEntity(entity)) {
-    const start = entity.startPoint ?? entity.endPoint;
-    if (!start) return null;
-    const h = entity.textHeight ?? 1;
-    const len = (entity.text ?? entity.tag ?? "").length * h * 0.6;
-    return new THREE.Box3(
-      new THREE.Vector3(start.x, start.y, 0),
-      new THREE.Vector3(start.x + len, start.y + h, 0),
-    );
   }
 
   if (isDimensionEntity(entity)) {
@@ -498,180 +590,27 @@ function hatchBBox(entity: {
   return verts.length ? boxFromVertices(verts) : null;
 }
 
-function textBBox(
-  entity: {
-    text?: string;
-    position?: DxfVertex;
-    startPoint?: DxfVertex;
-    endPoint?: DxfVertex;
-    height?: number;
-    textHeight?: number;
-    width?: number;
-    rotation?: number;
-    halign?: number;
-    valign?: number;
-    xScale?: number;
-    attachmentPoint?: number;
-  },
-  type: string,
+/**
+ * World box of a dimension's drawing, its text included. Dimensions are drawn from the
+ * block that comes with them. Null for other entities and for dimensions without a block:
+ * those have only their definition points.
+ */
+function dimensionBlockBBox(
+  entity: DxfEntity,
+  dxf: DxfData,
+  parentMatrix: THREE.Matrix4 | null,
+  layer: string,
+  depth: number,
+  ctx: BuildContext,
 ): THREE.Box3 | null {
-  // For TEXT: when halign or valign is set, the alignment point is endPoint (code 11)
-  // not startPoint (code 10). MTEXT uses entity.position (code 10) directly.
-  const usesAlignmentPoint = type === "TEXT"
-    && ((entity.halign ?? 0) !== 0 || (entity.valign ?? 0) !== 0)
-    && entity.endPoint != null;
-  const anchor = usesAlignmentPoint
-    ? entity.endPoint!
-    : (entity.position ?? entity.startPoint ?? entity.endPoint);
-  if (!anchor) return null;
-
-  const h = entity.height ?? entity.textHeight ?? 1;
-  const rawText = entity.text ?? "";
-
-  // For MTEXT, split on \P (line break) BEFORE stripping formatting codes,
-  // then drop inline format codes (\C1;, \H2.5x;, \fArial|i1|...;, \L, \O, …)
-  // and grouping braces { }. Otherwise both line count and character count
-  // get distorted by markup that isn't visible.
-  const rawLines = type === "MTEXT" ? rawText.split(/\\P/) : [rawText];
-  const visibleLines = rawLines.map(stripMTextFormatting);
-  // TEXT may have a width factor (code 41 = xScale); MTEXT doesn't use this field
-  const widthFactor = type === "TEXT" ? (entity.xScale ?? 1) : 1;
-  const charWidth = h * 0.7 * widthFactor;
-  const refWidth = type === "MTEXT" && entity.width && entity.width > 0 ? entity.width : Infinity;
-
-  // Walk lines once: compute per-line effective width (chars × charWidth × \H multiplier)
-  // AND per-line height (h × \H multiplier × line spacing). The widest single line
-  // determines bbox width; the sum of line heights determines bbox height.
-  let currentMul = 1;
-  let totalH = 0;
-  let widestLineW = 0;
-  for (let i = 0; i < rawLines.length; i++) {
-    const segMul = applyHCodesToMultiplier(rawLines[i], currentMul, h);
-    currentMul = segMul.endingMul;
-    const effectiveCharWidth = charWidth * segMul.maxMul;
-    const lineWidth = visibleLines[i].length * effectiveCharWidth;
-    const lineHeight = h * segMul.maxMul * (5 / 3);
-
-    // Wrap accounting:
-    // - Lines that fit within refWidth stay on a single row.
-    // - Lines with no whitespace cannot word-wrap — they overflow the column
-    //   and render at their full width (e.g. short labels like "X-29" with a
-    //   narrow `width` reference). Without this check the bbox over-rotated
-    //   to tall-and-narrow for any single-word label that exceeded refWidth.
-    // - Long lines with whitespace wrap at WORD boundaries, which leaves each
-    //   row only ~70-80% full because the next word jumps to a new row when
-    //   it doesn't fit. A 30% overhead factor keeps the bbox conservative
-    //   enough to cover the visible row count for narrow columns of prose.
-    const canWrap = /\s/.test(visibleLines[i]);
-    let wrapRows: number;
-    if (refWidth === Infinity || lineWidth <= refWidth || !canWrap) {
-      wrapRows = 1;
-    } else {
-      const WORD_WRAP_OVERHEAD = 1.3;
-      wrapRows = Math.max(1, Math.ceil((lineWidth * WORD_WRAP_OVERHEAD) / refWidth));
-    }
-    totalH += lineHeight * wrapRows;
-
-    // Visual width of THIS line: unwrappable lines overflow the column and
-    // render at their full width; wrappable lines are capped to refWidth.
-    const visibleLineW = !canWrap || refWidth === Infinity
-      ? lineWidth
-      : Math.min(lineWidth, refWidth);
-    if (visibleLineW > widestLineW) widestLineW = visibleLineW;
+  if (!isDimensionEntity(entity) || !entity.block || depth > MAX_RECURSION_DEPTH) return null;
+  const parts: PickingEntry[] = [];
+  for (const child of dxf.blocks?.[entity.block]?.entities ?? []) {
+    if (child.visible === false) continue;
+    collectEntry(child, dxf, parentMatrix, layer, parts, depth + 1, ctx);
   }
-  if (totalH <= 0) totalH = h * (5 / 3);
-  const w = widestLineW > 0 ? widestLineW : charWidth;
-
-  // Add 1 char-width of padding on each side to absorb font measurement drift.
-  const padX = h * 0.7;
-
-  // Compute (left, right, top, bottom) offsets relative to anchor based on
-  // attachment point / horizontal+vertical alignment.
-  let dxLeft = 0;        // anchor.x + dxLeft = bbox.min.x
-  let dxRight = w;       // anchor.x + dxRight = bbox.max.x
-  let dyBottom = -totalH; // anchor.y + dyBottom = bbox.min.y
-  let dyTop = 0;         // anchor.y + dyTop = bbox.max.y
-
-  if (type === "MTEXT") {
-    // attachmentPoint: 1=TopLeft, 2=TopCenter, 3=TopRight,
-    // 4=MiddleLeft, 5=MiddleCenter, 6=MiddleRight,
-    // 7=BottomLeft, 8=BottomCenter, 9=BottomRight
-    const ap = entity.attachmentPoint ?? 1;
-    const col = (ap - 1) % 3; // 0=Left, 1=Center, 2=Right
-    const row = Math.floor((ap - 1) / 3); // 0=Top, 1=Middle, 2=Bottom
-
-    if (col === 0)      { dxLeft = 0;      dxRight = w; }
-    else if (col === 1) { dxLeft = -w / 2; dxRight = w / 2; }
-    else                { dxLeft = -w;     dxRight = 0; }
-
-    if (row === 0)      { dyTop = 0;          dyBottom = -totalH; }    // Top
-    else if (row === 1) { dyTop = totalH / 2; dyBottom = -totalH / 2; } // Middle
-    else                { dyTop = totalH;     dyBottom = 0; }           // Bottom
-  } else {
-    // TEXT: halign 0=Left, 1=Center, 2=Right, 3=Aligned, 4=Middle, 5=Fit
-    //       valign 0=Baseline, 1=Bottom, 2=Middle, 3=Top
-    const ha = entity.halign ?? 0;
-    const va = entity.valign ?? 0;
-
-    if (ha === 1 || ha === 4) { dxLeft = -w / 2; dxRight = w / 2; }
-    else if (ha === 2)        { dxLeft = -w;     dxRight = 0; }
-    else                      { dxLeft = 0;      dxRight = w; }
-
-    // For TEXT vertical alignment is around a single line of height h
-    if (va === 0 || va === 1) { dyBottom = 0;      dyTop = h; }       // Baseline/Bottom: text goes up
-    else if (va === 2)        { dyBottom = -h / 2; dyTop = h / 2; }   // Middle
-    else                      { dyBottom = -h;     dyTop = 0; }       // Top: text goes down
-  }
-
-  return new THREE.Box3(
-    new THREE.Vector3(anchor.x + dxLeft - padX, anchor.y + dyBottom, 0),
-    new THREE.Vector3(anchor.x + dxRight + padX, anchor.y + dyTop, 0),
-  );
-}
-
-/**
- * Scan a segment for inline \H height codes and return:
- * - endingMul: the multiplier active at the END of the segment (carries to next line)
- * - maxMul: the LARGEST multiplier seen during the segment (used to size THIS line)
- *
- * Supports `\H1.5x;` (relative — multiplies current) and `\H1.5;` (absolute —
- * `value / baseHeight`).
- */
-function applyHCodesToMultiplier(
-  segment: string,
-  startingMul: number,
-  baseHeight: number,
-): { endingMul: number; maxMul: number } {
-  let cur = startingMul;
-  let max = startingMul;
-  const re = /\\H([\d.]+)(x?);/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(segment)) !== null) {
-    const value = parseFloat(m[1]);
-    if (!isFinite(value) || value <= 0) continue;
-    cur = m[2] === "x" ? cur * value : value / baseHeight;
-    if (cur > max) max = cur;
-  }
-  return { endingMul: cur, maxMul: max };
-}
-
-/**
- * Strip MTEXT inline format codes so the remaining string approximates what
- * the user actually sees. Handles backslash codes that take a parameter
- * (\C1;, \H2.5x;, \W0.8;, \Q15;, \fArial|b1|i1|c0|p34;, \pxqi;, \T1.2;) and
- * grouping braces { }. Backslash escapes for braces (\{ \}) are kept as is.
- */
-function stripMTextFormatting(text: string): string {
-  return text
-    // \L \O \l \o (underline/overline toggles, no parameter)
-    .replace(/\\[LOlo]/g, "")
-    // backslash + letter + parameters until ; (codes with values)
-    .replace(/\\[A-Za-z][^\\;]*;/g, "")
-    // grouping braces
-    .replace(/[{}]/g, "")
-    // stray escape sequences
-    .replace(/\\~/g, " ")
-    .replace(/%%[a-zA-Z0-9]/g, "X");
+  if (parts.length === 0) return null;
+  return parts.reduce((box, part) => box.union(part.bbox), new THREE.Box3());
 }
 
 function dimensionBBox(entity: {

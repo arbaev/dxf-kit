@@ -1,23 +1,19 @@
 import * as THREE from "three";
-import type { DxfEntity, DxfData } from "@/types/dxf";
+import type { DxfEntity, DxfData, DxfMLeaderEntity, DxfTextEntity, MLeaderBranch } from "@/types/dxf";
 import { isLeaderEntity, isMLeaderEntity } from "@/types/dxf";
 import { resolveEntityColor, resolveMLeaderColor } from "@/utils/colorResolver";
 import { ARROW_SIZE } from "@/constants";
 import {
   type RenderContext,
+  type TextLayoutContext,
   getLineMaterial,
   getMeshMaterial,
 } from "../primitives";
 import type { GeometryCollector } from "../mergeCollectors";
-import { resolveEntityFont } from "../text/fontClassifier";
-import { replaceSpecialChars } from "../text/mtextParser";
-import { resolveDimVarsFromHeader } from "../dimensions";
+import { resolveLeaderArrowSize } from "../dimensions";
 import { classifyArrowBlock, createArrowhead, type ArrowKind } from "../arrowheads";
-import {
-  addTextToCollector,
-  HAlign,
-  VAlign,
-} from "../text/vectorTextBuilder";
+import { measureTextEntity } from "../text/textBounds";
+import { collectTextOrMText } from "./textCollector";
 
 /**
  * Catmull-Rom spline interpolation through given points.
@@ -100,6 +96,40 @@ const sampleBezierLeader = (
   return result;
 };
 
+/** Attachments that underline a line of the text: bottom, top, all lines */
+const UNDERLINE_ATTACHMENTS = [5, 6, 8];
+
+/**
+ * The shelf of a MULTILEADER branch: from the landing point towards the text and, with an
+ * underlining attachment, on under the text to its far edge. Null when there is none.
+ */
+function getMLeaderShelf(
+  entity: DxfMLeaderEntity,
+  leader: MLeaderBranch,
+  text: DxfTextEntity | null,
+  ctx: TextLayoutContext,
+): THREE.Vector3[] | null {
+  const { lastLeaderPoint, doglegVector } = leader;
+  if (!lastLeaderPoint || !doglegVector || leader.verticalAttachment) return null;
+  const direction = new THREE.Vector3(doglegVector.x, doglegVector.y, 0).normalize();
+  if (entity.leaderLineType === 0 || direction.lengthSq() === 0) return null;
+
+  const landing = new THREE.Vector3(lastLeaderPoint.x, lastLeaderPoint.y, lastLeaderPoint.z || 0);
+  // Splines have no shelf of their own, but they do underline the text
+  let length = entity.hasDogleg && entity.leaderLineType !== 2 ? leader.doglegLength ?? 0 : 0;
+
+  // A leader on the left of the text runs along the reading direction
+  const angle = entity.textRotation ?? 0;
+  const isLeft = direction.x * Math.cos(angle) + direction.y * Math.sin(angle) >= 0;
+  const attachment = isLeft ? entity.textLeftAttachment : entity.textRightAttachment;
+  if (text && attachment !== undefined && UNDERLINE_ATTACHMENTS.includes(attachment)) {
+    for (const corner of measureTextEntity(text, ctx) ?? []) {
+      length = Math.max(length, corner.sub(landing).dot(direction));
+    }
+  }
+  return length > 0 ? [landing, landing.clone().addScaledVector(direction, length)] : null;
+}
+
 /**
  * Collect LEADER/MULTILEADER entity: lines and arrows decomposed into collector,
  * text rendered as vector glyphs directly into collector.
@@ -112,8 +142,6 @@ export function collectLeaderEntity(
   layer: string,
   worldMatrix?: THREE.Matrix4,
 ): void {
-  const styleName = isLeaderEntity(entity) ? entity.styleName : undefined;
-  const font = resolveEntityFont(styleName, colorCtx.styles, colorCtx.serifFont, colorCtx.font!);
   // entityColor drives leader lines and arrows. For MULTILEADER it gets
   // reassigned below to the resolved line color (entity override > style >
   // ByLayer); the text body uses a separate `textColor` resolved the same way
@@ -182,7 +210,6 @@ export function collectLeaderEntity(
   // Resolve arrow block for LEADER: DIMSTYLE code 341 (DIMLDRBLK) -> block name
   const leaderStyleName = isLeaderEntity(entity) ? entity.styleName : undefined;
   const leaderDimStyle = leaderStyleName ? colorCtx.dimStyles?.[leaderStyleName] : undefined;
-  const baseDv = colorCtx.dimVars ?? resolveDimVarsFromHeader(undefined);
 
   // Resolve leader arrow block name from DIMLDRBLK (code 341) only.
   // Do NOT fall back to DIMBLK (code 342) — that's for dimension arrowheads.
@@ -228,8 +255,7 @@ export function collectLeaderEntity(
 
     // arrowHeadFlag: 0 = no arrow, 1 or undefined = with arrow (DXF default)
     if (entity.arrowHeadFlag !== 0 && rawPoints.length >= 2) {
-      // Arrow size: entity XDATA DSTYLE override > DIMSTYLE > header default
-      const arrowSize = entity.arrowSize || baseDv.arrowSize;
+      const arrowSize = resolveLeaderArrowSize(entity, leaderDimStyle, _dxf.header);
       // Arrow direction: use the spline point near arrowSize distance from tip
       // so the arrow base aligns with the curved leader line
       let baseIdx = 1;
@@ -242,7 +268,7 @@ export function collectLeaderEntity(
       // DIMLDRBLK resolution: try standard kinds first; non-standard names fall
       // back to rendering the user-defined block geometry; if that fails, use
       // the AutoCAD default (closed-filled). Leaders never inherit DIMBLK's
-      // tick kind from baseDv — that's for dimension arrowheads only.
+      // tick kind — that's for dimension arrowheads only.
       const leaderArrowKind = classifyArrowBlock(leaderArrowBlockName);
       if (leaderArrowKind !== undefined) {
         addArrowheadToCollector(points[baseIdx], points[0], arrowSize, leaderArrowKind);
@@ -284,8 +310,28 @@ export function collectLeaderEntity(
 
     const arrowSize = entity.arrowSize || ARROW_SIZE;
 
+    // The text is an MTEXT with its insertion point on the top line
+    const text: DxfTextEntity | null = entity.text && entity.textPosition
+      ? {
+        type: "MTEXT",
+        text: entity.text,
+        position: entity.textPosition,
+        height: entity.textHeight,
+        rotation: THREE.MathUtils.radToDeg(entity.textRotation ?? 0),
+        width: entity.textWidth,
+        attachmentPoint: entity.textAlignment,
+        lineSpacingFactor: entity.textLineSpacing,
+        textStyle: entity.textStyleHandle
+          ? colorCtx.styleHandleToName?.get(entity.textStyleHandle)
+          : undefined,
+      }
+      : null;
+
     const isSpline = entity.leaderLineType === 2;
     for (const leader of entity.leaders) {
+      const shelf = getMLeaderShelf(entity, leader, text, colorCtx);
+      if (shelf) addLeaderLineToCollector(shelf);
+
       for (const line of leader.lines) {
         // A LEADER_LINE can carry just the arrow tip (1 vertex) — the dogleg
         // landing then comes from the parent LEADER's lastLeaderPoint, giving
@@ -334,22 +380,6 @@ export function collectLeaderEntity(
       }
     }
 
-    if (entity.text && entity.textPosition) {
-      const textHeight = entity.textHeight || colorCtx.defaultTextHeight;
-      const textContent = replaceSpecialChars(entity.text);
-      if (textContent) {
-        let posX = entity.textPosition.x;
-        let posY = entity.textPosition.y;
-        if (worldMatrix) {
-          v.set(posX, posY, 0).applyMatrix4(worldMatrix);
-          posX = v.x;
-          posY = v.y;
-        }
-        addTextToCollector({
-          collector, layer, color: textColor, font, text: textContent, height: textHeight,
-          posX, posY, posZ: 0, hAlign: HAlign.LEFT, vAlign: VAlign.MIDDLE,
-        });
-      }
-    }
+    if (text) collectTextOrMText(text, colorCtx, collector, layer, worldMatrix, textColor);
   }
 }

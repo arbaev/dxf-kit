@@ -19,7 +19,7 @@ framework at all.
 
 - **One tag, any framework** — `<dxf-viewer url="…">` is a standard Custom Element.
 - **Client-side** — parsing + rendering happen in the browser; no server round-trips.
-- **22 entity types**, vector text (opentype.js), layers, and a built-in DXF parser.
+- **24 entity types**, vector text (opentype.js), layers, and a built-in DXF parser.
 - **Interactive** — picking, precise highlight, rectangle selection, distance / area /
   angle measurement with geometry snap, rulers, pan/zoom, fullscreen.
 - **Shadow DOM** isolates styles; theme with `--dxfk-*` CSS variables and `::part()`.
@@ -31,7 +31,7 @@ framework at all.
 npm install dxf-lit dxf-render three
 ```
 
-Peer dependencies: `lit >= 3`, `three >= 0.160`, `dxf-render >= 1.7.0`.
+Peer dependencies: `lit >= 3`, `three >= 0.160`, `dxf-render >= 1.8.0`.
 
 ## Usage
 
@@ -80,7 +80,7 @@ viewer.addEventListener("dxf-loaded", (e) => console.log(e.detail)); // boolean
 
 Other events: `dxf-data`, `error`, `unsupported-entities`, `entity-hover`,
 `layer-hover`, `selection-start`, `selection-end`, `measure-area`, `measure-angle`,
-`measure-cancel`, `reset-view`, `file-dropped`.
+`measure-cancel`, `reset-view`, `file-dropped`, `layouts-loaded`, `layout-change`.
 
 In TypeScript the payload types are re-exported from `dxf-lit`, so handlers can be
 typed by casting the event:
@@ -96,6 +96,27 @@ viewer.addEventListener("entity-click", (e) => {
 
 (`AreaMeasureResult`, `AngleMeasureResult`, `RectSelectionResolvedMode` are exported too.)
 
+### Layouts (paper space)
+
+`show-layout-tabs` adds Model / sheet tabs along the bottom edge when the drawing has
+sheets. The `layout` property / attribute holds the tab to show (`"Model"` or a sheet
+name) and follows tab clicks:
+
+```js
+viewer.addEventListener("layouts-loaded", (e) => {
+  // DxfLayoutInfo[] — the model first; open the tab the file was saved on
+  viewer.layout = e.detail.find((l) => l.isActive).name;
+});
+viewer.addEventListener("layout-change", (e) => console.log(e.detail)); // tab clicked
+```
+
+When the tabs do not fit, a ☰ button with the list of all layouts appears on the left; the
+strip scrolls with the mouse wheel.
+
+On a sheet, picking works both on the sheet's own entities and on the model seen through
+its viewports. Distances and areas measured inside one viewport are those of the model; elsewhere
+they are in sheet units.
+
 ### Methods
 
 ```js
@@ -109,7 +130,8 @@ viewer.resetView();
 viewer.exportToPNG();
 await viewer.loadDXFFromUrl("/other.dxf");
 await viewer.loadDXFFromText(dxfString);
-await viewer.loadDXFFromBlob(file); // also loadDXFFromBuffer / loadDXFFromData
+await viewer.loadDXFFromBlob(file); // also loadDXFFromBuffer / loadDXFFromData; bytes are decoded
+                                    // by BOM and, for pre-2007 DXF, by $DWGCODEPAGE
 viewer.getAssociations();
 viewer.findAssociationsByHandle("1A2");
 viewer.getPickingIndex();
@@ -117,7 +139,7 @@ viewer.clearSelection();
 ```
 
 Read-only state getters: `loadingPhase`, `loadingProgress`, `errorMessage`,
-`zoomPercent`, `debugInfo`.
+`zoomPercent`, `debugInfo`, `layouts`, `currentLayout`.
 
 ### Common attributes
 
@@ -125,7 +147,7 @@ Read-only state getters: `loadingPhase`, `loadingProgress`, `errorMessage`,
 `show-properties-panel`, `show-coordinates`, `show-zoom-level`, `show-reset-button`,
 `show-fullscreen-button`, `show-export-button`, `show-measure-button`,
 `show-measure-area-button`, `show-measure-angle-button`, `picking-enabled`,
-`rectangle-selection`, `measure-mode`, `ruler-units`, `allow-drop`,
+`rectangle-selection`, `measure-mode`, `ruler-units`, `layout`, `show-layout-tabs`, `allow-drop`,
 `keyboard-navigation`, `highlight-color`, `measure-color`, and `*-position`
 overlay placement attributes.
 
@@ -176,6 +198,7 @@ dxf-viewer::part(toolbar) {
 Parts: `canvas`, `toolbar`, `file-name`, `coordinates`, `debug`, `layer-panel`,
 `properties-panel`, `ruler-horizontal`, `ruler-vertical`, `ruler-corner`,
 `selection-rect`, `measure-label`, `measure-area-label`, `measure-angle-label`,
+`layout-tabs`, `layout-tab`, `layout-tab-active`, `layout-menu`,
 `loading-overlay`, `error-overlay`, `empty-state-overlay`, `drop-overlay`.
 
 ## License

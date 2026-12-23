@@ -1,6 +1,5 @@
 import type { Font, Glyph } from "opentype.js";
 import { getTriangulatedGlyph, type GlyphData } from "./glyphCache";
-import type { GeometryCollector } from "../mergeCollectors";
 import type { MTextLine, MTextRun } from "./mtextParser";
 import { cleanDimensionMText } from "../dimensions";
 import { classifyFont } from "./fontClassifier";
@@ -23,6 +22,14 @@ export const enum VAlign {
   TOP = 3,
 }
 
+/** Where laid-out text goes: `GeometryCollector` draws it, `TextBounds` measures it. */
+export interface TextSink {
+  addOverlayMesh(layer: string, color: string, positions: number[], indices: number[]): void;
+  addLineSegments(layer: string, color: string, data: number[]): void;
+  /** When present, gets the corners of every text run instead of its geometry. */
+  addTextPoint?(x: number, y: number, z: number): void;
+}
+
 interface TextMetrics {
   glyphs: Glyph[];
   glyphData: (GlyphData | null)[];
@@ -30,6 +37,8 @@ interface TextMetrics {
   totalAdvance: number;
   /** Visual bounding box in font units */
   bounds: { xMin: number; xMax: number; yMin: number; yMax: number };
+  /** No glyph has an outline (spaces only) */
+  isBlank: boolean;
 }
 
 /** Cache for measureText results keyed by "fontFamily::text" */
@@ -93,6 +102,7 @@ function measureText(font: Font, text: string): TextMetrics {
     glyphData: glyphDataArr,
     totalAdvance,
     bounds: { xMin, xMax, yMin, yMax },
+    isBlank: !hasVisibleGlyphs,
   };
   measureTextCache.set(cacheKey, result);
   return result;
@@ -116,7 +126,7 @@ export function measureTextWidth(
 // ── Parameter interfaces ──────────────────────────────────────────────
 
 export interface TextParams {
-  collector: GeometryCollector;
+  collector: TextSink;
   layer: string;
   color: string;
   font: Font;
@@ -141,7 +151,7 @@ export interface TextParams {
 }
 
 export interface MTextParams {
-  collector: GeometryCollector;
+  collector: TextSink;
   layer: string;
   color: string;
   font: Font;
@@ -162,7 +172,7 @@ export interface MTextParams {
 }
 
 export interface DimensionTextParams {
-  collector: GeometryCollector;
+  collector: TextSink;
   layer: string;
   color: string;
   font: Font;
@@ -287,8 +297,38 @@ export function addTextToCollector(p: TextParams): void {
   const cos = Math.cos(rotation);
   const sin = Math.sin(rotation);
 
-  // Oblique angle shear: obliqueAngle (degrees) > faux italic > none
+  // Oblique angle shear: obliqueAngle (degrees) > faux italic > none.
+  // Letters lean around the baseline, whatever the vertical alignment is.
   const shear = obliqueAngle ? Math.tan((obliqueAngle * Math.PI) / 180) : (italic ? ITALIC_SLANT : 0);
+
+  if (collector.addTextPoint) {
+    // Underlined spaces are a drawn blank to fill in; plain spaces are nothing
+    if (m.isBlank && !p.underline && !p.overline && !p.strikethrough) return;
+    // At least from the baseline to the cap height, so that a dash is as tall as a letter
+    const yBottom = Math.min(0, m.bounds.yMin) - originY;
+    const yTop = Math.max(capRatio, m.bounds.yMax) - originY;
+    const xLeft = m.bounds.xMin - originX;
+    const xRight = m.bounds.xMax - originX + (bold ? BOLD_OFFSET : 0);
+    for (const y of [yBottom, yTop]) {
+      for (const x of [xLeft, xRight]) {
+        const localX = (x + (y + originY) * shear) * scaleX;
+        const localY = y * scaleY;
+        const wx = posX + localX * cos - localY * sin;
+        const wy = posY + localX * sin + localY * cos;
+        const t = transform;
+        if (t) {
+          collector.addTextPoint(
+            t[0] * wx + t[4] * wy + t[8] * posZ + t[12],
+            t[1] * wx + t[5] * wy + t[9] * posZ + t[13],
+            t[2] * wx + t[6] * wy + t[10] * posZ + t[14],
+          );
+        } else {
+          collector.addTextPoint(wx, wy, posZ);
+        }
+      }
+    }
+    return;
+  }
 
   // Emit glyphs into collector
   let xCursor = 0; // normalized advance cursor (unitsPerEm = 1)
@@ -307,7 +347,7 @@ export function addTextToCollector(p: TextParams): void {
         const glyphX = gd.positions[j] + xCursor - originX;
         const glyphY = gd.positions[j + 1] - originY;
         // Oblique / italic shear X by Y
-        const localX = (shear ? glyphX + glyphY * shear : glyphX) * scaleX;
+        const localX = (shear ? glyphX + gd.positions[j + 1] * shear : glyphX) * scaleX;
         const localY = glyphY * scaleY;
         // Rotation + translation to world coordinates
         let wx = posX + localX * cos - localY * sin;
@@ -336,7 +376,7 @@ export function addTextToCollector(p: TextParams): void {
           const glyphX = gd.positions[j] + xCursor - originX;
           const glyphY = gd.positions[j + 1] - originY;
           const localX =
-            ((shear ? glyphX + glyphY * shear : glyphX) + BOLD_OFFSET) * scaleX;
+            ((shear ? glyphX + gd.positions[j + 1] * shear : glyphX) + BOLD_OFFSET) * scaleX;
           const localY = glyphY * scaleY;
           let wx = posX + localX * cos - localY * sin;
           let wy = posY + localX * sin + localY * cos;
@@ -370,32 +410,34 @@ export function addTextToCollector(p: TextParams): void {
 
   // Emit underline / strikethrough / overline segments
   if (m.totalAdvance > 0) {
-    const capRatio = getCapHeightRatio(font);
+    // Spaces at the end get no line: wrapped lines keep the one they broke at
+    const xEnd = text.endsWith(" ") ? m.bounds.xMax : m.totalAdvance;
     if (p.underline) {
-      emitTextDecoration(collector, layer, color, m, originX, originY,
+      emitTextDecoration(collector, layer, color, xEnd, originX, originY,
         scaleX, scaleY, -UNDERLINE_OFFSET, posX, posY, posZ, cos, sin, transform);
     }
     if (p.strikethrough) {
-      emitTextDecoration(collector, layer, color, m, originX, originY,
+      emitTextDecoration(collector, layer, color, xEnd, originX, originY,
         scaleX, scaleY, capRatio * STRIKETHROUGH_RATIO, posX, posY, posZ, cos, sin, transform);
     }
     if (p.overline) {
-      emitTextDecoration(collector, layer, color, m, originX, originY,
+      emitTextDecoration(collector, layer, color, xEnd, originX, originY,
         scaleX, scaleY, capRatio + OVERLINE_OFFSET, posX, posY, posZ, cos, sin, transform);
     }
   }
 }
 
 /**
- * Emit a horizontal decoration line spanning the text bounds at the given
- * Y position in normalized font units (baseline = 0, cap height = capRatio).
- * Applies the same scaling, rotation and transform as the parent text run.
+ * Emit a horizontal decoration line from the start of the text to `xEnd` at the
+ * given Y position, both in normalized font units (baseline = 0, cap height = capRatio).
+ * It covers the full advance width and does not follow the slant of italic letters,
+ * as in drawings printed from a CAD. Scaling, rotation and transform are those of the parent text run.
  */
 function emitTextDecoration(
-  collector: GeometryCollector,
+  collector: TextSink,
   layer: string,
   color: string,
-  m: TextMetrics,
+  xEnd: number,
   originX: number,
   originY: number,
   scaleX: number,
@@ -408,8 +450,8 @@ function emitTextDecoration(
   sin: number,
   transform?: readonly number[],
 ): void {
-  const x1 = (m.bounds.xMin - originX) * scaleX;
-  const x2 = (m.bounds.xMax - originX) * scaleX;
+  const x1 = -originX * scaleX;
+  const x2 = (xEnd - originX) * scaleX;
   const localY = (yFontUnits - originY) * scaleY;
 
   let wx1 = posX + x1 * cos - localY * sin;
@@ -623,7 +665,7 @@ function splitRunsByTab(runs: MTextRun[]): MTextRun[][] {
 }
 
 interface StackedTextParams {
-  collector: GeometryCollector;
+  collector: TextSink;
   layer: string;
   color: string;
   font: Font;
@@ -756,7 +798,7 @@ function emitMTextLine(
   font: Font,
   serifFont: Font | undefined,
   defaultHeight: number,
-  collector: GeometryCollector,
+  collector: TextSink,
   layer: string,
   posX: number,
   posY: number,
@@ -766,6 +808,8 @@ function emitMTextLine(
   sin: number,
   hAlign: "left" | "center" | "right",
   vAlign: number,
+  /** Height of the line for `\A` alignment of lower runs; 0 = not applied. */
+  lineHeight: number,
   entityBold?: boolean,
   entityItalic?: boolean,
 ): void {
@@ -781,8 +825,10 @@ function emitMTextLine(
     if (!run.text) continue;
     const f = resolveRunFont(run, font, serifFont);
     const h = runHeight(run, defaultHeight);
-    const wx = posX + xCursor * cos;
-    const wy = posY + xCursor * sin;
+    const space = lineHeight > h ? lineHeight - h : 0;
+    const raise = run.lineAlign === 1 ? space / 2 : run.lineAlign === 2 ? space : 0;
+    const wx = posX + xCursor * cos - raise * sin;
+    const wy = posY + xCursor * sin + raise * cos;
     addTextToCollector({
       collector,
       layer,
@@ -904,8 +950,10 @@ export function addMTextToCollector(p: MTextParams): void {
   let groupYOffset = 0;
   let rowVAlign = VAlign.TOP;
   if (row === 2) {
+    // The baseline is placed by the DXF text height, not by the glyphs: labels in
+    // neighbouring cells share it whatever their letters and font are
     groupYOffset = (totalHeight - lastLineHeight) / 2;
-    rowVAlign = VAlign.MIDDLE;
+    rowVAlign = VAlign.BASELINE;
   } else if (row === 3) {
     groupYOffset = totalHeight - lastLineHeight;
     rowVAlign = VAlign.BOTTOM;
@@ -929,6 +977,10 @@ export function addMTextToCollector(p: MTextParams): void {
     // Apply rotation to get world position, including paragraph indent
     const worldX = posX - localY * sin + indentX * cos;
     const worldY = posY + localY * cos + indentX * sin;
+    // Middle row: from the center of the line down to its baseline
+    const baselineDrop = row === 2 ? lineHeight / 2 : 0;
+    const textX = worldX + baselineDrop * sin;
+    const textY = worldY - baselineDrop * cos;
 
     if (line.stackedTop || line.stackedBottom) {
       const mainText = line.runs.map((r) => r.text).join("");
@@ -948,12 +1000,12 @@ export function addMTextToCollector(p: MTextParams): void {
       for (let si = 0; si < segments.length; si++) {
         const seg = segments[si];
         if (seg.length > 0) {
-          const segWX = worldX + segLocalX * cos;
-          const segWY = worldY + segLocalX * sin;
+          const segWX = textX + segLocalX * cos;
+          const segWY = textY + segLocalX * sin;
           emitMTextLine(
             seg, color, font, serifFont, defaultHeight,
             collector, layer, segWX, segWY, posZ, rotation, cos, sin,
-            "left", rowVAlign,
+            "left", rowVAlign, row === 2 ? lineHeight : 0,
             entityBold, entityItalic,
           );
           segLocalX += measureRunsWidth(seg, font, serifFont, defaultHeight);
@@ -966,8 +1018,8 @@ export function addMTextToCollector(p: MTextParams): void {
     } else {
       emitMTextLine(
         line.runs, color, font, serifFont, defaultHeight,
-        collector, layer, worldX, worldY, posZ, rotation, cos, sin,
-        hAlign, rowVAlign,
+        collector, layer, textX, textY, posZ, rotation, cos, sin,
+        hAlign, rowVAlign, row === 2 ? lineHeight : 0,
         entityBold, entityItalic,
       );
     }

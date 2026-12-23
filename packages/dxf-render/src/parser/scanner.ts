@@ -1,3 +1,5 @@
+import { decodeUnicodeEscapes } from "@/utils/unicodeEscapes";
+
 export interface IGroup {
   code: number;
   value: number | string | boolean;
@@ -80,6 +82,9 @@ export default class DxfScanner {
  * See AutoCAD DXF Reference, pp. 3-10.
  */
 function parseGroupValue(code: number, value: string): number | string | boolean {
+  // Names (block / table entry, linetype, text style, layer): expand \U+XXXX here
+  // so a table entry and the entities referencing it always agree.
+  if (code === 2 || code === 6 || code === 7 || code === 8) return decodeUnicodeEscapes(value);
   if (code <= 9) return value;
   if (code >= 10 && code <= 59) return parseFloat(value);
   if (code >= 60 && code <= 99) return parseInt(value);

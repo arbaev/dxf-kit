@@ -19,7 +19,7 @@ export interface DxfEntityBase {
   lineType?: string;
   lineTypeScale?: number;
   visible?: boolean;
-  inPaperSpace?: boolean; // code 67: true = paper space entity (not rendered)
+  inPaperSpace?: boolean; // code 67: true = paper space entity (drawn on its layout, not in the model)
 }
 
 export interface DxfLineEntity extends DxfEntityBase {
@@ -166,6 +166,8 @@ export interface DxfInsertEntity extends DxfEntityBase {
   rowSpacing?: number;
   attribs?: DxfAttribEntity[];
   extrusionDirection?: DxfVertex;
+  /** Set when the INSERT stands for an entity of another type, drawn from its block */
+  sourceType?: "ACAD_TABLE" | "ACAD_PROXY_ENTITY";
 }
 
 export interface DxfSolidEntity extends DxfEntityBase {
@@ -265,7 +267,8 @@ export interface DxfLeaderEntity extends DxfEntityBase {
   styleName?: string;
   arrowHeadFlag?: number; // 0 = no arrow, 1 = with arrow
   pathType?: number; // 72: 0 = straight line, 1 = spline
-  arrowSize?: number; // DIMASZ override from XDATA DSTYLE
+  arrowSize?: number; // DIMASZ override from XDATA DSTYLE, unscaled
+  dimScale?: number; // DIMSCALE override from XDATA DSTYLE
   annotationHandle?: string; // 340: handle of associated annotation entity (TEXT/MTEXT/TOLERANCE/INSERT)
 }
 
@@ -278,6 +281,7 @@ export interface MLeaderBranch {
   lastLeaderPoint?: DxfVertex; // Landing point -- leader end closest to text
   doglegVector?: DxfVertex;    // Direction of the horizontal shelf
   doglegLength?: number;
+  verticalAttachment?: boolean; // Comes to the top or bottom of the text, not to its side
 }
 
 export interface DxfMLeaderEntity extends DxfEntityBase {
@@ -286,8 +290,17 @@ export interface DxfMLeaderEntity extends DxfEntityBase {
   text?: string;
   textPosition?: DxfVertex;
   textHeight?: number;
-  arrowSize?: number;
+  textRotation?: number; // Radians
+  textWidth?: number; // Width to wrap the text at, 0 = no wrapping
+  textAlignment?: number; // 1 = left, 2 = center, 3 = right; textPosition is on the top line
+  textLineSpacing?: number;
+  textStyleHandle?: string; // Handle of the text STYLE
+  /** How leaders on the left / right of the text attach to it (0-8); 5, 6 and 8 run on under the text. */
+  textLeftAttachment?: number;
+  textRightAttachment?: number;
+  arrowSize?: number; // In drawing units, annotation scale applied
   hasArrowHead?: boolean; // Defaults to true for MLEADER
+  hasDogleg?: boolean; // Leaders end with a shelf, doglegLength long
   /** Entity-level LeaderLineType (DXF code 170): 0=invisible, 1=straight, 2=spline. */
   leaderLineType?: number;
   /** Entity-level MLEADERSTYLE handle (DXF code 340, post-CONTEXT_DATA). */
@@ -367,6 +380,40 @@ export interface DxfRegionEntity extends DxfEntityBase {
   contourExtrusionDirection?: DxfVertex;
 }
 
+/**
+ * Paper space viewport: a rectangular window on a layout showing the model.
+ * All `view*` fields are in the display coordinate system of the view.
+ */
+export interface DxfViewportEntity extends DxfEntityBase {
+  type: "VIEWPORT";
+  /** Center on the sheet (code 10/20/30). */
+  center?: DxfVertex;
+  /** Width on the sheet (code 40). */
+  width?: number;
+  /** Height on the sheet (code 41). */
+  height?: number;
+  /** Code 68: 0 = off, -1 = on but off-screen / over the active limit, >0 = on (stacking order). */
+  status?: number;
+  /** Code 69: 1 = the sheet's own overall viewport. Unreliable outside AutoCAD (may be -1). */
+  viewportId?: number;
+  /** View center (code 12/22), relative to the view target, after the twist rotation. */
+  viewCenter?: DxfVertex;
+  /** View target point in WCS (code 17/27/37). */
+  viewTarget?: DxfVertex;
+  /** View direction from the target in WCS (code 16/26/36); (0,0,1) = top view. */
+  viewDirection?: DxfVertex;
+  /** Visible height in model units (code 45). */
+  viewHeight?: number;
+  /** View twist angle in degrees, counter-clockwise (code 51). */
+  viewTwist?: number;
+  /** Status bit flags (code 90): 0x10000 = non-rectangular clipping, 0x20000 = viewport is off. */
+  flags?: number;
+  /** Handle of the entity used as a non-rectangular clip boundary (code 340). */
+  clipBoundaryHandle?: string;
+  /** Handles of layers frozen in this viewport only (codes 331 / 341). */
+  frozenLayerHandles?: string[];
+}
+
 export interface DxfUnknownEntity extends DxfEntityBase {
   type: string;
   [key: string]: unknown;
@@ -393,7 +440,12 @@ export type DxfEntity =
   | DxfMlineEntity
   | DxfXlineEntity
   | DxfRegionEntity
+  | DxfViewportEntity
   | DxfUnknownEntity;
+
+export function isViewportEntity(entity: DxfEntity): entity is DxfViewportEntity {
+  return entity.type === "VIEWPORT";
+}
 
 export function isLineEntity(entity: DxfEntity): entity is DxfLineEntity {
   return entity.type === "LINE";
@@ -497,6 +549,7 @@ export interface DxfLayer {
   frozen: boolean;
   locked?: boolean;
   lineType?: string;
+  handle?: string; // entity handle (used for per-viewport frozen layers)
 }
 
 export interface DxfLineType {
@@ -614,7 +667,50 @@ export interface DxfGroup {
   entityHandles: string[];
 }
 
+/** LAYOUT record from the OBJECTS section: a sheet tab (or the Model tab). */
+export interface DxfLayout {
+  /** Handle of the LAYOUT object (code 5). */
+  handle?: string;
+  /** Tab name (code 1). */
+  name: string;
+  /** Tab position, 0 = Model (code 71). */
+  tabOrder: number;
+  /** Handle of the BLOCK_RECORD holding the layout's entities (code 330). */
+  blockRecordHandle?: string;
+  /**
+   * PSLTSCALE of the sheet (code 70, bit 1): dashes of the model seen through its
+   * viewports have the same length on paper at any viewport scale.
+   */
+  paperLinetypeScale?: boolean;
+  /** Drawing limits (codes 10/20 and 11/21). */
+  limMin?: DxfVertex;
+  limMax?: DxfVertex;
+  /** Extents of the layout's entities (codes 14/24 and 15/25); min > max when never computed. */
+  extMin?: DxfVertex;
+  extMax?: DxfVertex;
+  /** Page setup from the AcDbPlotSettings part. Sizes are always in millimeters. */
+  plotSettings: {
+    /** Physical paper size (codes 44 / 45). */
+    paperWidth?: number;
+    paperHeight?: number;
+    /** Unprintable margins (codes 40-43). */
+    marginLeft?: number;
+    marginBottom?: number;
+    marginRight?: number;
+    marginTop?: number;
+    /** Plot origin offset (codes 46 / 47). */
+    originX?: number;
+    originY?: number;
+    /** Plot paper units (code 72): 0 = inches, 1 = millimeters, 2 = pixels. */
+    paperUnits?: number;
+    /** Plot rotation (code 73): 0 = none, 1 = 90 CCW, 2 = 180, 3 = 90 CW. */
+    rotation?: number;
+  };
+}
+
 export interface DxfObjects {
+  /** LAYOUT records in file order. Prefer `getLayouts()`, which also covers files without them. */
+  layouts?: DxfLayout[];
   mLeaderStyles?: Record<string, DxfMLeaderStyle>;
   /** ACAD_GROUP records, keyed by group handle (uppercase). */
   groups?: Record<string, DxfGroup>;
@@ -626,6 +722,11 @@ export interface DxfData {
   tables?: DxfTables;
   blocks?: Record<string, DxfBlock>;
   objects?: DxfObjects;
+  /**
+   * Set only on sheets returned by `getLayoutData()`: entities of the model, which the
+   * sheet shows through its viewports.
+   */
+  modelEntities?: DxfEntity[];
 }
 
 export interface DxfStatistics {

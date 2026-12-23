@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { DxfVertex } from "@/types/dxf";
-import { applyLinetypePattern } from "@/utils/linetypeResolver";
+import { applyLinetypePattern, type LinetypeInfo } from "@/utils/linetypeResolver";
 import { MAX_LINETYPE_REPETITIONS } from "@/constants";
 import type { GeometryCollector } from "../mergeCollectors";
 
@@ -14,11 +14,16 @@ export const addLineToCollector = (
   layer: string,
   color: string,
   points: THREE.Vector3[],
-  pattern?: number[],
+  linetype?: LinetypeInfo | null,
 ): void => {
   if (points.length < 2) return;
+  const pattern = linetype?.pattern;
 
   if (pattern && pattern.length > 0) {
+    const { dashedLines } = collector;
+    dashedLines?.push({ layer, color, points, pattern: linetype.filePattern });
+    const target = dashedLines ? collector.dashedSegments : collector.lineSegments;
+
     // Estimate path length vs pattern cycle to avoid vertex explosion.
     // Long curves with fine patterns generate millions of sub-pixel dashes;
     // fall back to continuous line when repetitions exceed the threshold.
@@ -32,7 +37,7 @@ export const addLineToCollector = (
         totalLen += Math.sqrt(dx * dx + dy * dy);
       }
       if (totalLen / patternCycleLen > MAX_LINETYPE_REPETITIONS) {
-        collector.addLineFromPoints(layer, color, points);
+        collector.addLineFromPoints(layer, color, points, target);
         return;
       }
     }
@@ -42,14 +47,14 @@ export const addLineToCollector = (
     const hasDots = pg.dots.length >= 3;
 
     if (hasSegments) {
-      collector.addLineSegments(layer, color, pg.segments);
+      collector.addLineSegments(layer, color, pg.segments, target);
     }
     if (hasDots) {
       collector.addLinetypeDots(layer, color, pg.dots);
     }
     // If pattern produced nothing, add as continuous line
     if (!hasSegments && !hasDots) {
-      collector.addLineFromPoints(layer, color, points);
+      collector.addLineFromPoints(layer, color, points, target);
     }
   } else {
     collector.addLineFromPoints(layer, color, points);
@@ -57,7 +62,8 @@ export const addLineToCollector = (
 };
 
 /**
- * Extract flat vertices and indices from face points (SOLID, 3DFACE).
+ * Extract flat vertices and indices from SOLID points. They go in zigzag order:
+ * the edges are 1-2, 2-4, 4-3, 3-1.
  */
 export const computeFaceData = (pts: DxfVertex[]): { vertices: number[]; indices: number[] } | null => {
   if (!pts || pts.length < 3) return null;
@@ -71,7 +77,7 @@ export const computeFaceData = (pts: DxfVertex[]): { vertices: number[]; indices
 
   indices.push(0, 1, 2);
   if (pts.length >= 4) {
-    indices.push(0, 2, 3);
+    indices.push(1, 3, 2);
   }
 
   return { vertices, indices };

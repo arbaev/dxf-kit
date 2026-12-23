@@ -22,7 +22,6 @@ export function collectXline(p: CollectEntityParams): boolean {
     entity, colorCtx.layers, colorCtx.lineTypes,
     colorCtx.globalLtScale, colorCtx.blockLineType, colorCtx.headerLtScale,
   );
-  const pattern = ltInfo?.pattern;
 
   const bp = xline.basePoint;
   const dir = xline.direction;
@@ -32,6 +31,6 @@ export function collectXline(p: CollectEntityParams): boolean {
     new THREE.Vector3(bp.x + t1 * dir.x, bp.y + t1 * dir.y, (bp.z || 0) + t1 * (dir.z || 0)),
     new THREE.Vector3(bp.x + clip * dir.x, bp.y + clip * dir.y, (bp.z || 0) + clip * (dir.z || 0)),
   ];
-  addLineToCollector(collector, layer, entityColor, applyWorld(points, worldMatrix), pattern);
+  addLineToCollector(collector, layer, entityColor, applyWorld(points, worldMatrix), ltInfo);
   return true;
 }

@@ -76,9 +76,16 @@ export interface RenderContext extends ColorContext, LinetypeContext {
   headerDimtmove?: number; // $DIMTMOVE from header (text movement strategy when user moves text)
   blockHandleToName?: Map<string, string>; // BLOCK_RECORD handle → name (for DIMBLK resolution)
   styleHandleToName?: Map<string, string>; // STYLE handle → name (for DIMTXSTY resolution)
+  dashedLines?: import("./mergeCollectors").DashedLine[]; // Lines with a dash pattern, recorded for sheets
   xlineClipSize?: number; // Half-length for clipping XLINE/RAY to drawing extents
   originOffset?: { x: number; y: number; z: number }; // Subtracted from coords for Float32 precision
 }
+
+/** The part of the context that text layout needs */
+export type TextLayoutContext = Pick<
+  RenderContext,
+  "layers" | "blockColor" | "font" | "serifFont" | "styles" | "defaultTextHeight" | "mirrText"
+>;
 
 /** @deprecated Use RenderContext instead */
 export type EntityColorContext = RenderContext;

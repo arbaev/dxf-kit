@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.8.0
+
+### Features
+
+- **Paper space layouts (sheets).** `getLayouts(dxf)` lists the drawing's tabs, `createLayoutObjects(dxf, name, { model })` builds a sheet — its own entities plus the model as seen through the viewports, at their scale, twist and view direction, without the layers frozen in them — and `getLayoutData(dxf, name)` returns the sheet as a `DxfData` for picking, search and other utilities. The model's geometry is shared, not copied. Non-rectangular viewports are clipped by their bounding rectangle for now. `getLayouts` / `getLayoutData` are also exported from `dxf-render/parser`.
+  - `PSLTSCALE` is honoured: dashes seen through a viewport keep the length the file asks for on paper. Pass the whole result of `createThreeObjectsFromDXF` as `model`: it now carries `dashedLines`.
+  - The picking index of a sheet covers the model seen through its viewports. Entries carry `clipBox`, the viewport's rectangle; the model's entities are in `modelEntities`. New helper `clipPolyline(points, box)`.
+  - `getModelScaleAt(sheet, points)` — model units per sheet unit where the points lie: the scale of the viewport holding all of them, otherwise 1.
+  - The parser reads `LAYOUT` objects (`dxf.objects.layouts`), all `VIEWPORT` fields (`DxfViewportEntity`, `isViewportEntity`) and layer handles (`DxfLayer.handle`).
+  - `createRenderer()` enables `localClippingEnabled`, which viewports need. With your own `WebGLRenderer`, set it yourself.
+- **Tables (`ACAD_TABLE`)** are drawn in the model, on sheets and inside blocks. The parser returns a table as an `INSERT` of its ready-made `*T…` block with `sourceType: "ACAD_TABLE"`, so picking, snapping and text search work as for any block.
+- **Proxy objects (`ACAD_PROXY_ENTITY`)** — axes, leaders, level marks and other objects of add-ons such as SPDS GraphiCS and nanoCAD — are drawn from the graphics stored in the file. They are returned as an `INSERT` of a generated block `*PROXY_<handle>` with `sourceType: "ACAD_PROXY_ENTITY"`. Objects saved without graphics are still skipped.
+- **`decodeDxfBuffer(bytes)`** — decode DXF file bytes to text. Honours UTF-16 / UTF-8 BOMs and, for DXF older than R2007 (AC1021), the `$DWGCODEPAGE` code page (`ANSI_1251` → windows-1251, `ANSI_932` → Shift_JIS, …), so Cyrillic, CJK and other non-Latin text in R12–R2004 files no longer turns into `�`. Valid UTF-8 stays UTF-8 even when the header names a code page. Also exported from `dxf-render/parser`.
+- **MULTILEADER shelves** are drawn: the segment from the end of the leader towards the text and, with an underlining attachment, the line under the text. New fields: `hasDogleg`, `textLeftAttachment`, `textRightAttachment` on `DxfMLeaderEntity`, `verticalAttachment` on `MLeaderBranch`.
+- **`\A` in MTEXT** attached by its middle (attachment points 4–6): lower letters stand on the baseline, in the middle or at the top of the line, as the code says.
+- **Slanted text in the picking index.** Text entries carry `corners`, the rectangle turned with the text. `findEntriesInRect` in crossing mode and `createPickingGroup` use it, so slanted text is no longer selected by the empty corners of its bounding box.
+- **`createPickingGroup(index, originOffset?, minSize?)`** — optional smallest box side in drawing units (0.5 by default); new constant `MIN_PICK_SIZE_PX`.
+
+### Bug Fixes
+
+- **Compatible with three r188.** The build of an app using dxf-render no longer fails with `"TAARenderPass" is not exported` (three r188 removed the addon).
+- **Blocks whose units differ from the drawing's `$INSUNITS`** are drawn at the scale stored in the file. The unit ratio was applied a second time, so such blocks came out 25.4, 1000 or more times too large (or too small), both on screen and in the picking index. `getInsUnitsScale()` stays available for inserting new blocks.
+- **`\U+XXXX` escapes** are expanded everywhere, not only in MTEXT and dimension text: TEXT, ATTRIB, ATTDEF and leader text render the real characters, and layer, block, text style and linetype names in `DxfData` come already decoded (entity references stay linked).
+- **`extractEntityText`** — and so `findEntitiesByText`, association `text` and picking-event `text` — returns the text as drawn: MTEXT and MULTILEADER without formatting codes (`{\fArial;Note}` → `Note`, `\P` → line break, stacked fractions as `a/b`), DIMENSION text with `%%` / `\U+XXXX` codes expanded. Text search now finds MTEXT by its visible words.
+- **MULTILEADER text** is laid out like MTEXT: line breaks (`\P`) and formatting codes no longer show up as raw text, and the alignment, wrap width, line spacing, rotation, text style and block scale are applied. The text hangs down from its insertion point; it used to be centered on it. New fields on `DxfMLeaderEntity`: `textRotation`, `textWidth`, `textAlignment`, `textLineSpacing`, `textStyleHandle`.
+- **Leader arrows** take the size stored for them. MULTILEADER arrowheads include the annotation scale; LEADER arrows use the leader's own DIMSTYLE (`DIMASZ` × `DIMSCALE`, with XDATA overrides of both) instead of the header's. They could come out many times too large and cover the drawing.
+- **MTEXT inside a scaled block** wraps where it does in the original drawing. The wrap width was not scaled together with the text height, so in enlarged blocks (title blocks, for example) short labels broke into several lines.
+- **MTEXT attached by its middle** (attachment points 4–6) puts the baseline by the text height, not by the shape of the letters. Labels in neighbouring table cells stand on one line, with or without descenders and in any font.
+- **Italic and oblique text** leans around its baseline with any vertical alignment, not around the top or the middle of the line, so an underline no longer sits to the right of the letters. Underline, overline and strikethrough cover the full advance width of the text.
+- **Four-corner `SOLID` entities** are filled whole. Their points go in zigzag order, and the fill came out as a bow tie.
+- **Solid fills of color 255** (SOLID, solid HATCH) are white in both themes, as in AutoCAD. They were black on the light theme and hid the text over them. Lines and text of color 255 still follow the theme like color 7.
+- **Attributes (ATTRIB) of nested blocks** are drawn with the outer block's position, scale and rotation. They were drawn as if the outer block was not there, often far away and at the wrong size.
+- **Attributes hidden by group code 60** (dynamic blocks do this) are no longer drawn or picked.
+- **Picking boxes match what is drawn:**
+  - TEXT, MTEXT, ATTRIB and ATTDEF — font, width factor, wrapping, alignment, rotation and block transforms included. Text that draws nothing is no longer pickable. `buildPickingIndex(dxf, { font })` takes the font when you render with your own one; build the index after rendering.
+  - ATTRIB boxes are no longer moved by the INSERT transform a second time.
+  - DIMENSION boxes cover the text and arrows, not only the definition points.
+  - ATTDEF templates inside inserted blocks no longer catch clicks. ATTDEFs placed directly in the drawing are still pickable.
+- **DWG files** are rejected by `parseDxf` with a clear "DWG files are not supported" error instead of a cryptic "Unexpected end of input".
+
+### Deprecated
+
+- The `"taa"` antialiasing mode behaves as `"msaa"` and logs a one-time warning; it will be removed in the next major release. `AntialiasingPipeline.taaPass` is always `null`.
+
 ## 1.7.3
 
 ### Bug Fixes

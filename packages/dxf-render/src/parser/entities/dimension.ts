@@ -1,6 +1,7 @@
 import type DxfScanner from "../scanner";
 import type { IGroup } from "../scanner";
 import * as helpers from "../parseHelpers";
+import { decodeUnicodeEscapes } from "@/utils/unicodeEscapes";
 import type { IPoint, IEntityBase } from "../parseHelpers";
 
 export interface IDimensionEntity extends IEntityBase {
@@ -85,7 +86,8 @@ export function parseDimension(scanner: DxfScanner, curr: IGroup): IDimensionEnt
         entity.block = curr.value as string;
         break;
       case 3:
-        entity.styleName = curr.value as string;
+        // DIMSTYLE name: decoded like the table entry name (code 2) so they match
+        entity.styleName = decodeUnicodeEscapes(curr.value as string);
         break;
       case 10:
         entity.anchorPoint = helpers.parsePoint(scanner);

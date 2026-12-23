@@ -19,7 +19,7 @@ export function buildAssociations(dxf: DxfData): EntityAssociation[] {
   const out: EntityAssociation[] = [];
   const index = buildEntityIndex(dxf);
 
-  for (const entity of dxf.entities ?? []) {
+  for (const entity of [...(dxf.entities ?? []), ...(dxf.modelEntities ?? [])]) {
     const primary = normalizeHandle(entity.handle);
     if (!primary) continue;
 

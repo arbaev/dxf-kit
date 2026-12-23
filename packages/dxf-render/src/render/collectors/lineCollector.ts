@@ -19,7 +19,6 @@ export function collectLine(p: CollectEntityParams): boolean {
     entity, colorCtx.layers, colorCtx.lineTypes,
     colorCtx.globalLtScale, colorCtx.blockLineType, colorCtx.headerLtScale,
   );
-  const pattern = ltInfo?.pattern;
 
   const v0 = entity.vertices[0];
   const v1 = entity.vertices[1];
@@ -27,6 +26,6 @@ export function collectLine(p: CollectEntityParams): boolean {
     new THREE.Vector3(v0.x, v0.y, 0),
     new THREE.Vector3(v1.x, v1.y, 0),
   ];
-  addLineToCollector(collector, layer, entityColor, applyWorld(points, worldMatrix), pattern);
+  addLineToCollector(collector, layer, entityColor, applyWorld(points, worldMatrix), ltInfo);
   return true;
 }

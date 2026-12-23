@@ -23,6 +23,19 @@ describe("parseDxf", () => {
     expect(() => parseDxf(binaryPrefix)).toThrow(/Binary DXF format is not supported/);
   });
 
+  // ── 1c. DWG → clear "not supported" error ────────────────────────────
+
+  it("throws a clear error when input starts with a DWG version signature", () => {
+    // DWG R2004 header as decoded text: version string, then binary bytes
+    const dwgPrefix = "AC1018\0\0\0\0\0\x01\x03\xfd\xfd";
+    expect(() => parseDxf(dwgPrefix)).toThrow(/DWG files are not supported/);
+  });
+
+  it("does not treat a text DXF that merely contains AC10xx as DWG", () => {
+    const dxfText = buildDxf("0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1015", "0", "ENDSEC", "0", "EOF");
+    expect(parseDxf(dxfText).header?.$ACADVER).toBe("AC1015");
+  });
+
   // ── 2. Minimal valid DXF (EOF only) ──────────────────────────────────
 
   it("returns DxfData with empty entities for a minimal DXF containing only EOF", () => {

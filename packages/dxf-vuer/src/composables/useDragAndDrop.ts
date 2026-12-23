@@ -1,8 +1,10 @@
 import { ref } from "vue";
+import { decodeDxfBuffer } from "dxf-render";
 
 /**
- * Drag-and-drop file loading for the viewer, plus the buffer/blob entry points
- * that share its UTF-8 / UTF-16 BOM decoding. All loading funnels through the
+ * Drag-and-drop file loading for the viewer, plus the buffer/blob entry points.
+ * Bytes are decoded with dxf-render's `decodeDxfBuffer` (BOM, and the
+ * $DWGCODEPAGE code page of pre-R2007 DXF). All loading funnels through the
  * host-supplied `loadText` so error handling and lifecycle stay in one place.
  */
 export function useDragAndDrop(opts: {
@@ -40,26 +42,12 @@ export function useDragAndDrop(opts: {
     const file = e.dataTransfer?.files[0];
     if (!file) return;
     opts.onFileDropped(file.name);
-    const text = await file.text();
-    opts.loadText(text);
-  };
-
-  const decodeBuffer = (buffer: ArrayBuffer): string => {
-    const view = new Uint8Array(buffer);
-    // UTF-16 LE BOM (DXF files saved by AutoCAD with non-ASCII content)
-    if (view.length >= 2 && view[0] === 0xff && view[1] === 0xfe) {
-      return new TextDecoder("utf-16le").decode(buffer);
-    }
-    // UTF-16 BE BOM
-    if (view.length >= 2 && view[0] === 0xfe && view[1] === 0xff) {
-      return new TextDecoder("utf-16be").decode(buffer);
-    }
-    // UTF-8 (with or without BOM — TextDecoder strips it automatically)
-    return new TextDecoder("utf-8").decode(buffer);
+    const buffer = await file.arrayBuffer();
+    opts.loadText(decodeDxfBuffer(buffer));
   };
 
   const loadDXFFromBuffer = async (buffer: ArrayBuffer): Promise<void> => {
-    await opts.loadText(decodeBuffer(buffer));
+    await opts.loadText(decodeDxfBuffer(buffer));
   };
 
   const loadDXFFromBlob = async (blob: Blob): Promise<void> => {
@@ -72,7 +60,6 @@ export function useDragAndDrop(opts: {
     handleDragOver,
     handleDragLeave,
     handleDrop,
-    decodeBuffer,
     loadDXFFromBuffer,
     loadDXFFromBlob,
   };

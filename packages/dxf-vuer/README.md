@@ -16,7 +16,7 @@
 
 - **One tag** — drop in `<DXFViewer>` with reactive props, `v-model`, and slots
 - **Runs in the browser** — DXF is parsed client-side in a Web Worker; no backend, no AutoCAD, nothing uploaded
-- **22 entity types** — lines, arcs, splines, hatches, dimensions, leaders, multilines, regions, and block inserts with attributes
+- **24 entity types** — lines, arcs, splines, hatches, dimensions, leaders, multilines, regions, and block inserts with attributes
 - **Crisp vector text** — triangulated opentype.js glyphs stay sharp at any zoom
 - **Interactive** — pan, zoom, layer toggles, measure tools, dark theme, and PNG export
 - **TypeScript-native** — fully typed props with `entity-hover` / `entity-click` events over the [dxf-render](https://www.npmjs.com/package/dxf-render) engine
@@ -27,7 +27,7 @@
 npm install dxf-vuer dxf-render three
 ```
 
-Peer dependencies: `vue >= 3.4`, `three >= 0.160`, `dxf-render >= 1.7.0`.
+Peer dependencies: `vue >= 3.4`, `three >= 0.160`, `dxf-render >= 1.8.0`.
 
 > **Upgrading from v2.x?** v3.0's only breaking change renames every public CSS
 > class to the `.dxfk-*` prefix and every CSS variable to `--dxfk-*` (shared now
@@ -39,14 +39,14 @@ Peer dependencies: `vue >= 3.4`, `three >= 0.160`, `dxf-render >= 1.7.0`.
 ```vue
 <script setup>
 import { ref } from "vue";
-import { DXFViewer, parseDxf } from "dxf-vuer";
+import { DXFViewer, parseDxf, decodeDxfBuffer } from "dxf-vuer";
 import "dxf-vuer/style.css";
 
 const dxfData = ref(null);
 
 async function loadFile(file) {
-  const text = await file.text();
-  dxfData.value = parseDxf(text);
+  // decodeDxfBuffer handles the code page of pre-2007 DXF (file.text() assumes UTF-8)
+  dxfData.value = parseDxf(decodeDxfBuffer(await file.arrayBuffer()));
 }
 </script>
 
@@ -65,6 +65,7 @@ async function loadFile(file) {
 | `FileUploader`        | File input button. Emits `file-selected` with `File`                                               |
 | `LayerPanel`          | Collapsible layer-visibility panel with color indicators + prefix grouping                         |
 | `PropertiesPanel`     | Read-only property inspector for the entity selected via picking                                   |
+| `LayoutTabs`          | Model / sheet tabs along the bottom edge of the viewer                                             |
 | `UnsupportedEntities` | Collapsible list of unsupported entity types                                                       |
 | `DXFStatistics`       | File statistics (entities, layers, blocks, AutoCAD version)                                        |
 
@@ -117,6 +118,8 @@ async function loadFile(file) {
 | `measureAngleUnits`          | `AngleUnits`                       | `"deg"`           | Display format for the angle label: `"deg"` (123.4°), `"rad"` (2.150 rad), or `"dms"` (123°30'15"). Angles are dimensionless — never converted via `$INSUNITS`        |
 | `measureColor`               | `string`                           | `"#ff6b1a"`       | Color of the measurement segments, fill, rays, arc, marker points, and value labels (all three tools). Cascades into the `--dxfk-measure-color` CSS custom property      |
 | `snapToGeometry`             | `boolean`                          | `true`            | Snap measurement clicks to nearby geometry (endpoint / midpoint / center / quadrant / point-node) and show an AutoCAD-style marker under the cursor. Active only while a measurement mode is on; set to `false` to place points exactly under the cursor. Works with or without `pickingEnabled`. See [Measurement tools](#measurement-tools) |
+| `layout`                     | `string`                           | `undefined`       | Named v-model (`v-model:layout`). Drawing tab to show: `"Model"` or a sheet name. Undefined — the tabs switch on their own, starting from the model. See [Layouts](#layouts-paper-space) |
+| `showLayoutTabs`             | `boolean`                          | `false`           | Show the Model / sheet tabs along the bottom edge when the drawing has sheets |
 
 `OverlayPosition` = `"top-left"` | `"top-center"` | `"top-right"` | `"bottom-left"` | `"bottom-center"` | `"bottom-right"`
 
@@ -128,16 +131,17 @@ async function loadFile(file) {
 
 `AngleUnits` = `"deg"` | `"rad"` | `"dms"`
 
-`AntialiasingMode` = `"msaa"` | `"smaa"` | `"fxaa"` | `"taa"` | `"ssaa"` | `"none"`
+`AntialiasingMode` = `"msaa"` | `"smaa"` | `"fxaa"` | `"ssaa"` | `"none"`
 
 | Mode   | Description                                                                                                                                                     |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `msaa` | Hardware multisample antialiasing (default). Crisp geometric edges, almost free runtime cost. Best for CAD with thin lines and text                             |
 | `smaa` | Edge-detection post-processing AA. Cheap and works while panning. **Note:** can fade pixels at corners of 1px lines — known limitation when applied to line art |
 | `fxaa` | Cheapest fullscreen AA — single shader pass. Smooths edges but tends to blur thin lines and small text                                                          |
-| `taa`  | Temporal AA: accumulates 32 jittered frames after the camera stops. Very smooth on static views; first frame after movement looks aliased                       |
 | `ssaa` | Super-sampling: renders at higher resolution and downscales. Reference quality; expensive — not recommended for interactive use on large drawings               |
 | `none` | No antialiasing. Maximum performance and pixel sharpness, with visible staircase aliasing on diagonals                                                          |
+
+`"taa"` is deprecated (three r188 removed `TAARenderPass`): it behaves as `"msaa"` and logs a one-time warning.
 
 `antialiasing` is init-time only — the renderer is built once with the chosen mode. To let users switch at runtime, recreate `<DXFViewer>` via Vue's `:key` attribute:
 
@@ -195,16 +199,18 @@ async function loadFile(file) {
 | `measure-area`         | `AreaMeasureResult`    | Fires when an area polygon is closed (≥3 vertices). Payload: `{ points, areaRaw, area, perimeterRaw, perimeter, areaUnits, lengthUnits, selfIntersecting }` (`*Raw` are in raw DXF units, scaled values use `measureAreaUnits`) |
 | `measure-angle`        | `AngleMeasureResult`   | Fires when the third point of an angle measurement is placed. Payload: `{ vertex, p1, p2, radians, degrees, reflex, units }` (`radians`/`degrees` are the directed CCW sweep in `[0, 360)`; `reflex` is true when `> 180°`) |
 | `measure-cancel`       | —                      | Fires on <kbd>Esc</kbd> / toggling off a tool while a measurement draft was in flight                                            |
+| `layouts-loaded`       | `DxfLayoutInfo[]`      | Fires after a successful load with the drawing's tabs: the model first, then the sheets in tab order                             |
+| `update:layout`        | `string`               | Sent when a layout tab is clicked, or when the bound `layout` does not exist in the loaded drawing (`"Model"`). Powers `v-model:layout` |
 
 ## DXFViewer Methods (via `ref`)
 
 | Method                                     | Description                                                                                 |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `loadDXFFromText(text: string)`            | Load from a DXF string                                                                      |
+| `loadDXFFromText(text: string)`            | Load from an already decoded DXF string. For files prefer `loadDXFFromBlob` / `loadDXFFromBuffer`: a string cannot recover the code page of pre-2007 DXF |
 | `loadDXFFromData(data: DxfData)`           | Load already-parsed DXF data                                                                |
 | `loadDXFFromUrl(url: string)`              | Fetch and load from a URL                                                                   |
-| `loadDXFFromBuffer(buffer: ArrayBuffer)`   | Load from an ArrayBuffer (auto-decodes UTF-8 / UTF-16 LE/BE by BOM)                         |
-| `loadDXFFromBlob(blob: Blob)`              | Load from a Blob (storage SDKs, drag-and-drop, fetch().blob())                              |
+| `loadDXFFromBuffer(buffer: ArrayBuffer)`   | Load from an ArrayBuffer. Decoded with `decodeDxfBuffer`: UTF-8 / UTF-16 LE/BE by BOM, and the `$DWGCODEPAGE` code page (e.g. `ANSI_1251`) for DXF older than R2007 |
+| `loadDXFFromBlob(blob: Blob)`              | Load from a Blob / File (file inputs, storage SDKs, fetch().blob()); decoded like `loadDXFFromBuffer` |
 | `resize()`                                 | Trigger viewer resize                                                                       |
 | `resetView()`                              | Fit camera to drawing                                                                       |
 | `exportToPNG()`                            | Trigger PNG download                                                                        |
@@ -503,8 +509,6 @@ if (firstMleader) viewer.value!.highlight(firstMleader.members);
 
 - **ARIA** — viewer container exposes `role="region"` + `aria-label` and reflects `aria-busy` while loading. Toolbar is `role="toolbar"`; buttons carry per-action `aria-label`, fullscreen toggle has `aria-pressed`. Layer panel header is keyboard-activatable (Enter/Space) with `aria-expanded`; per-layer toggles are `role="button"` with `aria-pressed` / `aria-disabled`. Loading overlay is `role="status" aria-live="polite"`; error overlay is `role="alert" aria-live="assertive"`.
 
-- **`prefers-reduced-motion`** — when the user has enabled "reduce motion" in their OS, the TAA antialiasing mode renders a single frame without the 32-frame jitter accumulation animation. Other AA modes are unaffected.
-
 ## Persisting layer visibility
 
 Set `persistLayersKey` to enable per-file persistence in `localStorage`:
@@ -548,6 +552,42 @@ A few rules to keep in mind:
 - **No initial `update:hiddenLayers` is emitted on DXF load.** The viewer only emits in response to genuine user actions. If you want to mirror the file's own `frozen` / `visible` flags into the parent, read them off `dxf-data` after `dxf-loaded`.
 
 The symmetric pattern is used by the `dxf-react` and `dxf-lit` wrappers — same `string[]` shape, the binding mechanism is the only thing that differs (`hiddenLayers + onHiddenLayersChange` / `hidden-layers` property + `hidden-layers-change` event).
+
+## Layouts (paper space)
+
+Drawings often keep their finished sheets — frames, title blocks and views of the model at a given scale — in paper space. Turn on `showLayoutTabs` to get AutoCAD-like tabs, or drive the tab yourself with `v-model:layout`:
+
+```vue
+<script setup>
+import { ref } from "vue";
+
+const layout = ref("Model");
+const layouts = ref([]);
+
+function onLayoutsLoaded(list) {
+  layouts.value = list;
+  // Open the tab the file was saved on, as AutoCAD does
+  layout.value = list.find((l) => l.isActive).name;
+}
+</script>
+
+<template>
+  <DXFViewer
+    :dxf-data="dxfData"
+    v-model:layout="layout"
+    show-layout-tabs
+    @layouts-loaded="onLayoutsLoaded"
+  />
+</template>
+```
+
+- The model opens first unless `layout` says otherwise. Sheets are built on first open and kept until another file is loaded.
+- Tabs of sheets that were never set up (no entities, no viewports) are hidden; `layouts-loaded` still lists them.
+- When the tabs do not fit, a ☰ button with the list of all layouts appears on the left. The strip scrolls with the mouse wheel, and the active tab is always brought into view.
+- On a sheet, picking, rectangle selection and snapping work both on the sheet's own entities and on the model seen through its viewports. Distances and areas measured inside one viewport are those of the model (a 10 m wall at 1:100 reads 10 m); on the sheet itself, or between viewports, they are in sheet units.
+- The layer panel controls the sheet and its viewports together.
+
+See the [dxf-render README](https://github.com/arbaev/dxf-kit/tree/main/packages/dxf-render#layouts-paper-space) for the engine API and the current limits.
 
 ## Rulers
 
@@ -745,7 +785,7 @@ interface MeasureResult {
   kind: "distance";
   p1: { x: number; y: number; z: number };  // world coords
   p2: { x: number; y: number; z: number };
-  valueRaw: number;       // distance in raw DXF units
+  valueRaw: number;       // distance in raw DXF units (of the model, if inside a sheet's viewport)
   value: number;          // distance scaled to `units`
   units: "dxf-units" | "mm" | "inch";
 }
@@ -807,6 +847,8 @@ Available variables:
 | `--dxfk-selection-rect-bg-crossing`   | `rgba(64,192,64,.12)`  | Crossing-mode (R→L) rectangle fill |
 | `--dxfk-selection-rect-border-crossing` | `#40c040`            | Crossing-mode rectangle border     |
 | `--dxfk-measure-color`                | `#ff6b1a`              | Measurement segment, marker dots, label background (cascades from `measureColor` prop) |
+| `--dxfk-layout-tabs-height`           | `28px`                 | Height of the layout tabs strip (`showLayoutTabs`) |
+| `--dxfk-layout-tabs-bg`               | `#f0f0f0`              | Background of the layout tabs strip (light theme) |
 
 ### 2. Hook classes
 
@@ -851,6 +893,10 @@ Stable hook classes:
 | `.dxfk-selection-rect--window` | Modifier — added when the drag resolves to window mode       |
 | `.dxfk-selection-rect--crossing` | Modifier — added when the drag resolves to crossing mode   |
 | `.dxfk-measure-label`          | HTML value label of the measurement tool (gated by `measureDistance`) |
+| `.dxfk-layout-tabs`            | Root of `LayoutTabs` (gated by `showLayoutTabs`)             |
+| `.dxfk-layout-tab`             | One tab                                                      |
+| `.dxfk-layout-menu`            | ☰ button with the list of all layouts, shown when the tabs do not fit |
+| `.dxfk-layout-tab--active`     | Modifier — the tab being shown                               |
 | `.dxfk-dark`                   | Modifier — added to `.dxfk-viewer` / `.dxfk-toolbar` / `.dxfk-layer-panel` / `.dxfk-ruler-*` when `darkTheme` is on |
 
 These class names are part of the public API — they won't change between patch / minor versions.
@@ -899,6 +945,7 @@ Available keys (`ViewerClasses` interface, all optional):
 | `root`               | `.dxfk-viewer`                               |
 | `toolbar`            | `.dxfk-toolbar` (the default `ViewerToolbar`)|
 | `layerPanel`         | `.dxfk-layer-panel`                          |
+| `layoutTabs`         | `.dxfk-layout-tabs`                          |
 | `fileNameOverlay`    | `.dxfk-file-name-overlay`                    |
 | `coordinatesOverlay` | `.dxfk-coordinates-overlay`                  |
 | `debugOverlay`       | `.dxfk-debug-overlay`                        |
@@ -948,7 +995,7 @@ Dark-theme styling no longer relies on `::v-deep` / `:deep()` reaching into `Vie
 | Composable              | Description                                                                                                                                                                                         |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `useDXFRenderer`        | Main orchestrator: parsing, display, resize, layer visibility, dark theme                                                                                                                           |
-| `useThreeScene`         | Three.js scene/renderer init with configurable antialiasing (MSAA/SMAA/FXAA/TAA/SSAA/none)                                                                                                          |
+| `useThreeScene`         | Three.js scene/renderer init with configurable antialiasing (MSAA/SMAA/FXAA/SSAA/none)                                                                                                          |
 | `useLayers`             | Layer visibility state management. Options: `getStorageKey` (uncontrolled `localStorage` persistence), `getControlledHidden` + `onChange` (controlled-mode hooks for external state ownership — used by `v-model:hidden-layers` on `<DXFViewer>`). Exposes `setHiddenLayers(hidden)` and `hiddenLayerNames` for standalone consumers |
 | `useKeyboardNavigation` | Wires arrow-key pan, `+`/`-` zoom, and `0` reset on any focusable element. `attach`, `detach`, `setEnabled`                                                                                         |
 | `usePicking`            | Builds the picking index + associations, wires pointer listeners to a canvas, emits enriched `PickingEvent`s. Exposes `installPickingData`, `attach`, `getAssociations`, `findAssociationsByHandle` |

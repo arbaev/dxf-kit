@@ -30,6 +30,7 @@ export interface DxfHeader {
   // ── Linetype scale ─────────────────────────────────────────────────
   /** Global linetype scale factor (default 1). */
   $LTSCALE?: number;
+  $PSLTSCALE?: number;
 
   // ── Dimension variables ────────────────────────────────────────────
   /** Overall dimension scale factor (default 1). */
