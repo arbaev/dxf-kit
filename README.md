@@ -13,7 +13,7 @@ Just want to look at a DXF file? Open it in the [Live Demo Viewer](https://dxf-k
 
 [dxf-kit by the numbers](STATS.md) — tests, commits, and lines of code at a glance.
 
-**Contents:** [Packages](#packages) · [Quick Start](#quick-start) · [Features](#features) · [Used by](#used-by) · [Browser support](#browser-support) · [Acknowledgements](#acknowledgements) · [License](#license)
+**Contents:** [Packages](#packages) · [Quick Start](#quick-start) · [Features](#features) · [Used by](#used-by) · [Browser support](#browser-support) · [Custom development](#custom-development) · [Acknowledgements](#acknowledgements) · [License](#license)
 
 ## Packages
 
@@ -192,6 +192,10 @@ These are independent projects, not affiliated with dxf-kit. Using it in yours? 
 ## Browser support
 
 Rendering requires **WebGL 2** (via Three.js) and runs in all current evergreen browsers — Chrome/Edge, Firefox, and Safari 15+. The parser itself is pure JavaScript with no DOM or WebGL dependency, so it also runs in **Node.js 20+** (import from `dxf-render/parser`). `three` is a peer dependency you install alongside; `opentype.js` is the only bundled runtime dependency.
+
+## Custom development
+
+Need a DXF viewer built into your product, support for drawings that don't render correctly yet, or a custom CAD tool for the web? The author of dxf-kit is available for contract work: [get in touch](https://arbaev.com/en#contacts), and attach a sample drawing if you can. Bug reports and questions are welcome in [Issues](https://github.com/arbaev/dxf-kit/issues) as always.
 
 ## Acknowledgements
 

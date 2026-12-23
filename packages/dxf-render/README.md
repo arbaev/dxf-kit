@@ -693,6 +693,10 @@ Full TypeScript types exported: `DxfData`, `DxfEntity`, `DxfLayer`, `DxfHeader`,
 | Parser chunk | ~50 KB  | Zero dependencies                            |
 | Serif font   | ~525 KB | Lazy-loaded only when serif fonts referenced |
 
+## Custom development
+
+Need a DXF viewer built into your product, support for drawings that don't render correctly yet, or a custom CAD tool for the web? The author of dxf-kit is available for contract work: [get in touch](https://arbaev.com/en#contacts), and attach a sample drawing if you can. Bug reports and questions are welcome in [Issues](https://github.com/arbaev/dxf-kit/issues) as always.
+
 ## License
 
 MIT

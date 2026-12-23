@@ -588,6 +588,7 @@
       <FeaturesSection />
       <FrameworkTabs />
       <ExamplesSection />
+      <HireSection />
       <WhatsNewSection />
 
       <footer class="app-footer">
@@ -655,6 +656,7 @@ import { findEntitiesByText } from "dxf-render";
 import HeroSection from "./components/HeroSection.vue";
 import StatsSection from "./components/StatsSection.vue";
 import FeaturesSection from "./components/FeaturesSection.vue";
+import HireSection from "./components/HireSection.vue";
 import WhatsNewSection from "./components/WhatsNewSection.vue";
 import ExamplesSection from "./components/ExamplesSection.vue";
 import FrameworkTabs from "./components/FrameworkTabs.vue";
