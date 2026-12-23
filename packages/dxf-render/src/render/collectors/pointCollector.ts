@@ -7,6 +7,9 @@ import { resolveEntityColor } from "@/utils/colorResolver";
 import { buildOcsMatrix, transformOcsPoint } from "@/utils/ocsTransform";
 import { POINT_SYMBOL_SEGMENTS, POINT_SYMBOL_DEFAULT_SIZE } from "@/constants";
 
+/** Layer where CAD puts the definition points of dimensions (lower case) */
+const DEFPOINTS_LAYER = "defpoints";
+
 // ---- PDMODE point symbol rendering ----
 
 interface PointSymbolParams {
@@ -127,7 +130,10 @@ export function collectPoint(p: CollectEntityParams): boolean {
   );
   if (worldMatrix) pos.applyMatrix4(worldMatrix);
 
-  const pdMode = colorCtx.pdMode ?? 0;
+  // Definition points of dimensions are always dots, whatever $PDMODE says. Check the entity's
+  // own layer: `layer` may be the INSERT's one or a block template sentinel.
+  const isDefpoint = entity.layer?.toLowerCase() === DEFPOINTS_LAYER;
+  const pdMode = isDefpoint ? 0 : (colorCtx.pdMode ?? 0);
   if (pdMode === 0) {
     // Default: simple dot
     collector.addPoint(layer, entityColor, pos.x, pos.y, pos.z);
