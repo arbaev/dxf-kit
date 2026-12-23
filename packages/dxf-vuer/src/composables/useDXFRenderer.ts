@@ -365,7 +365,9 @@ export function useDXFRenderer() {
 
   const getOriginOffset = () => state.originOffset;
 
-  const getFont = () => state.drawing?.font;
+  // The type is spelled out: an inferred one would refer to opentype.js, which this package
+  // does not depend on
+  const getFont = (): PickingIndexOptions["font"] => state.drawing?.font;
 
   const cleanup = () => {
     terminateParserWorker();
