@@ -5,6 +5,7 @@ import { styleMap } from "lit/directives/style-map.js";
 import { groupLayersByPrefix } from "dxf-render";
 import type { GroupLayersByPrefixOptions, LayerGroup } from "dxf-render";
 import type { LayerState } from "../controllers/layers";
+import { formatMessage, resolveMessages, type ViewerMessages } from "../utils/messages";
 
 const eyeIcon = svg`
   <svg class="dxfk-layer-icon-eye" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -103,6 +104,8 @@ export class DxfLayerPanelElement extends LitElement {
       border-radius: var(--dxfk-border-radius, 4px);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
       max-height: 50vh;
+      /* Fits a low viewer and leaves the toolbar above visible (the overlay grid is the container) */
+      max-height: min(50vh, 100cqh - 48px);
       display: flex;
       flex-direction: column;
       min-width: 180px;
@@ -122,8 +125,7 @@ export class DxfLayerPanelElement extends LitElement {
     .dxfk-layer-panel--collapsed .dxfk-layer-panel-header { border-bottom: none; }
     .dxfk-layer-panel-title { font-size: 12px; font-weight: 600; color: var(--dxfk-text-color, #212121); }
     .dxfk-layer-panel-collapse {
-      background: none; border: none; font-size: 16px; font-weight: 600;
-      cursor: pointer; color: var(--dxfk-text-secondary, #757575); padding: 0 4px; line-height: 1;
+      font-size: 16px; font-weight: 600; color: var(--dxfk-text-secondary, #757575); padding: 0 4px; line-height: 1;
     }
     .dxfk-layer-panel-body { overflow: hidden; display: flex; flex-direction: column; }
     .dxfk-layer-panel-actions {
@@ -170,14 +172,17 @@ export class DxfLayerPanelElement extends LitElement {
     .dxfk-layer-group:first-child { border-top: none; }
     .dxfk-layer-group-header {
       display: flex; align-items: center; gap: 4px; padding: 4px 10px 4px 4px;
-      cursor: pointer; user-select: none; font-size: 11px; font-weight: 600;
+      user-select: none; font-size: 11px; font-weight: 600;
       color: var(--dxfk-text-secondary, #757575); background-color: rgba(0, 0, 0, 0.025);
       transition: background-color 0.15s;
     }
     .dxfk-layer-group-header:hover { background-color: rgba(0, 0, 0, 0.05); }
+    .dxfk-layer-group-expand {
+      flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0;
+      background: none; border: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+    }
     .dxfk-layer-group-collapse {
-      flex-shrink: 0; width: 18px; height: 18px; padding: 0; background: none; border: none;
-      font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer; color: var(--dxfk-text-secondary, #757575);
+      flex-shrink: 0; width: 18px; font-size: 14px; font-weight: 600; line-height: 18px; text-align: center; color: var(--dxfk-text-secondary, #757575);
     }
     .dxfk-layer-group-name {
       flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -218,6 +223,13 @@ export class DxfLayerPanelElement extends LitElement {
     :host([dark-theme]) .dxfk-layer-panel-actions { border-bottom-color: #444; }
     :host([dark-theme]) .dxfk-layer-panel-action { border-color: #555; color: #aaa; }
     :host([dark-theme]) .dxfk-layer-panel-action:hover { border-color: #6b8fd4; color: #6b8fd4; }
+    :host([dark-theme]) .dxfk-layer-filter-wrapper { border-bottom-color: #444; }
+    :host([dark-theme]) .dxfk-layer-filter { background: #2a2a2a; border-color: #555; color: #e0e0e0; }
+    :host([dark-theme]) .dxfk-layer-filter:focus { border-color: #6b8fd4; }
+    :host([dark-theme]) .dxfk-layer-filter::placeholder { color: #aaa; }
+    :host([dark-theme]) .dxfk-layer-filter-clear { color: #aaa; }
+    :host([dark-theme]) .dxfk-layer-filter-clear:hover { color: #e0e0e0; }
+    :host([dark-theme]) .dxfk-layer-empty { color: #aaa; }
     :host([dark-theme]) .dxfk-layer-item:hover { background-color: rgba(255, 255, 255, 0.06); }
     :host([dark-theme]) .dxfk-layer-icon-eye { color: #e0e0e0; }
     :host([dark-theme]) .dxfk-layer-icon-eye--off { color: #666; }
@@ -234,7 +246,7 @@ export class DxfLayerPanelElement extends LitElement {
     :host([dark-theme]) .dxfk-layer-group-toggle:hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.1); }
     :host([dark-theme]) .dxfk-layer-group-toggle--all-hidden { color: #666; }
     @media (max-width: 768px) {
-      .dxfk-layer-panel { min-width: 150px; max-width: 200px; max-height: 40%; }
+      .dxfk-layer-panel { min-width: 150px; max-width: 200px; }
       .dxfk-layer-list { max-height: 200px; }
     }
   `;
@@ -243,9 +255,18 @@ export class DxfLayerPanelElement extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: "dark-theme" }) darkTheme = false;
   @property({ attribute: false }) groupLayers: boolean | GroupLayersByPrefixOptions = false;
 
+  /** Start collapsed to the header (read before the first render). */
+  @property({ type: Boolean, attribute: "default-collapsed" }) defaultCollapsed = false;
+  /** Translated texts; missing ones stay English. */
+  @property({ attribute: false }) messages?: Partial<ViewerMessages>;
+
   @state() private _isExpanded = true;
   @state() private _filter = "";
   @state() private _collapsedGroups: Record<string, boolean> = {};
+
+  override willUpdate(): void {
+    if (!this.hasUpdated && this.defaultCollapsed) this._isExpanded = false;
+  }
 
   private _emit(type: string, detail?: unknown): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
@@ -304,7 +325,6 @@ export class DxfLayerPanelElement extends LitElement {
         tabindex=${layer.frozen ? -1 : 0}
         aria-pressed=${layer.visible}
         aria-disabled=${layer.frozen}
-        aria-label=${`Toggle visibility of layer ${layer.name}`}
         @click=${toggle}
         @keydown=${(e: KeyboardEvent) => {
           if (e.key === "Enter" || e.key === " ") {
@@ -328,35 +348,32 @@ export class DxfLayerPanelElement extends LitElement {
     `;
   }
 
-  private _renderGroup(group: LayerGroup<LayerState>): TemplateResult {
+  private _renderGroup(group: LayerGroup<LayerState>, texts: ViewerMessages): TemplateResult {
     const expanded = !this._collapsedGroups[group.prefix];
     const visState = getGroupVisState(group);
     return html`
       <div
         class=${classMap({ "dxfk-layer-group": true, "dxfk-layer-group--collapsed": !expanded })}
         role="group"
-        aria-label=${`Layer group ${group.prefix}`}
+        aria-label=${formatMessage(texts.layerGroup, { name: group.prefix })}
       >
-        <div
-          class="dxfk-layer-group-header"
-          role="button"
-          tabindex="0"
-          aria-expanded=${expanded}
-          @click=${() => this._toggleGroupCollapse(group.prefix)}
-          @keydown=${(e: KeyboardEvent) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              this._toggleGroupCollapse(group.prefix);
-            }
-          }}
-        >
-          <button class="dxfk-layer-group-collapse" tabindex="-1" title=${expanded ? "Collapse" : "Expand"}>
-            ${expanded ? "−" : "+"}
+        <div class="dxfk-layer-group-header">
+          <button
+            class="dxfk-layer-group-expand"
+            aria-expanded=${expanded}
+            @click=${() => this._toggleGroupCollapse(group.prefix)}
+          >
+            <span
+              class="dxfk-layer-group-collapse"
+              title=${expanded ? texts.collapse : texts.expand}
+              aria-hidden="true"
+              >${expanded ? "−" : "+"}</span
+            >
+            <span class="dxfk-layer-group-name" title=${group.prefix}>${group.prefix}</span>
+            <span class="dxfk-layer-group-count">
+              ${getGroupVisibleCount(group)} / ${group.layers.length} · ${getGroupTotalEntities(group)}
+            </span>
           </button>
-          <span class="dxfk-layer-group-name" title=${group.prefix}>${group.prefix}</span>
-          <span class="dxfk-layer-group-count">
-            ${getGroupVisibleCount(group)} / ${group.layers.length} · ${getGroupTotalEntities(group)}
-          </span>
           <button
             class=${classMap({
               "dxfk-layer-group-toggle": true,
@@ -364,12 +381,9 @@ export class DxfLayerPanelElement extends LitElement {
             })}
             ?disabled=${visState === "all-frozen"}
             aria-pressed=${visState !== "all-hidden"}
-            aria-label=${`Toggle visibility of group ${group.prefix}`}
-            title=${visState === "all-hidden" ? "Show all in group" : "Hide all in group"}
-            @click=${(e: Event) => {
-              e.stopPropagation();
-              this._handleGroupToggle(group);
-            }}
+            aria-label=${formatMessage(texts.toggleGroup, { name: group.prefix })}
+            title=${visState === "all-hidden" ? texts.showGroup : texts.hideGroup}
+            @click=${() => this._handleGroupToggle(group)}
           >
             ${groupToggleIcon(visState)}
           </button>
@@ -384,6 +398,7 @@ export class DxfLayerPanelElement extends LitElement {
   }
 
   override render() {
+    const texts = resolveMessages(this.messages);
     const groups = this._groups;
     const realGroups = groups?.filter((g) => g.prefix !== "") ?? [];
     const ungroupedLayers = groups?.find((g) => g.prefix === "")?.layers ?? [];
@@ -397,21 +412,23 @@ export class DxfLayerPanelElement extends LitElement {
         })}
         part="layer-panel"
         role="region"
-        aria-label="Layer visibility panel"
+        aria-label=${texts.layerPanel}
       >
         <div
           class="dxfk-layer-panel-header"
           role="button"
           tabindex="0"
           aria-expanded=${this._isExpanded}
-          aria-label=${this._isExpanded ? "Collapse layer panel" : "Expand layer panel"}
           @click=${this._toggleExpanded}
           @keydown=${this._onHeaderKeyDown}
         >
-          <span class="dxfk-layer-panel-title">Layers (${this.layers.length})</span>
-          <button class="dxfk-layer-panel-collapse" title=${this._isExpanded ? "Collapse" : "Expand"} tabindex="-1">
-            ${this._isExpanded ? "−" : "+"}
-          </button>
+          <span class="dxfk-layer-panel-title">${texts.layers} (${this.layers.length})</span>
+          <span
+            class="dxfk-layer-panel-collapse"
+            title=${this._isExpanded ? texts.collapse : texts.expand}
+            aria-hidden="true"
+            >${this._isExpanded ? "−" : "+"}</span
+          >
         </div>
 
         ${this._isExpanded
@@ -420,23 +437,23 @@ export class DxfLayerPanelElement extends LitElement {
                 <div class="dxfk-layer-panel-actions">
                   <button
                     class="dxfk-layer-panel-action"
-                    aria-label="Show all layers"
+                    title=${texts.showAllHint}
                     @click=${(e: Event) => {
                       e.stopPropagation();
                       this._emit("show-all");
                     }}
                   >
-                    All
+                    ${texts.showAll}
                   </button>
                   <button
                     class="dxfk-layer-panel-action"
-                    aria-label="Hide all layers"
+                    title=${texts.hideAllHint}
                     @click=${(e: Event) => {
                       e.stopPropagation();
                       this._emit("hide-all");
                     }}
                   >
-                    None
+                    ${texts.hideAll}
                   </button>
                 </div>
 
@@ -447,8 +464,8 @@ export class DxfLayerPanelElement extends LitElement {
                           .value=${this._filter}
                           type="text"
                           class="dxfk-layer-filter"
-                          placeholder="Filter layers…"
-                          aria-label="Filter layers by name"
+                          placeholder=${texts.filterLayers}
+                          aria-label=${texts.filterLayersLabel}
                           @input=${(e: Event) => {
                             this._filter = (e.target as HTMLInputElement).value;
                           }}
@@ -457,7 +474,7 @@ export class DxfLayerPanelElement extends LitElement {
                         ${this._filter
                           ? html`<button
                               class="dxfk-layer-filter-clear"
-                              aria-label="Clear filter"
+                              aria-label=${texts.clearFilter}
                               @click=${(e: Event) => {
                                 e.stopPropagation();
                                 this._filter = "";
@@ -472,11 +489,13 @@ export class DxfLayerPanelElement extends LitElement {
 
                 <div class="dxfk-layer-list">
                   ${filtered.length === 0
-                    ? html`<div class="dxfk-layer-empty">No layers match "${this._filter}"</div>`
+                    ? html`<div class="dxfk-layer-empty">
+                        ${formatMessage(texts.noLayersMatch, { query: this._filter })}
+                      </div>`
                     : nothing}
                   ${groups
                     ? html`
-                        ${realGroups.map((group) => this._renderGroup(group))}
+                        ${realGroups.map((group) => this._renderGroup(group, texts))}
                         ${ungroupedLayers.map((layer) => this._renderLayerItem(layer))}
                       `
                     : filtered.map((layer) => this._renderLayerItem(layer))}

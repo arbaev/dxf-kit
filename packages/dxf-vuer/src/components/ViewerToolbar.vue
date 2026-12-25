@@ -3,14 +3,14 @@
     class="dxfk-toolbar"
     :class="{ 'dxfk-dark': darkTheme }"
     role="toolbar"
-    aria-label="DXF viewer toolbar"
+    :aria-label="texts.toolbar"
   >
     <button
       v-if="showExportButton"
       class="dxfk-toolbar-button"
       @click="$emit('export')"
-      title="Export PNG"
-      aria-label="Export current view as PNG"
+      :title="texts.exportPng"
+      :aria-label="texts.exportPng"
     >
       <svg
         width="20"
@@ -32,8 +32,8 @@
       class="dxfk-toolbar-button"
       :class="{ 'dxfk-toolbar-button--active': measureActive }"
       @click="$emit('toggle-measure')"
-      :title="measureActive ? 'Disable measure tool' : 'Measure distance'"
-      :aria-label="measureActive ? 'Disable measure tool' : 'Enable measure-distance tool'"
+      :title="measureActive ? texts.measureDistanceOff : texts.measureDistance"
+      :aria-label="measureActive ? texts.measureDistanceOff : texts.measureDistance"
       :aria-pressed="measureActive"
     >
       <svg
@@ -58,8 +58,8 @@
       class="dxfk-toolbar-button"
       :class="{ 'dxfk-toolbar-button--active': measureAreaActive }"
       @click="$emit('toggle-measure-area')"
-      :title="measureAreaActive ? 'Disable area tool' : 'Measure area'"
-      :aria-label="measureAreaActive ? 'Disable area-measurement tool' : 'Enable area-measurement tool'"
+      :title="measureAreaActive ? texts.measureAreaOff : texts.measureArea"
+      :aria-label="measureAreaActive ? texts.measureAreaOff : texts.measureArea"
       :aria-pressed="measureAreaActive"
     >
       <svg
@@ -85,8 +85,8 @@
       class="dxfk-toolbar-button"
       :class="{ 'dxfk-toolbar-button--active': measureAngleActive }"
       @click="$emit('toggle-measure-angle')"
-      :title="measureAngleActive ? 'Disable angle tool' : 'Measure angle'"
-      :aria-label="measureAngleActive ? 'Disable angle-measurement tool' : 'Enable angle-measurement tool'"
+      :title="measureAngleActive ? texts.measureAngleOff : texts.measureAngle"
+      :aria-label="measureAngleActive ? texts.measureAngleOff : texts.measureAngle"
       :aria-pressed="measureAngleActive"
     >
       <svg
@@ -105,8 +105,8 @@
       v-if="showResetButton"
       class="dxfk-toolbar-button"
       @click="$emit('reset-view')"
-      title="Fit to View"
-      aria-label="Reset camera and fit drawing to view"
+      :title="texts.fitToView"
+      :aria-label="texts.fitToView"
     >
       <svg
         width="20"
@@ -129,8 +129,8 @@
       v-if="showFullscreenButton"
       class="dxfk-toolbar-button"
       @click="$emit('toggle-fullscreen')"
-      :title="isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'"
-      :aria-label="isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'"
+      :title="isFullscreen ? texts.exitFullscreen : texts.fullscreen"
+      :aria-label="isFullscreen ? texts.exitFullscreen : texts.fullscreen"
       :aria-pressed="isFullscreen"
     >
       <svg
@@ -171,6 +171,9 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
+import { resolveMessages, type ViewerMessages } from "../utils/messages";
+
 interface Props {
   showExportButton?: boolean;
   showResetButton?: boolean;
@@ -183,9 +186,11 @@ interface Props {
   measureAngleActive?: boolean;
   isFullscreen?: boolean;
   darkTheme?: boolean;
+  /** Translated texts; missing ones stay English. */
+  messages?: Partial<ViewerMessages>;
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   showExportButton: false,
   showResetButton: false,
   showFullscreenButton: true,
@@ -197,7 +202,10 @@ withDefaults(defineProps<Props>(), {
   measureAngleActive: false,
   isFullscreen: false,
   darkTheme: false,
+  messages: undefined,
 });
+
+const texts = computed(() => resolveMessages(props.messages));
 
 defineEmits<{
   (e: "export"): void;

@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import "../../index"; // registers the custom elements as a side effect
 import type { DxfData } from "dxf-render";
 import type { DxfViewerElement } from "../../dxf-viewer";
+import type { DxfLayerPanelElement } from "../layer-panel";
+import type { LayerState } from "../../controllers/layers";
 
 /**
  * Smoke + binding tests. jsdom has no WebGL, so scene init bails into the
@@ -233,5 +235,56 @@ describe("<dxf-viewer> layouts", () => {
     el.requestUpdate();
     await el.updateComplete;
     expect(strip.isUpdatePending).toBe(false);
+  });
+});
+
+describe("<dxf-viewer> messages", () => {
+  it("replaces the given texts and follows changes", async () => {
+    const el = await mount(`<dxf-viewer></dxf-viewer>`);
+    el.messages = { emptyState: "Datei wählen" };
+    await el.updateComplete;
+    expect(el.shadowRoot?.textContent).toContain("Datei wählen");
+    el.messages = undefined;
+    await el.updateComplete;
+    expect(el.shadowRoot?.textContent).toContain("Select a DXF file to view");
+  });
+});
+
+describe("<dxf-layer-panel>", () => {
+  const layers = Array.from({ length: 6 }, (_, i) => ({
+    name: i < 3 ? `A-${i}` : `L${i}`,
+    visible: true,
+    frozen: false,
+    locked: false,
+    color: "#ff0000",
+    entityCount: i,
+  })) as LayerState[];
+
+  const mountPanel = async (props: Partial<DxfLayerPanelElement>) => {
+    const el = document.createElement("dxf-layer-panel");
+    Object.assign(el, { layers, ...props });
+    document.body.replaceChildren(el);
+    await el.updateComplete;
+    return { el, root: el.shadowRoot! };
+  };
+
+  it("has no buttons inside buttons, with groups too", async () => {
+    const { root } = await mountPanel({ groupLayers: true });
+    const button = "button, [role=button]";
+    expect(root.querySelector(".dxfk-layer-group-expand")).toBeTruthy();
+    for (const el of root.querySelectorAll(button)) expect(el.querySelector(button)).toBeNull();
+  });
+
+  it("starts collapsed when asked to and opens on click", async () => {
+    const { el, root } = await mountPanel({ defaultCollapsed: true });
+    expect(root.querySelector(".dxfk-layer-panel-body")).toBeNull();
+    root.querySelector<HTMLElement>(".dxfk-layer-panel-header")!.click();
+    await el.updateComplete;
+    expect(root.querySelector(".dxfk-layer-panel-body")).toBeTruthy();
+  });
+
+  it("shows translated texts", async () => {
+    const { root } = await mountPanel({ messages: { layers: "Ebenen" } });
+    expect(root.querySelector(".dxfk-layer-panel-title")!.textContent).toBe("Ebenen (6)");
   });
 });

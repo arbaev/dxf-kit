@@ -18,6 +18,10 @@ export {
   type PropertyRow,
   type PropertySection,
 } from "./utils/entityProperties";
+export {
+  DEFAULT_MESSAGES,
+  type ViewerMessages,
+} from "./utils/messages";
 export type {
   OverlayPosition,
   MeasureMode,

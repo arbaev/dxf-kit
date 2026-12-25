@@ -85,6 +85,7 @@ async function loadFile(file) {
 | `showDebugInfo`        | `boolean`          | `false`           | Show debug overlay (FPS, draw calls, lines, triangles)                                                                                                                  |
 | `showLayerPanel`       | `boolean`          | `true`            | Show the layers panel (auto-hidden when the drawing has no layers)                                                                                                      |
 | `groupLayers`          | `boolean \| GroupLayersByPrefixOptions` | `false`           | Auto-group layers by name prefix in `<LayerPanel>` (`A-WALL`, `A-DOOR` → group `A`). Pass `true` for the defaults (`separator: /[-_]/`, `minGroupSize: 2`) or an options object to customize |
+| `layerPanelCollapsed`  | `boolean`          | `false`           | Open with the layer panel collapsed to its header, so that it does not cover the drawing |
 | `allowDrop`            | `boolean`          | `false`           | Enable drag-and-drop file loading                                                                                                                                       |
 | `darkTheme`            | `boolean`          | `false`           | Dark theme for viewer and scene                                                                                                                                         |
 | `autoFit`              | `boolean`          | `true`            | Auto-fit camera to drawing on load                                                                                                                                      |
@@ -99,7 +100,8 @@ async function loadFile(file) {
 | `pickingEnabled`       | `boolean`          | `false`           | Enable hover/click events + raycasting (off by default — opt-in to interactivity)                                                                                       |
 | `highlightOnHover`     | `boolean`          | `true`            | Draw a built-in highlight overlay on the hovered entity. Turn off if you render selection from your own UI                                                              |
 | `highlightAssociated`  | `boolean`          | `true`            | When the hovered entity participates in an association (MLEADER / LEADER+TEXT / INSERT+ATTRIB / DIMENSION / ACAD_GROUP), highlight all its members instead of just the entity itself |
-| `highlightColor`       | `string`           | `"#ffaa00"`       | Color used by the built-in hover highlight                                                                                                                              |
+| `highlightColor`       | `string`           | `"#ffaa00"`       | Color of the hover highlight and of `highlight()`                                                                                                                              |
+| `selectionColor`       | `string`           | `"#ff00cc"`       | Color of the outline around the entity shown in the properties panel (`showPropertiesPanel`) |
 | `keyboardNavigation`   | `boolean`          | `true`            | Enable keyboard pan/zoom (arrow keys, `+`/`-`, `0`). Listener fires only when the canvas is focused                                                                     |
 | `persistLayersKey`     | `string`           | `""`              | When set, layer visibility is persisted to `localStorage` under `${persistLayersKey}:${fileName \|\| "default"}`. Empty string disables persistence. Ignored when `hiddenLayers` is provided (parent owns the state) |
 | `hiddenLayers`         | `string[]`         | —                 | Named v-model (`v-model:hidden-layers`). Array of layer names that should be hidden. When provided, the viewer is **controlled** — the parent owns visibility state and the viewer emits `update:hiddenLayers` on every internal toggle. When omitted (default), the viewer is **uncontrolled** and manages state internally |
@@ -109,7 +111,7 @@ async function loadFile(file) {
 | `rectangleSelection`         | `boolean`                          | `false`           | Enable modifier-drag rectangle selection. Requires `pickingEnabled` to function (the picking index is the source of bboxes)                                              |
 | `rectangleSelectionModifier` | `"shift" \| "ctrl" \| "alt"`       | `"shift"`         | Modifier key that arms the rectangle drag. While held, OrbitControls panning is suspended and the cursor turns into a crosshair                                          |
 | `rectangleSelectionMode`     | `"auto" \| "window" \| "crossing"` | `"auto"`          | `auto` — drag direction decides (AutoCAD): L→R = window (fully inside), R→L = crossing (any overlap). The other values lock the semantic regardless of drag direction    |
-| `measureMode`                | `MeasureMode`                      | `"none"`          | Named v-model (`v-model:measure-mode`). Selects the active measurement tool. `"distance"` — two-point linear ruler; `"area"` — N-point polygon; `"angle"` — 3-point directed angle. The tools are mutually exclusive. See [Measurement tools](#measurement-tools) |
+| `measureMode`                | `MeasureMode`                      | `undefined`       | Named v-model (`v-model:measure-mode`). Undefined — the toolbar buttons and `setMeasureMode()` switch the tools on their own. Selects the active measurement tool. `"distance"` — two-point linear ruler; `"area"` — N-point polygon; `"angle"` — 3-point directed angle. The tools are mutually exclusive. See [Measurement tools](#measurement-tools) |
 | `showMeasureButton`          | `boolean`                          | `false`           | Render a ruler-icon toggle in `<ViewerToolbar>` for the distance tool. Active state via `.dxfk-toolbar-button--active` + `aria-pressed`                                  |
 | `showMeasureAreaButton`      | `boolean`                          | `false`           | Render a polygon-icon toggle in `<ViewerToolbar>` for the area tool                                                                                                     |
 | `showMeasureAngleButton`     | `boolean`                          | `false`           | Render an angle-icon toggle in `<ViewerToolbar>` for the angle tool                                                                                                 |
@@ -119,6 +121,7 @@ async function loadFile(file) {
 | `measureColor`               | `string`                           | `"#ff6b1a"`       | Color of the measurement segments, fill, rays, arc, marker points, and value labels (all three tools). Cascades into the `--dxfk-measure-color` CSS custom property      |
 | `snapToGeometry`             | `boolean`                          | `true`            | Snap measurement clicks to nearby geometry (endpoint / midpoint / center / quadrant / point-node) and show an AutoCAD-style marker under the cursor. Active only while a measurement mode is on; set to `false` to place points exactly under the cursor. Works with or without `pickingEnabled`. See [Measurement tools](#measurement-tools) |
 | `layout`                     | `string`                           | `undefined`       | Named v-model (`v-model:layout`). Drawing tab to show: `"Model"` or a sheet name. Undefined — the tabs switch on their own, starting from the model. See [Layouts](#layouts-paper-space) |
+| `messages`                   | `Partial<ViewerMessages>`          | `undefined`       | Translated texts of the built-in UI. See [Translating the UI](#translating-the-ui) |
 | `showLayoutTabs`             | `boolean`                          | `false`           | Show the Model / sheet tabs along the bottom edge when the drawing has sheets |
 
 `OverlayPosition` = `"top-left"` | `"top-center"` | `"top-right"` | `"bottom-left"` | `"bottom-center"` | `"bottom-right"`
@@ -216,14 +219,14 @@ async function loadFile(file) {
 | `exportToPNG()`                            | Trigger PNG download                                                                        |
 | `getRenderer()`                            | Access the underlying Three.js `WebGLRenderer`                                              |
 | `highlight(handles: string[])`             | Draw the highlight overlay over the listed entities (e.g. when an external UI selects them) |
-| `clearHighlight()`                         | Remove all highlight overlays                                                               |
+| `clearHighlight()`                         | Remove the hover highlight and the entities marked by `highlight()`; the selected entity stays (see `clearSelection()`) |
 | `getAssociations()`                        | Return all `EntityAssociation[]` derived from the loaded DXF                                |
 | `findAssociationsByHandle(handle: string)` | Return all associations a given handle participates in                                      |
 | `zoomToEntity(handles: string[])`          | Fit the camera to the union of the entities' bboxes, with 20% padding. Requires `pickingEnabled` |
 | `zoomToLayer(layerName: string)`           | Fit the camera to all entities on the given layer. Requires `pickingEnabled`. Layer names are case-sensitive (DXF spec) |
 | `getPickingIndex()`                        | Returns the underlying `PickingIndex \| null`. Useful for filtering external search results (e.g. from `findEntitiesByText`) to entities that are actually rendered in the scene |
 | `clearMeasure()`                           | Clear any in-flight or completed measurement overlay (distance, area, and angle) from the canvas without firing `measure-cancel` |
-| `setMeasureMode(mode: MeasureMode)`        | Emit `update:measureMode` with the given mode — same code path the toolbar buttons use, useful for binding keyboard shortcuts |
+| `setMeasureMode(mode: MeasureMode)`        | Switch the measurement tool and emit `update:measureMode` — same code path the toolbar buttons use, useful for binding keyboard shortcuts |
 
 ```vue
 <script setup>
@@ -285,6 +288,8 @@ Three props control it:
 | `pickingEnabled`      | Master switch. When `false`, no events are emitted and no highlight is drawn                                                                                                                                                            |
 | `highlightOnHover`    | When `true`, the viewer draws the highlight overlay on hover. Turn it **off** if you render selection from your own UI (e.g. AG Grid) and only need the events                                                                          |
 | `highlightAssociated` | When `true` (default), hovering an entity that participates in an association highlights **all members** (e.g. LEADER + linked MTEXT). When `false`, only the hovered entity is highlighted. Has no effect if `highlightOnHover` is off |
+
+The outline is 3px wide at any zoom, so it stays visible on entities of its own color. The overlay has three independent parts, drawn in this order: the hovered entity, the entities marked by `highlight()`, and the entity shown in the properties panel (`selectionColor`). Hovering never wipes the other two. The selected entity is marked as long as `showPropertiesPanel` is on and the panel shows it: until `clearSelection()`, another layout or another drawing; it is left out of the exported PNG. With a properties panel of your own, mark the clicked entity with `highlight()`. A new drawing or layout clears all three.
 
 For consumers building a fully custom selection visual, the same machinery is available framework-agnostic as `buildHighlightGeometry(entity, worldMatrix)` from `dxf-render` — it returns the polyline point arrays without allocating Three.js objects.
 
@@ -507,7 +512,33 @@ if (firstMleader) viewer.value!.highlight(firstMleader.members);
 
   Listener bails out when the focused element is an `<input>`, `<textarea>`, or `contenteditable` so it never steals keystrokes from forms inside `#toolbar-extra` or `#overlay`.
 
-- **ARIA** — viewer container exposes `role="region"` + `aria-label` and reflects `aria-busy` while loading. Toolbar is `role="toolbar"`; buttons carry per-action `aria-label`, fullscreen toggle has `aria-pressed`. Layer panel header is keyboard-activatable (Enter/Space) with `aria-expanded`; per-layer toggles are `role="button"` with `aria-pressed` / `aria-disabled`. Loading overlay is `role="status" aria-live="polite"`; error overlay is `role="alert" aria-live="assertive"`.
+- **ARIA** — viewer container exposes `role="region"` + `aria-label` and reflects `aria-busy` while loading. Toolbar is `role="toolbar"`; buttons carry a per-action `aria-label` equal to their tooltip, fullscreen toggle has `aria-pressed`. Layer panel header is keyboard-activatable (Enter/Space) with `aria-expanded`; per-layer toggles are `role="button"` with `aria-pressed` / `aria-disabled`, named by their visible text (layer name and entity count). Loading overlay is `role="status" aria-live="polite"`; error overlay is `role="alert" aria-live="assertive"`.
+
+## Translating the UI
+
+Pass translated texts through `messages`:
+
+```vue
+<script setup lang="ts">
+import { DXFViewer, type ViewerMessages } from "dxf-vuer";
+
+const messages: Partial<ViewerMessages> = {
+  layers: "Ebenen",
+  showAll: "Alle",
+  hideAll: "Keine",
+  filterLayers: "Ebenen filtern…",
+  noLayersMatch: "Keine Ebene passt zu „{query}“",
+  properties: "Eigenschaften",
+  propertyLabels: { Layer: "Ebene", Color: "Farbe", Yes: "Ja", No: "Nein" },
+};
+</script>
+
+<template>
+  <DXFViewer :dxf-data="dxfData" :messages="messages" />
+</template>
+```
+
+Texts you leave out stay English; `DEFAULT_MESSAGES` is the full list. They are plain strings (`{name}` / `{query}` are placeholders), so a locale can live in a JSON file. `propertyLabels` is keyed by the English text of a row label, section title or fixed value; layer names, text contents and other data of the drawing are never translated. The debug overlay (`showDebugInfo`) stays English. `LayerPanel`, `PropertiesPanel`, `ViewerToolbar` and `LayoutTabs` take the same prop when used on their own, `getEntityProperties(entity, labels)` takes `propertyLabels`.
 
 ## Persisting layer visibility
 
@@ -645,7 +676,7 @@ When `showRulers` is on, the overlay grid receives `padding-top: 24px; padding-l
 
 ## Measurement tools
 
-Three mutually-exclusive on-canvas tools, selected via `v-model:measure-mode`:
+Three mutually-exclusive on-canvas tools, selected by the toolbar buttons (`showMeasureButton`, `showMeasureAreaButton`, `showMeasureAngleButton`) or via `v-model:measure-mode`:
 
 - **`"distance"`** — click point A, click point B, see the Euclidean distance.
 - **`"area"`** — click N vertices to draw a polygon, close it, and read its area + perimeter.
@@ -869,10 +900,11 @@ Stable hook classes:
 | `.dxfk-layer-item--in-group`   | Modifier — added to rows that live inside a group body       |
 | `.dxfk-layer-group`            | Root of one group (gated by `groupLayers`)                   |
 | `.dxfk-layer-group--collapsed` | Modifier — collapsed state                                   |
-| `.dxfk-layer-group-header`     | Group header (collapse zone + name + counter + eye-toggle)   |
+| `.dxfk-layer-group-header`     | Group header (expand button + eye-toggle)                    |
+| `.dxfk-layer-group-expand`     | Button that collapses the group (sign + name + counter)      |
 | `.dxfk-layer-group-name`       | Prefix label inside the group header                         |
 | `.dxfk-layer-group-count`      | `visible / total · entities` counter                         |
-| `.dxfk-layer-group-collapse`   | `+` / `−` button inside the group header                     |
+| `.dxfk-layer-group-collapse`   | `+` / `−` sign inside the group header                       |
 | `.dxfk-layer-group-toggle`     | Batch eye-toggle button (group show/hide all)                |
 | `.dxfk-layer-group-toggle--all-visible` / `--mixed` / `--all-hidden` / `--all-frozen` | Eye-toggle state modifiers |
 | `.dxfk-layer-group-body`       | Wrapper around the layer rows inside an expanded group       |
@@ -999,7 +1031,7 @@ Dark-theme styling no longer relies on `::v-deep` / `:deep()` reaching into `Vie
 | `useLayers`             | Layer visibility state management. Options: `getStorageKey` (uncontrolled `localStorage` persistence), `getControlledHidden` + `onChange` (controlled-mode hooks for external state ownership — used by `v-model:hidden-layers` on `<DXFViewer>`). Exposes `setHiddenLayers(hidden)` and `hiddenLayerNames` for standalone consumers |
 | `useKeyboardNavigation` | Wires arrow-key pan, `+`/`-` zoom, and `0` reset on any focusable element. `attach`, `detach`, `setEnabled`                                                                                         |
 | `usePicking`            | Builds the picking index + associations, wires pointer listeners to a canvas, emits enriched `PickingEvent`s. Exposes `installPickingData`, `attach`, `getAssociations`, `findAssociationsByHandle` |
-| `useHighlight`          | Manages an overlay group of LineSegments per highlighted bbox. `init`, `setColor`, `highlight(entries)`, `clear`, `dispose`                                                                         |
+| `useHighlight`          | Manages the highlight overlay: one object with 3px outlines of all highlighted entities. `init`, `setColor`, `highlight(entries)`, `clear`, `dispose`                                                                         |
 | `useRectangleSelection` | Modifier+drag rectangle selection. Reactive `screenRect` + `isDragging` for the visual overlay; `attach(canvas, camera, controls, callbacks)` + `installRectData(pickingIndex, originOffset)`. Wraps `findEntriesInRect` from `dxf-render` |
 | `useMeasurement`        | Linear distance state machine (see also `useAreaMeasurement` / `useAngleMeasurement` for the area / angle tools). Reactive `state` (`{ points, hoverWorld }`) + `isActive`. Owns a Three.js overlay group (line + marker dots). `attach(canvas, scene, camera, controls, getOriginOffset, requestRender, callbacks)`, `setEnabled` / `setUnitsScale` / `setColor` / `clear` / `dispose`. Math comes from `measureDistance` (re-exported from `dxf-render`). Pure helper `formatMeasureValue(value, units)` exported alongside |
 

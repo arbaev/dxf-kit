@@ -5,33 +5,29 @@
       { 'dxfk-layer-panel--collapsed': !isExpanded, 'dxfk-dark': darkTheme }
     ]"
     role="region"
-    aria-label="Layer visibility panel"
+    :aria-label="texts.layerPanel"
   >
     <div
       class="dxfk-layer-panel-header"
       role="button"
       tabindex="0"
       :aria-expanded="isExpanded"
-      :aria-label="isExpanded ? 'Collapse layer panel' : 'Expand layer panel'"
       @click="isExpanded = !isExpanded"
       @keydown.enter.prevent="isExpanded = !isExpanded"
       @keydown.space.prevent="isExpanded = !isExpanded"
     >
-      <span class="dxfk-layer-panel-title">Layers ({{ layers.length }})</span>
-      <button
+      <span class="dxfk-layer-panel-title">{{ texts.layers }} ({{ layers.length }})</span>
+      <span
         class="dxfk-layer-panel-collapse"
-        :title="isExpanded ? 'Collapse' : 'Expand'"
-        :aria-label="isExpanded ? 'Collapse' : 'Expand'"
-        tabindex="-1"
-      >
-        {{ isExpanded ? '−' : '+' }}
-      </button>
+        :title="isExpanded ? texts.collapse : texts.expand"
+        aria-hidden="true"
+      >{{ isExpanded ? '−' : '+' }}</span>
     </div>
 
     <div v-if="isExpanded" class="dxfk-layer-panel-body">
       <div class="dxfk-layer-panel-actions">
-        <button @click.stop="$emit('show-all')" class="dxfk-layer-panel-action" aria-label="Show all layers">All</button>
-        <button @click.stop="$emit('hide-all')" class="dxfk-layer-panel-action" aria-label="Hide all layers">None</button>
+        <button @click.stop="$emit('show-all')" class="dxfk-layer-panel-action" :title="texts.showAllHint">{{ texts.showAll }}</button>
+        <button @click.stop="$emit('hide-all')" class="dxfk-layer-panel-action" :title="texts.hideAllHint">{{ texts.hideAll }}</button>
       </div>
 
       <div v-if="layers.length > 5" class="dxfk-layer-filter-wrapper">
@@ -39,20 +35,20 @@
           v-model="filter"
           type="text"
           class="dxfk-layer-filter"
-          placeholder="Filter layers…"
-          aria-label="Filter layers by name"
+          :placeholder="texts.filterLayers"
+          :aria-label="texts.filterLayersLabel"
           @click.stop
         />
         <button
           v-if="filter"
           class="dxfk-layer-filter-clear"
-          aria-label="Clear filter"
+          :aria-label="texts.clearFilter"
           @click.stop="filter = ''"
         >×</button>
       </div>
 
       <div class="dxfk-layer-list">
-        <div v-if="filteredLayers.length === 0" class="dxfk-layer-empty">No layers match "{{ filter }}"</div>
+        <div v-if="filteredLayers.length === 0" class="dxfk-layer-empty">{{ formatMessage(texts.noLayersMatch, { query: filter }) }}</div>
 
         <!-- Grouped mode -->
         <template v-if="groups">
@@ -62,39 +58,33 @@
             class="dxfk-layer-group"
             :class="{ 'dxfk-layer-group--collapsed': !isGroupExpanded(group.prefix) }"
             role="group"
-            :aria-label="`Layer group ${group.prefix}`"
+            :aria-label="formatMessage(texts.layerGroup, { name: group.prefix })"
           >
-            <div
-              class="dxfk-layer-group-header"
-              role="button"
-              tabindex="0"
-              :aria-expanded="isGroupExpanded(group.prefix)"
-              :aria-label="isGroupExpanded(group.prefix) ? `Collapse group ${group.prefix}` : `Expand group ${group.prefix}`"
-              @click="toggleGroupCollapse(group.prefix)"
-              @keydown.enter.prevent="toggleGroupCollapse(group.prefix)"
-              @keydown.space.prevent="toggleGroupCollapse(group.prefix)"
-            >
+            <div class="dxfk-layer-group-header">
               <button
-                class="dxfk-layer-group-collapse"
-                tabindex="-1"
-                :title="isGroupExpanded(group.prefix) ? 'Collapse' : 'Expand'"
-                :aria-label="isGroupExpanded(group.prefix) ? 'Collapse' : 'Expand'"
+                class="dxfk-layer-group-expand"
+                :aria-expanded="isGroupExpanded(group.prefix)"
+                @click="toggleGroupCollapse(group.prefix)"
               >
-                {{ isGroupExpanded(group.prefix) ? '−' : '+' }}
+                <span
+                  class="dxfk-layer-group-collapse"
+                  :title="isGroupExpanded(group.prefix) ? texts.collapse : texts.expand"
+                  aria-hidden="true"
+                >{{ isGroupExpanded(group.prefix) ? '−' : '+' }}</span>
+                <span class="dxfk-layer-group-name" :title="group.prefix">{{ group.prefix }}</span>
+                <span class="dxfk-layer-group-count">
+                  {{ getGroupVisibleCount(group) }} / {{ group.layers.length }} · {{ getGroupTotalEntities(group) }}
+                </span>
               </button>
-              <span class="dxfk-layer-group-name" :title="group.prefix">{{ group.prefix }}</span>
-              <span class="dxfk-layer-group-count">
-                {{ getGroupVisibleCount(group) }} / {{ group.layers.length }} · {{ getGroupTotalEntities(group) }}
-              </span>
               <button
                 class="dxfk-layer-group-toggle"
                 :class="`dxfk-layer-group-toggle--${getGroupVisState(group)}`"
                 :disabled="getGroupVisState(group) === 'all-frozen'"
                 :aria-pressed="getGroupVisState(group) !== 'all-hidden'"
                 :aria-disabled="getGroupVisState(group) === 'all-frozen'"
-                :aria-label="`Toggle visibility of group ${group.prefix}`"
-                :title="getGroupVisState(group) === 'all-hidden' ? 'Show all in group' : 'Hide all in group'"
-                @click.stop="handleGroupToggle(group)"
+                :aria-label="formatMessage(texts.toggleGroup, { name: group.prefix })"
+                :title="getGroupVisState(group) === 'all-hidden' ? texts.showGroup : texts.hideGroup"
+                @click="handleGroupToggle(group)"
               >
                 <!-- Mixed: half-filled eye -->
                 <svg
@@ -150,7 +140,6 @@
                 :tabindex="layer.frozen ? -1 : 0"
                 :aria-pressed="layer.visible"
                 :aria-disabled="layer.frozen"
-                :aria-label="`Toggle visibility of layer ${layer.name}`"
                 @click="!layer.frozen && $emit('toggle-layer', layer.name)"
                 @keydown.enter.prevent="!layer.frozen && $emit('toggle-layer', layer.name)"
                 @keydown.space.prevent="!layer.frozen && $emit('toggle-layer', layer.name)"
@@ -196,7 +185,6 @@
             :tabindex="layer.frozen ? -1 : 0"
             :aria-pressed="layer.visible"
             :aria-disabled="layer.frozen"
-            :aria-label="`Toggle visibility of layer ${layer.name}`"
             @click="!layer.frozen && $emit('toggle-layer', layer.name)"
             @keydown.enter.prevent="!layer.frozen && $emit('toggle-layer', layer.name)"
             @keydown.space.prevent="!layer.frozen && $emit('toggle-layer', layer.name)"
@@ -242,7 +230,6 @@
             :tabindex="layer.frozen ? -1 : 0"
             :aria-pressed="layer.visible"
             :aria-disabled="layer.frozen"
-            :aria-label="`Toggle visibility of layer ${layer.name}`"
             @click="!layer.frozen && $emit('toggle-layer', layer.name)"
             @keydown.enter.prevent="!layer.frozen && $emit('toggle-layer', layer.name)"
             @keydown.space.prevent="!layer.frozen && $emit('toggle-layer', layer.name)"
@@ -329,6 +316,7 @@ import { ref, computed, reactive } from "vue";
 import { groupLayersByPrefix } from "dxf-render";
 import type { GroupLayersByPrefixOptions, LayerGroup } from "dxf-render";
 import type { LayerState } from "../composables/useLayers";
+import { formatMessage, resolveMessages, type ViewerMessages } from "../utils/messages";
 
 interface Props {
   layers: LayerState[];
@@ -340,11 +328,17 @@ interface Props {
    * An options object overrides those defaults.
    */
   groupLayers?: boolean | GroupLayersByPrefixOptions;
+  /** Start collapsed to the header. */
+  defaultCollapsed?: boolean;
+  /** Translated texts; missing ones stay English. */
+  messages?: Partial<ViewerMessages>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   darkTheme: false,
   groupLayers: false,
+  defaultCollapsed: false,
+  messages: undefined,
 });
 
 const emit = defineEmits<{
@@ -354,7 +348,9 @@ const emit = defineEmits<{
   (e: "layer-hover", layerName: string | null): void;
 }>();
 
-const isExpanded = ref(true);
+const texts = computed(() => resolveMessages(props.messages));
+
+const isExpanded = ref(!props.defaultCollapsed);
 const filter = ref("");
 
 const filteredLayers = computed(() => {
@@ -436,6 +432,8 @@ function handleGroupToggle(group: LayerGroup<LayerState>) {
   border-radius: var(--dxfk-border-radius, 4px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   max-height: 50vh;
+  /* Fits a low viewer and leaves the toolbar above visible (the overlay grid is the container) */
+  max-height: min(50vh, 100cqh - 48px);
   display: flex;
   flex-direction: column;
   min-width: 180px;
@@ -469,11 +467,8 @@ function handleGroupToggle(group: LayerGroup<LayerState>) {
 }
 
 .dxfk-layer-panel-collapse {
-  background: none;
-  border: none;
   font-size: 16px;
   font-weight: 600;
-  cursor: pointer;
   color: var(--dxfk-text-secondary, #757575);
   padding: 0 4px;
   line-height: 1;
@@ -610,7 +605,6 @@ function handleGroupToggle(group: LayerGroup<LayerState>) {
   align-items: center;
   gap: 4px;
   padding: 4px 10px 4px 4px;
-  cursor: pointer;
   user-select: none;
   font-size: 11px;
   font-weight: 600;
@@ -623,17 +617,28 @@ function handleGroupToggle(group: LayerGroup<LayerState>) {
   background-color: rgba(0, 0, 0, 0.05);
 }
 
-.dxfk-layer-group-collapse {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
+.dxfk-layer-group-expand {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   padding: 0;
   background: none;
   border: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dxfk-layer-group-collapse {
+  flex-shrink: 0;
+  width: 18px;
   font-size: 14px;
   font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
+  line-height: 18px;
+  text-align: center;
   color: var(--dxfk-text-secondary, #757575);
 }
 
@@ -766,6 +771,36 @@ function handleGroupToggle(group: LayerGroup<LayerState>) {
   color: #6b8fd4;
 }
 
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-filter-wrapper {
+  border-bottom-color: #444;
+}
+
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-filter {
+  background: #2a2a2a;
+  border-color: #555;
+  color: #e0e0e0;
+}
+
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-filter:focus {
+  border-color: #6b8fd4;
+}
+
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-filter::placeholder {
+  color: #aaa;
+}
+
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-filter-clear {
+  color: #aaa;
+}
+
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-filter-clear:hover {
+  color: #e0e0e0;
+}
+
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-empty {
+  color: #aaa;
+}
+
 .dxfk-layer-panel.dxfk-dark .dxfk-layer-item:hover {
   background-color: rgba(255, 255, 255, 0.06);
 }
@@ -828,7 +863,6 @@ function handleGroupToggle(group: LayerGroup<LayerState>) {
   .dxfk-layer-panel {
     min-width: 150px;
     max-width: 200px;
-    max-height: 40%;
   }
 
   .dxfk-layer-list {

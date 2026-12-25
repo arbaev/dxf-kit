@@ -64,6 +64,7 @@ export const viewerStyles = css`
   /* Overlay grid: 6-cell layout for positioning overlay elements */
   .dxfk-overlay-grid {
     position: absolute;
+    container-type: size;
     inset: 0;
     z-index: 10;
     display: grid;

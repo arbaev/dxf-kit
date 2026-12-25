@@ -52,6 +52,7 @@ import {
   type AreaMeasureResult,
   type AngleMeasureResult,
 } from "dxf-interaction";
+import { resolveMessages, type ViewerMessages } from "./utils/messages";
 import {
   computeMeasureLabel,
   computeAreaLabel,
@@ -167,6 +168,9 @@ export class DxfViewerElement extends LitElement {
   /** Dark theme (reflects to the `dark-theme` attribute for CSS theming). */
   @property({ converter: booleanConverter, reflect: true, attribute: "dark-theme" }) darkTheme = false;
 
+  /** Translated texts of the built-in UI; missing ones stay English. Property only (object). */
+  @property({ attribute: false }) messages?: Partial<ViewerMessages>;
+
   // --- Overlay toggles -----------------------------------------------------
   @property({ converter: booleanConverter, attribute: "show-file-name" }) showFileName = true;
   @property({ converter: booleanConverter, attribute: "show-coordinates" }) showCoordinates = false;
@@ -198,6 +202,8 @@ export class DxfViewerElement extends LitElement {
   // --- Layers --------------------------------------------------------------
   /** Auto-group layers by name prefix in the panel. Property only (boolean | options). */
   @property({ attribute: false }) groupLayers: boolean | GroupLayersByPrefixOptions = false;
+  /** Open with the layer panel collapsed to its header. */
+  @property({ converter: booleanConverter, attribute: "layer-panel-collapsed" }) layerPanelCollapsed = false;
   /** localStorage key prefix for persisting hidden layers (uncontrolled mode). */
   @property({ type: String, attribute: "persist-layers-key" }) persistLayersKey = "";
   /** Controlled hidden-layer names; pair with the `hidden-layers-change` event. */
@@ -208,6 +214,8 @@ export class DxfViewerElement extends LitElement {
   @property({ converter: booleanConverter, attribute: "highlight-on-hover" }) highlightOnHover = true;
   @property({ converter: booleanConverter, attribute: "highlight-associated" }) highlightAssociated = true;
   @property({ type: String, attribute: "highlight-color" }) highlightColor = "#ffaa00";
+  /** Color of the outline around the entity shown in the properties panel. */
+  @property({ type: String, attribute: "selection-color" }) selectionColor = "#ff00cc";
   @property({ converter: booleanConverter, attribute: "picking-debug" }) pickingDebug = false;
   @property({ converter: booleanConverter, attribute: "rectangle-selection" }) rectangleSelection = false;
   @property({ type: String, attribute: "rectangle-selection-modifier" }) rectangleSelectionModifier: "shift" | "ctrl" | "alt" = "shift";
@@ -282,7 +290,12 @@ export class DxfViewerElement extends LitElement {
 
   // Interaction controllers (framework-agnostic, from dxf-interaction).
   private _picking: PickingController = createPickingController();
+  // Separate overlays, so that hovering wipes neither the entities marked by `highlight()`
+  // nor the selected one. Drawn in this order.
+  private _hoverHighlight: HighlightController = createHighlightController();
   private _highlight: HighlightController = createHighlightController();
+  private _selectionHighlight: HighlightController = createHighlightController();
+  private _highlightOverlays = [this._hoverHighlight, this._highlight, this._selectionHighlight];
   private _snap: SnapController = createSnapController();
   private _rectSelection: RectSelectionController = createRectangleSelectionController(
     (rect: RectScreenRect | null) => {
@@ -337,6 +350,7 @@ export class DxfViewerElement extends LitElement {
   private _rectModeGuard?: string;
   private _pickingDebugGuard?: boolean;
   private _highlightColorGuard?: string;
+  private _selectionColorGuard?: string;
   private _measureModeGuard?: MeasureMode;
   private _measureColorGuard?: string;
   private _angleUnitsGuard?: AngleUnits;
@@ -415,6 +429,7 @@ export class DxfViewerElement extends LitElement {
       enableControls: true,
       aaMode: this.antialiasing,
     });
+    this._renderer.switchTheme(this.darkTheme);
     this._initialized = true;
 
     this._attachPickingIfReady();
@@ -444,6 +459,7 @@ export class DxfViewerElement extends LitElement {
     this._rectModeGuard = this.rectangleSelectionMode;
     this._pickingDebugGuard = this.pickingDebug;
     this._highlightColorGuard = this.highlightColor;
+    this._selectionColorGuard = this.selectionColor;
     this._measureModeGuard = this.measureMode;
     this._measureColorGuard = this.measureColor;
     this._angleUnitsGuard = this.measureAngleUnits;
@@ -495,7 +511,7 @@ export class DxfViewerElement extends LitElement {
     if (this.measureMode !== "none") this.requestUpdate();
   };
 
-  override updated(_changed: PropertyValues): void {
+  override updated(changed: PropertyValues): void {
     if (!this._initialized) return;
 
     if (this.url !== this._urlGuard) {
@@ -576,8 +592,18 @@ export class DxfViewerElement extends LitElement {
 
     if (this.highlightColor !== this._highlightColorGuard) {
       this._highlightColorGuard = this.highlightColor;
+      this._hoverHighlight.setColor(this.highlightColor);
       this._highlight.setColor(this.highlightColor);
+      this._renderer.render();
     }
+
+    if (this.selectionColor !== this._selectionColorGuard) {
+      this._selectionColorGuard = this.selectionColor;
+      this._selectionHighlight.setColor(this.selectionColor);
+      this._renderer.render();
+    }
+
+    if (changed.has("_selectedEntity") || changed.has("showPropertiesPanel")) this._drawSelection();
 
     if (this.measureMode !== this._measureModeGuard) {
       this._measureModeGuard = this.measureMode;
@@ -668,7 +694,7 @@ export class DxfViewerElement extends LitElement {
       );
       await this._finishLoading(dxf, unsupported);
     } catch (error) {
-      this._handleLoadError(error, "Unknown error loading DXF");
+      this._handleLoadError(error, this._texts.loadFailed);
     } finally {
       this._endLoading();
     }
@@ -693,7 +719,7 @@ export class DxfViewerElement extends LitElement {
       );
       await this._finishLoading(data, unsupported);
     } catch (error) {
-      this._handleLoadError(error, "Unknown error displaying DXF");
+      this._handleLoadError(error, this._texts.displayFailed);
     } finally {
       this._endLoading();
     }
@@ -711,7 +737,7 @@ export class DxfViewerElement extends LitElement {
       const text = decodeDxfBuffer(await response.arrayBuffer());
       await this.loadDXFFromText(text);
     } catch (error) {
-      this._handleLoadError(error, "Failed to fetch DXF");
+      this._handleLoadError(error, this._texts.fetchFailed);
     } finally {
       this._endLoading();
     }
@@ -774,14 +800,13 @@ export class DxfViewerElement extends LitElement {
       if (!(await this._renderer.displayLayout(target.name, this.fontUrl || undefined))) return;
       this._selectedEntity = null;
       this._clearMeasurements();
-      this._highlight.clear();
       this._currentLayout = target.name;
       this._sheetDxf = target.isModel ? null : getLayoutData(dxf, target.name);
       this._installView(this._sheetDxf ?? dxf);
     } catch (error) {
       if (request !== this._viewRequest) return;
       this._targetLayout = this._currentLayout;
-      const message = error instanceof Error ? error.message : "Unknown error displaying layout";
+      const message = error instanceof Error ? error.message : this._texts.layoutFailed;
       this._errorMessage = message;
       this._emit("error", message);
     } finally {
@@ -851,7 +876,7 @@ export class DxfViewerElement extends LitElement {
     this._emit("layer-hover", layerName);
     if (!this.highlightOnHover) return;
     if (!layerName) {
-      this._highlight.clear();
+      this._hoverHighlight.clear();
       this._renderer.render();
       return;
     }
@@ -859,13 +884,13 @@ export class DxfViewerElement extends LitElement {
     if (!dxf) return;
     const handles = findEntitiesByLayer(dxf, layerName);
     if (handles.length === 0) {
-      this._highlight.clear();
+      this._hoverHighlight.clear();
       this._renderer.render();
       return;
     }
     const entries: PickingEntry[] = [];
     for (const h of handles) entries.push(...this._picking.getPickingEntries(h));
-    this._highlight.highlight(entries);
+    this._hoverHighlight.highlight(entries);
     this._renderer.render();
   };
 
@@ -877,18 +902,23 @@ export class DxfViewerElement extends LitElement {
     const oo = this._renderer.getOriginOffset();
     const offset = { x: oo.x, y: oo.y, z: oo.z };
     this._picking.installPickingData(dxf, scene, offset, { font: this._renderer.getFont() });
+    this._hoverHighlight.init(scene, offset, this.highlightColor);
     this._highlight.init(scene, offset, this.highlightColor);
+    this._selectionHighlight.init(scene, offset, this.selectionColor);
     const entityIdx = this._picking.getEntityIndex();
     const pickingIdx = this._picking.getPickingIndex();
-    if (entityIdx && pickingIdx) this._highlight.installHighlightData(entityIdx, pickingIdx);
+    if (entityIdx && pickingIdx) {
+      for (const overlay of this._highlightOverlays) overlay.installHighlightData(entityIdx, pickingIdx);
+    }
     if (pickingIdx) this._rectSelection.installRectData(pickingIdx, offset);
     if (this.pickingDebug) this._picking.setDebug(true);
     this._lastDxfForPicking = dxf;
+    // Whatever was highlighted belongs to the previous drawing or sheet
+    this.clearHighlight();
   }
 
   private _teardownPicking(): void {
-    this._highlight.removeHighlightData();
-    this._highlight.dispose();
+    for (const overlay of this._highlightOverlays) overlay.dispose();
     this._picking.removePickingData(this._renderer.getScene());
     this._rectSelection.removeRectData();
     this._lastDxfForPicking = null;
@@ -943,10 +973,10 @@ export class DxfViewerElement extends LitElement {
     this._emit("entity-hover", event);
     if (!this.highlightOnHover) return;
     if (!event) {
-      this._highlight.clear();
+      this._hoverHighlight.clear();
     } else {
       const entries = this._collectHighlightEntries(event);
-      if (entries.length > 0) this._highlight.highlight(entries);
+      if (entries.length > 0) this._hoverHighlight.highlight(entries);
     }
     this._renderer.render();
   };
@@ -955,6 +985,14 @@ export class DxfViewerElement extends LitElement {
     this._selectedEntity = event;
     this._emit("entity-click", event);
   };
+
+  /** Outline the entity whose properties the panel shows. */
+  private _drawSelection(): void {
+    const pickId = this.showPropertiesPanel ? this._selectedEntity?.pickId : undefined;
+    const entry = pickId ? this._picking.getPickingEntryById(pickId) : null;
+    this._selectionHighlight.highlight(entry ? [entry] : []);
+    this._renderer.render();
+  }
 
   /**
    * Feed the snap controller the indexes it needs. Reuses the picking index when
@@ -990,6 +1028,7 @@ export class DxfViewerElement extends LitElement {
   }
   /** Clear the highlight overlay. */
   clearHighlight(): void {
+    this._hoverHighlight.clear();
     this._highlight.clear();
     this._renderer.render();
   }
@@ -1179,7 +1218,11 @@ export class DxfViewerElement extends LitElement {
     if (!r) return;
     const link = document.createElement("a");
     link.download = (this.fileName || "dxf-export").replace(/\.dxf$/i, "") + ".png";
+    // The selection outline belongs to the UI, not to the drawing
+    this._selectionHighlight.clear();
+    this._renderer.render();
     link.href = r.domElement.toDataURL("image/png");
+    this._drawSelection();
     link.click();
   }
 
@@ -1216,6 +1259,10 @@ export class DxfViewerElement extends LitElement {
   private _toggleMeasureAngle = (): void =>
     this.setMeasureMode(this.measureMode === "angle" ? "none" : "angle");
 
+  private get _texts(): ViewerMessages {
+    return resolveMessages(this.messages);
+  }
+
   // --- Events --------------------------------------------------------------
   private _emit<T>(type: string, detail: T): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
@@ -1250,7 +1297,7 @@ export class DxfViewerElement extends LitElement {
             <polyline points="17 8 12 3 7 8" />
             <line x1="12" y1="3" x2="12" y2="15" />
           </svg>`}
-          <div class="dxfk-message-text">Drop DXF file to load</div>
+          <div class="dxfk-message-text">${this._texts.dropFile}</div>
         </div>
       </div>
     `;
@@ -1295,7 +1342,8 @@ export class DxfViewerElement extends LitElement {
         part="layout-tabs"
         exportparts="layout-tab, layout-tab-active, layout-menu"
         role="navigation"
-        aria-label="Drawing layouts"
+        aria-label=${this._texts.layouts}
+        .messages=${this.messages}
         .layouts=${this._layoutTabs}
         .current=${this._currentLayout}
         ?dark-theme=${this.darkTheme}
@@ -1405,9 +1453,9 @@ export class DxfViewerElement extends LitElement {
               "--dxfk-measure-color": this.measureColor,
             })}
           >
-            <div class="dxfk-measure-area-row">Area: ${area.areaText}</div>
+            <div class="dxfk-measure-area-row">${this._texts.area}: ${area.areaText}</div>
             <div class="dxfk-measure-area-row dxfk-measure-area-row--secondary">
-              Perimeter: ${area.perimeterText}
+              ${this._texts.perimeter}: ${area.perimeterText}
             </div>
           </div>`
         : nothing}
@@ -1433,8 +1481,8 @@ export class DxfViewerElement extends LitElement {
 
   private _renderToolbar() {
     const md = this.measureMode;
+    const texts = this._texts;
     const btn = (
-      label: string,
       title: string,
       active: boolean,
       onClick: () => void,
@@ -1443,7 +1491,7 @@ export class DxfViewerElement extends LitElement {
       <button
         class=${classMap({ "dxfk-toolbar-button": true, "dxfk-toolbar-button--active": active })}
         title=${title}
-        aria-label=${label}
+        aria-label=${title}
         aria-pressed=${active}
         @click=${onClick}
       >
@@ -1451,9 +1499,9 @@ export class DxfViewerElement extends LitElement {
       </button>
     `;
     return html`
-      <div class="dxfk-toolbar" part="toolbar" role="toolbar" aria-label="DXF viewer toolbar">
+      <div class="dxfk-toolbar" part="toolbar" role="toolbar" aria-label=${texts.toolbar}>
         ${this.showExportButton
-          ? btn("Export current view as PNG", "Export PNG", false, () => this.exportToPNG(), svg`
+          ? btn(texts.exportPng, false, () => this.exportToPNG(), svg`
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
@@ -1462,8 +1510,7 @@ export class DxfViewerElement extends LitElement {
           : nothing}
         ${this.showMeasureButton
           ? btn(
-              md === "distance" ? "Disable measure tool" : "Enable measure-distance tool",
-              md === "distance" ? "Disable measure tool" : "Measure distance",
+              md === "distance" ? texts.measureDistanceOff : texts.measureDistance,
               md === "distance",
               this._toggleMeasureDistance,
               svg`
@@ -1474,8 +1521,7 @@ export class DxfViewerElement extends LitElement {
           : nothing}
         ${this.showMeasureAreaButton
           ? btn(
-              md === "area" ? "Disable area-measurement tool" : "Enable area-measurement tool",
-              md === "area" ? "Disable area tool" : "Measure area",
+              md === "area" ? texts.measureAreaOff : texts.measureArea,
               md === "area",
               this._toggleMeasureArea,
               svg`
@@ -1491,8 +1537,7 @@ export class DxfViewerElement extends LitElement {
           : nothing}
         ${this.showMeasureAngleButton
           ? btn(
-              md === "angle" ? "Disable angle-measurement tool" : "Enable angle-measurement tool",
-              md === "angle" ? "Disable angle tool" : "Measure angle",
+              md === "angle" ? texts.measureAngleOff : texts.measureAngle,
               md === "angle",
               this._toggleMeasureAngle,
               svg`
@@ -1502,7 +1547,7 @@ export class DxfViewerElement extends LitElement {
             )
           : nothing}
         ${this.showResetButton
-          ? btn("Reset camera and fit drawing to view", "Fit to View", false, () => this.resetView(), svg`
+          ? btn(texts.fitToView, false, () => this.resetView(), svg`
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="7" /><line x1="12" y1="2" x2="12" y2="5" /><line x1="12" y1="19" x2="12" y2="22" />
                 <line x1="2" y1="12" x2="5" y2="12" /><line x1="19" y1="12" x2="22" y2="12" />
@@ -1510,8 +1555,7 @@ export class DxfViewerElement extends LitElement {
           : nothing}
         ${this.showFullscreenButton
           ? btn(
-              this._isFullscreen ? "Exit fullscreen" : "Enter fullscreen",
-              this._isFullscreen ? "Exit Fullscreen" : "Fullscreen",
+              this._isFullscreen ? texts.exitFullscreen : texts.fullscreen,
               this._isFullscreen,
               () => this.toggleFullscreen(),
               this._isFullscreen
@@ -1536,13 +1580,13 @@ export class DxfViewerElement extends LitElement {
               <div class="dxfk-coord-row">
                 <span class="dxfk-coord-label">X</span>
                 <span class=${naClass(this._isCursorVisible)}>
-                  ${this._isCursorVisible ? this._cursorX.toFixed(2) : "—"}
+                  ${this._isCursorVisible ? this._cursorX.toFixed(2) : this._texts.notAvailable}
                 </span>
               </div>
               <div class="dxfk-coord-row">
                 <span class="dxfk-coord-label">Y</span>
                 <span class=${naClass(this._isCursorVisible)}>
-                  ${this._isCursorVisible ? this._cursorY.toFixed(2) : "—"}
+                  ${this._isCursorVisible ? this._cursorY.toFixed(2) : this._texts.notAvailable}
                 </span>
               </div>
             `
@@ -1576,6 +1620,8 @@ export class DxfViewerElement extends LitElement {
       <dxf-layer-panel
         .layers=${this._layers.layerList}
         .groupLayers=${this.groupLayers}
+        .defaultCollapsed=${this.layerPanelCollapsed}
+        .messages=${this.messages}
         ?dark-theme=${this.darkTheme}
         @toggle-layer=${this._handleToggleLayer}
         @show-all=${this._handleShowAllLayers}
@@ -1589,6 +1635,7 @@ export class DxfViewerElement extends LitElement {
     return html`
       <dxf-properties-panel
         .event=${this._selectedEntity}
+        .messages=${this.messages}
         ?dark-theme=${this.darkTheme}
       ></dxf-properties-panel>
     `;
@@ -1596,8 +1643,9 @@ export class DxfViewerElement extends LitElement {
 
   private _renderLoading() {
     const phase = this._loadingPhase;
+    const texts = this._texts;
     const text =
-      phase === "fetching" ? "Loading DXF..." : phase === "parsing" ? "Parsing DXF..." : "Rendering...";
+      phase === "fetching" ? texts.loading : phase === "parsing" ? texts.parsing : texts.rendering;
     return html`
       <slot name="loading">
         <div class="dxfk-message-overlay dxfk-loading-overlay" part="loading-overlay" role="status" aria-live="polite">
@@ -1624,7 +1672,7 @@ export class DxfViewerElement extends LitElement {
         <div class="dxfk-message-overlay dxfk-error-overlay" part="error-overlay" role="alert" aria-live="assertive">
           <div class="dxfk-message-content">
             ${errorIcon}
-            <div class="dxfk-message-title">Error</div>
+            <div class="dxfk-message-title">${this._texts.error}</div>
             <div class="dxfk-message-text">${this._errorMessage}</div>
           </div>
         </div>
@@ -1638,7 +1686,7 @@ export class DxfViewerElement extends LitElement {
         <div class="dxfk-message-overlay" part="empty-state-overlay">
           <div class="dxfk-message-content">
             ${placeholderIcon}
-            <div class="dxfk-message-text">Select a DXF file to view</div>
+            <div class="dxfk-message-text">${this._texts.emptyState}</div>
           </div>
         </div>
       </slot>
@@ -1650,9 +1698,9 @@ export class DxfViewerElement extends LitElement {
       <div class="dxfk-message-overlay" part="error-overlay">
         <div class="dxfk-message-content">
           ${errorIcon}
-          <div class="dxfk-message-title">WebGL Not Supported</div>
+          <div class="dxfk-message-title">${this._texts.webglNotSupported}</div>
           <div class="dxfk-message-text">
-            ${this._webGLError ?? "Update your browser or enable hardware acceleration"}
+            ${this._webGLError ?? this._texts.webglHint}
           </div>
         </div>
       </div>

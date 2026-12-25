@@ -3,7 +3,8 @@ import { property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { PickingEvent } from "dxf-interaction";
-import { getEntityProperties, type PropertySection } from "../utils/entityProperties";
+import { getEntityProperties } from "../utils/entityProperties";
+import { resolveMessages, type ViewerMessages } from "../utils/messages";
 
 /**
  * `<dxf-properties-panel>` — read-only entity property listing. Internal
@@ -22,6 +23,8 @@ export class DxfPropertiesPanelElement extends LitElement {
       border-radius: var(--dxfk-border-radius, 4px);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
       max-height: 50vh;
+      /* Not taller than the viewer itself (the overlay grid is the size container) */
+      max-height: min(50vh, 100cqh);
       display: flex;
       flex-direction: column;
       min-width: 220px;
@@ -57,11 +60,8 @@ export class DxfPropertiesPanelElement extends LitElement {
       font-weight: 600;
     }
     .dxfk-properties-panel-collapse {
-      background: none;
-      border: none;
       font-size: 16px;
       font-weight: 600;
-      cursor: pointer;
       color: var(--dxfk-text-secondary, #757575);
       padding: 0 4px;
       line-height: 1;
@@ -145,7 +145,7 @@ export class DxfPropertiesPanelElement extends LitElement {
     :host([dark-theme]) .dxfk-properties-swatch { border-color: rgba(255, 255, 255, 0.2); }
     :host([dark-theme]) .dxfk-properties-empty { color: #888; }
     @media (max-width: 768px) {
-      .dxfk-properties-panel { min-width: 180px; max-width: 240px; max-height: 40%; }
+      .dxfk-properties-panel { min-width: 180px; max-width: 240px; }
       .dxfk-properties-label { width: 80px; }
     }
   `;
@@ -154,12 +154,10 @@ export class DxfPropertiesPanelElement extends LitElement {
   @property({ attribute: false }) event: PickingEvent | null = null;
   @property({ type: Boolean, reflect: true, attribute: "dark-theme" }) darkTheme = false;
 
-  @state() private _isExpanded = true;
+  /** Translated texts; missing ones stay English. */
+  @property({ attribute: false }) messages?: Partial<ViewerMessages>;
 
-  private get _sections(): PropertySection[] {
-    if (!this.event?.entity) return [];
-    return getEntityProperties(this.event.entity);
-  }
+  @state() private _isExpanded = true;
 
   private _toggle = (): void => {
     this._isExpanded = !this._isExpanded;
@@ -174,6 +172,8 @@ export class DxfPropertiesPanelElement extends LitElement {
 
   override render() {
     const event = this.event;
+    const texts = resolveMessages(this.messages);
+    const sections = event?.entity ? getEntityProperties(event.entity, texts.propertyLabels) : [];
     return html`
       <div
         class=${classMap({
@@ -182,38 +182,35 @@ export class DxfPropertiesPanelElement extends LitElement {
         })}
         part="properties-panel"
         role="region"
-        aria-label="Entity properties panel"
+        aria-label=${texts.propertiesPanel}
       >
         <div
           class="dxfk-properties-panel-header"
           role="button"
           tabindex="0"
           aria-expanded=${this._isExpanded}
-          aria-label=${this._isExpanded ? "Collapse properties panel" : "Expand properties panel"}
           @click=${this._toggle}
           @keydown=${this._onHeaderKeyDown}
         >
           <span class="dxfk-properties-panel-title">
-            Properties${event
+            ${texts.properties}${event
               ? html`: <code class="dxfk-properties-panel-type">${event.type}</code>`
               : nothing}
           </span>
-          <button
+          <span
             class="dxfk-properties-panel-collapse"
-            title=${this._isExpanded ? "Collapse" : "Expand"}
-            aria-label=${this._isExpanded ? "Collapse" : "Expand"}
-            tabindex="-1"
+            title=${this._isExpanded ? texts.collapse : texts.expand}
+            aria-hidden="true"
+            >${this._isExpanded ? "−" : "+"}</span
           >
-            ${this._isExpanded ? "−" : "+"}
-          </button>
         </div>
 
         ${this._isExpanded
           ? html`
               <div class="dxfk-properties-panel-body">
                 ${!event
-                  ? html`<div class="dxfk-properties-empty">Click an entity to inspect its properties.</div>`
-                  : this._sections.map(
+                  ? html`<div class="dxfk-properties-empty">${texts.propertiesEmpty}</div>`
+                  : sections.map(
                       (section) => html`
                         <div class="dxfk-properties-section">
                           <h4 class="dxfk-properties-section-title">${section.title}</h4>

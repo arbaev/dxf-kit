@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { DxfData, DxfEntity, DxfViewportEntity } from "@/types/dxf";
 import { createThreeObjectsFromDXF } from "../createDXFScene";
 import { createLayoutObjects } from "../createLayoutObjects";
-import { getViewportMatrix } from "../viewportTransform";
+import { getViewportMatrix, getViewportRect } from "../viewportTransform";
 
 const NO_OFFSET = { x: 0, y: 0, z: 0 };
 
@@ -146,6 +146,80 @@ describe("createLayoutObjects", () => {
       if (geometry) source.push(geometry.getAttribute("position") as THREE.BufferAttribute);
     });
     expect(source).toContain(walls.geometry.getAttribute("position"));
+  });
+
+  describe("cutting big geometries down", () => {
+    // A cloud of short segments / small triangles, most of them outside any one viewport
+    const PRIMITIVES = 5000;
+    let seed = 1;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+    const createSource = (size: 2 | 3, indexed: boolean): THREE.LineSegments | THREE.Mesh => {
+      const vertices = new Float32Array(PRIMITIVES * size * 3);
+      for (let p = 0; p < PRIMITIVES; p++) {
+        // Runs of neighbours, so that blocks of every kind occur: inside, outside, across
+        const cx = Math.sin(p / 300) * 400 + random() * 20;
+        const cy = Math.cos(p / 170) * 300 + random() * 20;
+        const cz = random() * 100 - 50;
+        for (let j = 0; j < size; j++) {
+          vertices.set([cx + random() * 15, cy + random() * 15, cz + random() * 15], (p * size + j) * 3);
+        }
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
+      if (indexed) {
+        const index = Uint32Array.from({ length: PRIMITIVES * size }, (_, i) => PRIMITIVES * size - 1 - i);
+        geometry.setIndex(new THREE.BufferAttribute(index, 1));
+      }
+      return size === 2
+        ? new THREE.LineSegments(geometry, new THREE.LineBasicMaterial())
+        : new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
+    };
+
+    /** Indices of every primitive whose box touches the viewport, found one by one. */
+    const findVisible = (source: THREE.LineSegments | THREE.Mesh, size: number, vp: DxfViewportEntity, sheetOffset: typeof NO_OFFSET) => {
+      const matrix = getViewportMatrix(vp, NO_OFFSET, sheetOffset);
+      const rect = getViewportRect(vp, sheetOffset);
+      const position = source.geometry.getAttribute("position");
+      const count = position.count;
+      const result: number[] = [];
+      for (let i = 0; i < count; i += size) {
+        const indices = Array.from({ length: size }, (_, j) => source.geometry.index?.getX(i + j) ?? i + j);
+        const box = new THREE.Box3().setFromPoints(
+          indices.map((v) => new THREE.Vector3().fromBufferAttribute(position, v).applyMatrix4(matrix)),
+        );
+        if (box.intersectsBox(rect)) result.push(...indices);
+      }
+      return result;
+    };
+
+    const views: [string, Partial<DxfViewportEntity>][] = [
+      ["a top view", {}],
+      ["a twisted view", { viewTwist: 33, viewCenter: { x: 150, y: 80 } }],
+      ["a side view", { viewDirection: { x: 0, y: -1, z: 0 }, viewHeight: 60 }],
+      ["an oblique view", { viewDirection: { x: 1, y: -1, z: 1 }, viewHeight: 300 }],
+    ];
+    for (const [size, name] of [[2, "segments"], [3, "triangles"]] as const) {
+      for (const indexed of [false, true]) {
+        it(`keeps exactly the ${indexed ? "indexed " : ""}${name} that touch the viewport`, async () => {
+          const source = createSource(size, indexed);
+          const group = new THREE.Group().add(source);
+          for (const [view, extra] of views) {
+            const vp = viewport({ handle: "V1", ...extra });
+            const entities = dxf.entities.map((e) => (e.type === "VIEWPORT" ? vp : e));
+            const sheet = await createLayoutObjects({ ...dxf, entities } as DxfData, "Layout1", {
+              model: { group, materials: model.materials, originOffset: NO_OFFSET },
+              font,
+            });
+            const copy = viewportOf(sheet.group).children[0] as THREE.LineSegments;
+            const expected = findVisible(source, size, vp, sheet.originOffset);
+            expect(expected.length, view).toBeGreaterThan(0);
+            expect(expected.length, view).toBeLessThan(PRIMITIVES * size);
+            expect(Array.from(copy.geometry.index!.array), view).toEqual(expected);
+          }
+        });
+      }
+    }
   });
 
   it("leaves out layers frozen in the viewport", async () => {

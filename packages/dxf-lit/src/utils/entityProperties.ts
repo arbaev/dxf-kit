@@ -83,13 +83,16 @@ const formatAngleDegrees = (deg: number | undefined): string => {
   return `${formatNumber(deg, 2)}°`;
 };
 
-const formatBool = (b: boolean | undefined): string => (b ? "Yes" : "No");
+/** Translates a text of the listing itself; data from the drawing never goes through it. */
+type Translate = (text: string) => string;
 
-const lineweightLabel = (lw: number | undefined): string => {
-  if (lw === undefined) return "ByLayer";
-  if (lw === -3) return "Standard";
-  if (lw === -2) return "ByLayer";
-  if (lw === -1) return "ByBlock";
+const formatBool = (b: boolean | undefined, t: Translate): string => t(b ? "Yes" : "No");
+
+const lineweightLabel = (lw: number | undefined, t: Translate): string => {
+  if (lw === undefined) return t("ByLayer");
+  if (lw === -3) return t("Standard");
+  if (lw === -2) return t("ByLayer");
+  if (lw === -1) return t("ByBlock");
   // DXF lineweight is in hundredths of a millimeter (e.g. 25 → 0.25 mm).
   return `${(lw / 100).toFixed(2)} mm`;
 };
@@ -116,16 +119,17 @@ interface ColorDisplay {
 const resolveColorDisplay = (
   colorIndex: number | undefined,
   trueColor: number | undefined,
+  t: Translate,
 ): ColorDisplay => {
   if (trueColor !== undefined && Number.isFinite(trueColor)) {
     const hex = rgbNumberToHex(trueColor);
-    return { label: `True color ${hex.toUpperCase()}`, swatch: hex };
+    return { label: `${t("True color")} ${hex.toUpperCase()}`, swatch: hex };
   }
   if (colorIndex === undefined || colorIndex === 256) {
-    return { label: "ByLayer", swatch: NEUTRAL_SWATCH };
+    return { label: t("ByLayer"), swatch: NEUTRAL_SWATCH };
   }
   if (colorIndex === 0) {
-    return { label: "ByBlock", swatch: NEUTRAL_SWATCH };
+    return { label: t("ByBlock"), swatch: NEUTRAL_SWATCH };
   }
   if (colorIndex < 1 || colorIndex > 255) {
     return { label: `ACI ${colorIndex}`, swatch: NEUTRAL_SWATCH };
@@ -137,7 +141,7 @@ const resolveColorDisplay = (
 };
 
 /** Build the "General" section common to every entity. */
-const generalSection = (entity: DxfEntity): PropertySection => {
+const generalSection = (entity: DxfEntity, t: Translate): PropertySection => {
   const rows: PropertyRow[] = [];
   rows.push({ label: "Type", value: entity.type });
   if (entity.handle !== undefined) {
@@ -145,20 +149,20 @@ const generalSection = (entity: DxfEntity): PropertySection => {
   }
   rows.push({ label: "Layer", value: entity.layer || "0" });
 
-  const color = resolveColorDisplay(entity.colorIndex, entity.color);
+  const color = resolveColorDisplay(entity.colorIndex, entity.color, t);
   rows.push({ label: "Color", value: color.label, swatch: color.swatch });
 
-  rows.push({ label: "Linetype", value: entity.lineType || "ByLayer" });
-  rows.push({ label: "Lineweight", value: lineweightLabel(entity.lineweight) });
+  rows.push({ label: "Linetype", value: entity.lineType || t("ByLayer") });
+  rows.push({ label: "Lineweight", value: lineweightLabel(entity.lineweight, t) });
 
   if (entity.lineTypeScale !== undefined && entity.lineTypeScale !== 1) {
     rows.push({ label: "Linetype scale", value: formatNumber(entity.lineTypeScale, 3) });
   }
   if (entity.visible === false) {
-    rows.push({ label: "Visible", value: "No" });
+    rows.push({ label: "Visible", value: t("No") });
   }
   if (entity.inPaperSpace) {
-    rows.push({ label: "Space", value: "Paper" });
+    rows.push({ label: "Space", value: t("Paper") });
   }
   return { title: "General", rows };
 };
@@ -225,20 +229,20 @@ const pointGeometry = (e: DxfPointEntity): PropertySection => ({
   rows: [{ label: "Position", value: formatPoint(e.position), mono: true }],
 });
 
-const polylineGeometry = (e: DxfPolylineEntity): PropertySection => {
+const polylineGeometry = (e: DxfPolylineEntity, t: Translate): PropertySection => {
   const rows: PropertyRow[] = [
     { label: "Vertices", value: String(e.vertices.length) },
-    { label: "Closed", value: formatBool(e.shape) },
+    { label: "Closed", value: formatBool(e.shape, t) },
   ];
   if (e.width !== undefined && e.width !== 0) {
     rows.push({ label: "Width", value: formatNumber(e.width, 3) });
   }
-  if (e.isPolyfaceMesh) rows.push({ label: "Polyface mesh", value: "Yes" });
-  if (e.is3dPolygonMesh) rows.push({ label: "3D polygon mesh", value: "Yes" });
+  if (e.isPolyfaceMesh) rows.push({ label: "Polyface mesh", value: t("Yes") });
+  if (e.is3dPolygonMesh) rows.push({ label: "3D polygon mesh", value: t("Yes") });
   return { title: "Geometry", rows };
 };
 
-const splineGeometry = (e: DxfSplineEntity): PropertySection => {
+const splineGeometry = (e: DxfSplineEntity, t: Translate): PropertySection => {
   const cp = e.controlPoints?.length ?? e.numberOfControlPoints ?? 0;
   const fp = e.fitPoints?.length ?? 0;
   const rows: PropertyRow[] = [
@@ -246,8 +250,8 @@ const splineGeometry = (e: DxfSplineEntity): PropertySection => {
     { label: "Control points", value: String(cp) },
   ];
   if (fp > 0) rows.push({ label: "Fit points", value: String(fp) });
-  if (e.closed) rows.push({ label: "Closed", value: "Yes" });
-  if (e.periodic) rows.push({ label: "Periodic", value: "Yes" });
+  if (e.closed) rows.push({ label: "Closed", value: t("Yes") });
+  if (e.periodic) rows.push({ label: "Periodic", value: t("Yes") });
   return { title: "Geometry", rows };
 };
 
@@ -267,10 +271,10 @@ const solidGeometry = (e: DxfSolidEntity | Dxf3DFaceEntity): PropertySection => 
   };
 };
 
-const hatchGeometry = (e: DxfHatchEntity): PropertySection => {
+const hatchGeometry = (e: DxfHatchEntity, t: Translate): PropertySection => {
   const rows: PropertyRow[] = [
     { label: "Pattern", value: e.patternName || "—" },
-    { label: "Solid fill", value: formatBool(e.solid) },
+    { label: "Solid fill", value: formatBool(e.solid, t) },
     { label: "Boundary paths", value: String(e.boundaryPaths.length) },
   ];
   if (!e.solid) {
@@ -323,14 +327,14 @@ const DIMENSION_TYPE_LABELS: Record<number, string> = {
   6: "Ordinate",
 };
 
-const dimensionGeometry = (e: DxfDimensionEntity): PropertySection => {
+const dimensionGeometry = (e: DxfDimensionEntity, t: Translate): PropertySection => {
   const rows: PropertyRow[] = [];
   if (e.dimensionType !== undefined) {
     // Lower 4 bits hold the type code (upper bits are flags).
     const kind = e.dimensionType & 0x07;
     rows.push({
       label: "Dimension type",
-      value: DIMENSION_TYPE_LABELS[kind] ?? `Type ${kind}`,
+      value: kind in DIMENSION_TYPE_LABELS ? t(DIMENSION_TYPE_LABELS[kind]) : `${t("Type")} ${kind}`,
     });
   }
   if (e.styleName) rows.push({ label: "Style", value: e.styleName });
@@ -346,13 +350,13 @@ const dimensionGeometry = (e: DxfDimensionEntity): PropertySection => {
   return { title: "Geometry", rows };
 };
 
-const leaderGeometry = (e: DxfLeaderEntity): PropertySection => {
+const leaderGeometry = (e: DxfLeaderEntity, t: Translate): PropertySection => {
   const rows: PropertyRow[] = [
     { label: "Vertices", value: String(e.vertices.length) },
   ];
   if (e.styleName) rows.push({ label: "Style", value: e.styleName });
-  if (e.arrowHeadFlag === 0) rows.push({ label: "Arrowhead", value: "Off" });
-  if (e.pathType === 1) rows.push({ label: "Path type", value: "Spline" });
+  if (e.arrowHeadFlag === 0) rows.push({ label: "Arrowhead", value: t("Off") });
+  if (e.pathType === 1) rows.push({ label: "Path type", value: t("Spline") });
   return { title: "Geometry", rows };
 };
 
@@ -447,20 +451,30 @@ const buildTextSection = (entity: DxfEntity): PropertySection | null => {
  *
  * Always returns at least the General section. Unknown entity types fall
  * back to General only.
+ *
+ * `labels` translates row labels, section titles and fixed values, keyed by their
+ * English text; anything missing there stays English.
  */
-export function getEntityProperties(entity: DxfEntity): PropertySection[] {
-  const sections: PropertySection[] = [generalSection(entity)];
+export function getEntityProperties(
+  entity: DxfEntity,
+  labels: Record<string, string> = {},
+): PropertySection[] {
+  const t: Translate = (text) => labels[text] ?? text;
+  const sections: PropertySection[] = [generalSection(entity, t)];
 
-  const geom = buildGeometrySection(entity);
+  const geom = buildGeometrySection(entity, t);
   if (geom && geom.rows.length > 0) sections.push(geom);
 
   const text = buildTextSection(entity);
   if (text) sections.push(text);
 
-  return sections;
+  return sections.map(({ title, rows }) => ({
+    title: t(title),
+    rows: rows.map((row) => ({ ...row, label: t(row.label) })),
+  }));
 }
 
-function buildGeometrySection(entity: DxfEntity): PropertySection | null {
+function buildGeometrySection(entity: DxfEntity, t: Translate): PropertySection | null {
   switch (entity.type) {
     case "LINE": return lineGeometry(entity as DxfLineEntity);
     case "CIRCLE": return circleGeometry(entity as DxfCircleEntity);
@@ -468,14 +482,14 @@ function buildGeometrySection(entity: DxfEntity): PropertySection | null {
     case "ELLIPSE": return ellipseGeometry(entity as DxfEllipseEntity);
     case "POINT": return pointGeometry(entity as DxfPointEntity);
     case "POLYLINE":
-    case "LWPOLYLINE": return polylineGeometry(entity as DxfPolylineEntity);
-    case "SPLINE": return splineGeometry(entity as DxfSplineEntity);
+    case "LWPOLYLINE": return polylineGeometry(entity as DxfPolylineEntity, t);
+    case "SPLINE": return splineGeometry(entity as DxfSplineEntity, t);
     case "SOLID":
     case "3DFACE": return solidGeometry(entity as DxfSolidEntity | Dxf3DFaceEntity);
-    case "HATCH": return hatchGeometry(entity as DxfHatchEntity);
+    case "HATCH": return hatchGeometry(entity as DxfHatchEntity, t);
     case "INSERT": return insertGeometry(entity as DxfInsertEntity);
-    case "DIMENSION": return dimensionGeometry(entity as DxfDimensionEntity);
-    case "LEADER": return leaderGeometry(entity as DxfLeaderEntity);
+    case "DIMENSION": return dimensionGeometry(entity as DxfDimensionEntity, t);
+    case "LEADER": return leaderGeometry(entity as DxfLeaderEntity, t);
     case "MULTILEADER": return mleaderGeometry(entity as DxfMLeaderEntity);
     case "MLINE": return mlineGeometry(entity as DxfMlineEntity);
     case "XLINE":

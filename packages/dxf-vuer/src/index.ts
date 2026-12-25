@@ -68,6 +68,10 @@ export {
   type PropertyRow,
   type PropertySection,
 } from "./utils/entityProperties";
+export {
+  DEFAULT_MESSAGES,
+  type ViewerMessages,
+} from "./utils/messages";
 
 // Re-export everything from dxf-render (backward compatibility)
 export * from "dxf-render";

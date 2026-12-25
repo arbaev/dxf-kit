@@ -17,6 +17,12 @@ const NON_RECTANGULAR_CLIP_FLAG = 0x10000;
  */
 const TRIM_MIN_VERTICES = 2000;
 
+/**
+ * Segments / triangles per block when cutting a geometry down. Neighbours in the buffer
+ * are mostly neighbours in the drawing, so whole blocks fall outside a viewport or inside it.
+ */
+const TRIM_BLOCK_PRIMITIVES = 256;
+
 /** Time budget per chunk before yielding to the browser (ms) */
 const CHUNK_TIME_MS = 16;
 const yieldToMain = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -247,6 +253,35 @@ function createCopy(
   return new THREE.Line(geometry, material);
 }
 
+/** Block boxes by geometry: the same model geometry is trimmed for every viewport. */
+const blockBoxesCache = new WeakMap<THREE.BufferGeometry, Float64Array>();
+
+/** Boxes (min x, y, z, max x, y, z) of consecutive blocks of `blockSize` indices. */
+function getBlockBoxes(geometry: THREE.BufferGeometry, blockSize: number): Float64Array {
+  const cached = blockBoxesCache.get(geometry);
+  if (cached) return cached;
+
+  const vertices = geometry.getAttribute("position").array;
+  const index = geometry.index?.array;
+  const count = index ? index.length : vertices.length / 3;
+  const boxes = new Float64Array(Math.ceil(count / blockSize) * 6);
+  for (let start = 0, b = 0; start < count; start += blockSize, b += 6) {
+    boxes.fill(Infinity, b, b + 3);
+    boxes.fill(-Infinity, b + 3, b + 6);
+    const end = Math.min(start + blockSize, count);
+    for (let i = start; i < end; i++) {
+      const v = (index ? index[i] : i) * 3;
+      for (let axis = 0; axis < 3; axis++) {
+        const value = vertices[v + axis];
+        if (value < boxes[b + axis]) boxes[b + axis] = value;
+        if (value > boxes[b + 3 + axis]) boxes[b + 3 + axis] = value;
+      }
+    }
+  }
+  blockBoxesCache.set(geometry, boxes);
+  return boxes;
+}
+
 /**
  * Geometry to draw for one object in a viewport: `null` when nothing of it can be seen,
  * the original when it is small or fully visible, otherwise a geometry that shares the
@@ -280,26 +315,51 @@ function trimGeometry(
   const count = sourceIndex ? sourceIndex.length : position.count;
   // Only the 2D part of the matrix matters: depth is flattened
   const m = localToSheet.elements;
+  // Rounding slack for the block test, so that it never drops what the exact one keeps
+  const tolerance = 1e-6 * (max.x - min.x + max.y - min.y);
   const kept = new Uint32Array(count);
   let keptCount = 0;
 
-  for (let i = 0; i + primitiveSize <= count; i += primitiveSize) {
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (let j = 0; j < primitiveSize; j++) {
-      const v = (sourceIndex ? sourceIndex[i + j] : i + j) * 3;
-      const x = m[0] * vertices[v] + m[4] * vertices[v + 1] + m[8] * vertices[v + 2] + m[12];
-      const y = m[1] * vertices[v] + m[5] * vertices[v + 1] + m[9] * vertices[v + 2] + m[13];
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-    }
-    if (maxX < min.x || minX > max.x || maxY < min.y || minY > max.y) continue;
-    for (let j = 0; j < primitiveSize; j++) {
-      kept[keptCount++] = sourceIndex ? sourceIndex[i + j] : i + j;
+  const blockSize = TRIM_BLOCK_PRIMITIVES * primitiveSize;
+  const blockBoxes = getBlockBoxes(geometry, blockSize);
+  for (let start = 0, b = 0; start < count; start += blockSize, b += 6) {
+    const end = Math.min(start + blockSize, count);
+    // Block box on the sheet: transformed center ± half sizes, valid for any rotation
+    const cx = (blockBoxes[b] + blockBoxes[b + 3]) / 2;
+    const cy = (blockBoxes[b + 1] + blockBoxes[b + 4]) / 2;
+    const cz = (blockBoxes[b + 2] + blockBoxes[b + 5]) / 2;
+    const hx = (blockBoxes[b + 3] - blockBoxes[b]) / 2;
+    const hy = (blockBoxes[b + 4] - blockBoxes[b + 1]) / 2;
+    const hz = (blockBoxes[b + 5] - blockBoxes[b + 2]) / 2;
+    const x = m[0] * cx + m[4] * cy + m[8] * cz + m[12];
+    const y = m[1] * cx + m[5] * cy + m[9] * cz + m[13];
+    const dx = Math.abs(m[0]) * hx + Math.abs(m[4]) * hy + Math.abs(m[8]) * hz;
+    const dy = Math.abs(m[1]) * hx + Math.abs(m[5]) * hy + Math.abs(m[9]) * hz;
+    if (x + dx < min.x - tolerance || x - dx > max.x + tolerance) continue;
+    if (y + dy < min.y - tolerance || y - dy > max.y + tolerance) continue;
+    const blockVisible =
+      x - dx >= min.x && x + dx <= max.x && y - dy >= min.y && y + dy <= max.y;
+
+    for (let i = start; i + primitiveSize <= end; i += primitiveSize) {
+      if (!blockVisible) {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (let j = 0; j < primitiveSize; j++) {
+          const v = (sourceIndex ? sourceIndex[i + j] : i + j) * 3;
+          const vx = m[0] * vertices[v] + m[4] * vertices[v + 1] + m[8] * vertices[v + 2] + m[12];
+          const vy = m[1] * vertices[v] + m[5] * vertices[v + 1] + m[9] * vertices[v + 2] + m[13];
+          if (vx < minX) minX = vx;
+          if (vx > maxX) maxX = vx;
+          if (vy < minY) minY = vy;
+          if (vy > maxY) maxY = vy;
+        }
+        if (maxX < min.x || minX > max.x || maxY < min.y || minY > max.y) continue;
+      }
+      for (let j = 0; j < primitiveSize; j++) {
+        kept[keptCount++] = sourceIndex ? sourceIndex[i + j] : i + j;
+      }
     }
   }
 

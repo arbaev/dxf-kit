@@ -2,23 +2,32 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import type { PickingEvent } from "../hooks/usePicking";
 import { getEntityProperties, type PropertySection } from "../utils/entityProperties";
 import { cx } from "../utils/classNames";
+import { resolveMessages, type ViewerMessages } from "../utils/messages";
 import "./PropertiesPanel.css";
 
 export interface PropertiesPanelProps {
   /** Picking event of the currently selected entity, or null when nothing is selected. */
   event?: PickingEvent | null;
   darkTheme?: boolean;
+  /** Translated texts; missing ones stay English. */
+  messages?: Partial<ViewerMessages>;
   /** Extra class merged onto the `.dxfk-properties-panel` root. */
   className?: string;
 }
 
-export function PropertiesPanel({ event = null, darkTheme = false, className }: PropertiesPanelProps) {
+export function PropertiesPanel({
+  event = null,
+  darkTheme = false,
+  messages,
+  className,
+}: PropertiesPanelProps) {
   const [isExpanded, setIsExpanded] = useState(true);
+  const texts = useMemo(() => resolveMessages(messages), [messages]);
 
   const sections = useMemo<PropertySection[]>(() => {
     if (!event?.entity) return [];
-    return getEntityProperties(event.entity);
-  }, [event]);
+    return getEntityProperties(event.entity, texts.propertyLabels);
+  }, [event, texts]);
 
   const onHeaderKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -36,45 +45,43 @@ export function PropertiesPanel({ event = null, darkTheme = false, className }: 
         className,
       )}
       role="region"
-      aria-label="Entity properties panel"
+      aria-label={texts.propertiesPanel}
     >
       <div
         className="dxfk-properties-panel-header"
         role="button"
         tabIndex={0}
         aria-expanded={isExpanded}
-        aria-label={isExpanded ? "Collapse properties panel" : "Expand properties panel"}
         onClick={() => setIsExpanded((v) => !v)}
         onKeyDown={onHeaderKeyDown}
       >
         <span className="dxfk-properties-panel-title">
-          Properties
+          {texts.properties}
           {event && (
             <>
               : <code className="dxfk-properties-panel-type">{event.type}</code>
             </>
           )}
         </span>
-        <button
+        <span
           className="dxfk-properties-panel-collapse"
-          title={isExpanded ? "Collapse" : "Expand"}
-          aria-label={isExpanded ? "Collapse" : "Expand"}
-          tabIndex={-1}
+          title={isExpanded ? texts.collapse : texts.expand}
+          aria-hidden="true"
         >
           {isExpanded ? "−" : "+"}
-        </button>
+        </span>
       </div>
 
       {isExpanded && (
         <div className="dxfk-properties-panel-body">
           {!event ? (
-            <div className="dxfk-properties-empty">Click an entity to inspect its properties.</div>
+            <div className="dxfk-properties-empty">{texts.propertiesEmpty}</div>
           ) : (
             sections.map((section) => (
               <div key={section.title} className="dxfk-properties-section">
                 <h4 className="dxfk-properties-section-title">{section.title}</h4>
-                {section.rows.map((row) => (
-                  <div key={row.label} className="dxfk-properties-row">
+                {section.rows.map((row, index) => (
+                  <div key={index} className="dxfk-properties-row">
                     <span className="dxfk-properties-label">{row.label}</span>
                     <span className="dxfk-properties-value-wrap">
                       {row.swatch && (

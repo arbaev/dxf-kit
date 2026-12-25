@@ -121,7 +121,7 @@ they are in sheet units.
 
 ```js
 viewer.highlight(["1A2", "1B4"]);
-viewer.clearHighlight();
+viewer.clearHighlight(); // hover and highlight(); clearSelection() is for the clicked entity
 viewer.zoomToEntity(["1A2"]);
 viewer.zoomToLayer("WALLS");
 viewer.setMeasureMode("distance"); // "none" | "distance" | "area" | "angle"
@@ -144,11 +144,13 @@ Read-only state getters: `loadingPhase`, `loadingProgress`, `errorMessage`,
 ### Common attributes
 
 `url`, `file-name`, `font-url`, `dark-theme`, `show-rulers`, `show-layer-panel`,
+`layer-panel-collapsed` (open with the panel collapsed),
 `show-properties-panel`, `show-coordinates`, `show-zoom-level`, `show-reset-button`,
 `show-fullscreen-button`, `show-export-button`, `show-measure-button`,
 `show-measure-area-button`, `show-measure-angle-button`, `picking-enabled`,
 `rectangle-selection`, `measure-mode`, `ruler-units`, `layout`, `show-layout-tabs`, `allow-drop`,
-`keyboard-navigation`, `highlight-color`, `measure-color`, and `*-position`
+`keyboard-navigation`, `highlight-color`,
+`selection-color` (outline of the entity shown in the properties panel), `measure-color`, and `*-position`
 overlay placement attributes.
 
 > **Default-true booleans:** to turn one off, write the explicit value
@@ -178,6 +180,24 @@ properties / events / methods:
 
 Slots: `toolbar`, `toolbar-extra`, `overlay`, `loading`, `error`, `empty-state`.
 When a slot is empty, the built-in UI renders as fallback.
+
+## Translating the UI
+
+`messages` is a property (an object, so there is no attribute for it):
+
+```js
+viewer.messages = {
+  layers: "Ebenen",
+  showAll: "Alle",
+  hideAll: "Keine",
+  filterLayers: "Ebenen filtern…",
+  noLayersMatch: "Keine Ebene passt zu „{query}“",
+  properties: "Eigenschaften",
+  propertyLabels: { Layer: "Ebene", Color: "Farbe", Yes: "Ja", No: "Nein" },
+};
+```
+
+Texts you leave out stay English; `DEFAULT_MESSAGES` is the full list. They are plain strings (`{name}` / `{query}` are placeholders), so a locale can live in a JSON file. `propertyLabels` is keyed by the English text of a row label, section title or fixed value; layer names, text contents and other data of the drawing are never translated. The debug overlay (`showDebugInfo`) stays English.
 
 ## Theming
 

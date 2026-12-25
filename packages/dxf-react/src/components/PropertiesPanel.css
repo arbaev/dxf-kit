@@ -4,6 +4,8 @@
   border-radius: var(--dxfk-border-radius, 4px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   max-height: 50vh;
+  /* Not taller than the viewer itself (the overlay grid is the size container) */
+  max-height: min(50vh, 100cqh);
   display: flex;
   flex-direction: column;
   min-width: 220px;
@@ -50,11 +52,8 @@
 }
 
 .dxfk-properties-panel-collapse {
-  background: none;
-  border: none;
   font-size: 16px;
   font-weight: 600;
-  cursor: pointer;
   color: var(--dxfk-text-secondary, #757575);
   padding: 0 4px;
   line-height: 1;
@@ -187,7 +186,6 @@
   .dxfk-properties-panel {
     min-width: 180px;
     max-width: 240px;
-    max-height: 40%;
   }
 
   .dxfk-properties-label {

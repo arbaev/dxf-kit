@@ -5,34 +5,30 @@
       { 'dxfk-properties-panel--collapsed': !isExpanded, 'dxfk-dark': darkTheme }
     ]"
     role="region"
-    aria-label="Entity properties panel"
+    :aria-label="texts.propertiesPanel"
   >
     <div
       class="dxfk-properties-panel-header"
       role="button"
       tabindex="0"
       :aria-expanded="isExpanded"
-      :aria-label="isExpanded ? 'Collapse properties panel' : 'Expand properties panel'"
       @click="isExpanded = !isExpanded"
       @keydown.enter.prevent="isExpanded = !isExpanded"
       @keydown.space.prevent="isExpanded = !isExpanded"
     >
       <span class="dxfk-properties-panel-title">
-        Properties<template v-if="event">: <code class="dxfk-properties-panel-type">{{ event.type }}</code></template>
+        {{ texts.properties }}<template v-if="event">: <code class="dxfk-properties-panel-type">{{ event.type }}</code></template>
       </span>
-      <button
+      <span
         class="dxfk-properties-panel-collapse"
-        :title="isExpanded ? 'Collapse' : 'Expand'"
-        :aria-label="isExpanded ? 'Collapse' : 'Expand'"
-        tabindex="-1"
-      >
-        {{ isExpanded ? '−' : '+' }}
-      </button>
+        :title="isExpanded ? texts.collapse : texts.expand"
+        aria-hidden="true"
+      >{{ isExpanded ? '−' : '+' }}</span>
     </div>
 
     <div v-if="isExpanded" class="dxfk-properties-panel-body">
       <div v-if="!event" class="dxfk-properties-empty">
-        Click an entity to inspect its properties.
+        {{ texts.propertiesEmpty }}
       </div>
       <template v-else>
         <div
@@ -42,8 +38,8 @@
         >
           <h4 class="dxfk-properties-section-title">{{ section.title }}</h4>
           <div
-            v-for="row in section.rows"
-            :key="row.label"
+            v-for="(row, index) in section.rows"
+            :key="index"
             class="dxfk-properties-row"
           >
             <span class="dxfk-properties-label">{{ row.label }}</span>
@@ -71,23 +67,29 @@
 import { ref, computed } from "vue";
 import type { PickingEvent } from "../composables/usePicking";
 import { getEntityProperties, type PropertySection } from "../utils/entityProperties";
+import { resolveMessages, type ViewerMessages } from "../utils/messages";
 
 interface Props {
   /** Picking event of the currently selected entity, or null when nothing is selected. */
   event?: PickingEvent | null;
   darkTheme?: boolean;
+  /** Translated texts; missing ones stay English. */
+  messages?: Partial<ViewerMessages>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   event: null,
   darkTheme: false,
+  messages: undefined,
 });
+
+const texts = computed(() => resolveMessages(props.messages));
 
 const isExpanded = ref(true);
 
 const sections = computed<PropertySection[]>(() => {
   if (!props.event?.entity) return [];
-  return getEntityProperties(props.event.entity);
+  return getEntityProperties(props.event.entity, texts.value.propertyLabels);
 });
 </script>
 
@@ -98,6 +100,8 @@ const sections = computed<PropertySection[]>(() => {
   border-radius: var(--dxfk-border-radius, 4px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   max-height: 50vh;
+  /* Not taller than the viewer itself (the overlay grid is the size container) */
+  max-height: min(50vh, 100cqh);
   display: flex;
   flex-direction: column;
   min-width: 220px;
@@ -144,11 +148,8 @@ const sections = computed<PropertySection[]>(() => {
 }
 
 .dxfk-properties-panel-collapse {
-  background: none;
-  border: none;
   font-size: 16px;
   font-weight: 600;
-  cursor: pointer;
   color: var(--dxfk-text-secondary, #757575);
   padding: 0 4px;
   line-height: 1;
@@ -281,7 +282,6 @@ const sections = computed<PropertySection[]>(() => {
   .dxfk-properties-panel {
     min-width: 180px;
     max-width: 240px;
-    max-height: 40%;
   }
 
   .dxfk-properties-label {

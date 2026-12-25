@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import type { DxfLayoutInfo } from "dxf-render";
 import { cx } from "../utils/classNames";
+import { resolveMessages, type ViewerMessages } from "../utils/messages";
 import { revealTab, scrollStripByWheel } from "../utils/tabStrip";
 import "./LayoutTabs.css";
 
@@ -9,6 +10,8 @@ export interface LayoutTabsProps {
   /** Name of the tab being shown. */
   current: string;
   darkTheme?: boolean;
+  /** Translated texts; missing ones stay English. */
+  messages?: Partial<ViewerMessages>;
   className?: string;
   onSelect?: (layoutName: string) => void;
 }
@@ -18,9 +21,11 @@ export function LayoutTabs({
   layouts,
   current,
   darkTheme = false,
+  messages,
   className,
   onSelect,
 }: LayoutTabsProps) {
+  const texts = resolveMessages(messages);
   const rootRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   /** The tabs do not fit — offer the menu with all of them. */
@@ -59,10 +64,10 @@ export function LayoutTabs({
     <nav
       ref={rootRef}
       className={cx("dxfk-layout-tabs", darkTheme && "dxfk-dark", className)}
-      aria-label="Drawing layouts"
+      aria-label={texts.layouts}
     >
       {overflowing && (
-        <div className="dxfk-layout-menu" title="All layouts">
+        <div className="dxfk-layout-menu" title={texts.allLayouts}>
           <svg
             width="14"
             height="14"
@@ -76,7 +81,7 @@ export function LayoutTabs({
           </svg>
           <select
             className="dxfk-layout-menu-select"
-            aria-label="All layouts"
+            aria-label={texts.allLayouts}
             value={current}
             onChange={(e: ChangeEvent<HTMLSelectElement>) => onSelect?.(e.target.value)}
           >

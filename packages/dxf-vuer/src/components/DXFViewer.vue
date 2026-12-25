@@ -4,7 +4,7 @@
     class="dxfk-viewer"
     :class="[{ 'dxfk-dark': darkTheme }, classes?.root]"
     role="region"
-    aria-label="DXF drawing viewer"
+    :aria-label="texts.viewer"
     :aria-busy="isLoading"
     @mousemove="handleMouseMove"
     @mouseleave="handleMouseLeave"
@@ -29,8 +29,8 @@
           <line x1="12" y1="9" x2="12" y2="14" />
           <circle cx="12" cy="17" r="1" fill="currentColor" stroke="none" />
         </svg>
-        <div class="dxfk-message-title">WebGL Not Supported</div>
-        <div class="dxfk-message-text">Update your browser or enable hardware acceleration</div>
+        <div class="dxfk-message-title">{{ texts.webglNotSupported }}</div>
+        <div class="dxfk-message-text">{{ texts.webglHint }}</div>
       </div>
     </div>
 
@@ -72,6 +72,7 @@
       :layouts="layoutTabs"
       :current="currentLayout"
       :dark-theme="darkTheme"
+      :messages="messages"
       @select="selectLayout"
     />
 
@@ -105,13 +106,13 @@
             exportToPNG,
             toggleFullscreen,
             isFullscreen,
-            measureMode,
+            measureMode: currentMeasureMode,
             toggleMeasureDistance,
             toggleMeasureArea,
             toggleMeasureAngle,
-            measureDistanceActive: measureMode === 'distance',
-            measureAreaActive: measureMode === 'area',
-            measureAngleActive: measureMode === 'angle',
+            measureDistanceActive: currentMeasureMode === 'distance',
+            measureAreaActive: currentMeasureMode === 'area',
+            measureAngleActive: currentMeasureMode === 'angle',
           }"
         >
           <ViewerToolbar
@@ -120,13 +121,14 @@
             :show-reset-button="showResetButton"
             :show-fullscreen-button="showFullscreenButton"
             :show-measure-button="showMeasureButton"
-            :measure-active="measureMode === 'distance'"
+            :measure-active="currentMeasureMode === 'distance'"
             :show-measure-area-button="showMeasureAreaButton"
-            :measure-area-active="measureMode === 'area'"
+            :measure-area-active="currentMeasureMode === 'area'"
             :show-measure-angle-button="showMeasureAngleButton"
-            :measure-angle-active="measureMode === 'angle'"
+            :measure-angle-active="currentMeasureMode === 'angle'"
             :is-fullscreen="isFullscreen"
             :dark-theme="darkTheme"
+            :messages="messages"
             @export="exportToPNG"
             @reset-view="handleResetView"
             @toggle-fullscreen="toggleFullscreen"
@@ -149,13 +151,13 @@
             <div class="dxfk-coord-row">
               <span class="dxfk-coord-label">X:</span>
               <span class="dxfk-coord-value" :class="{ 'dxfk-coord-value--na': !isCursorVisible }">
-                {{ isCursorVisible ? cursorX.toFixed(2) : "N/A" }}
+                {{ isCursorVisible ? cursorX.toFixed(2) : texts.notAvailable }}
               </span>
             </div>
             <div class="dxfk-coord-row">
               <span class="dxfk-coord-label">Y:</span>
               <span class="dxfk-coord-value" :class="{ 'dxfk-coord-value--na': !isCursorVisible }">
-                {{ isCursorVisible ? cursorY.toFixed(2) : "N/A" }}
+                {{ isCursorVisible ? cursorY.toFixed(2) : texts.notAvailable }}
               </span>
             </div>
           </template>
@@ -181,6 +183,8 @@
           :layers="layerList"
           :dark-theme="darkTheme"
           :group-layers="groupLayers"
+          :default-collapsed="layerPanelCollapsed"
+          :messages="messages"
           @toggle-layer="handleToggleLayer"
           @show-all="handleShowAllLayers"
           @hide-all="handleHideAllLayers"
@@ -192,6 +196,7 @@
           :class="classes?.propertiesPanel"
           :event="selectedEntity"
           :dark-theme="darkTheme"
+          :messages="messages"
         />
 
         <slot
@@ -215,10 +220,10 @@
           <div class="dxfk-message-text">
             {{
               loadingPhase === "fetching"
-                ? "Loading DXF..."
+                ? texts.loading
                 : loadingPhase === "parsing"
-                  ? "Parsing DXF..."
-                  : "Rendering..."
+                  ? texts.parsing
+                  : texts.rendering
             }}
           </div>
           <div v-if="loadingPhase === 'rendering'" class="dxfk-progress-container">
@@ -255,7 +260,7 @@
             <line x1="12" y1="9" x2="12" y2="14" />
             <circle cx="12" cy="17" r="1" fill="currentColor" stroke="none" />
           </svg>
-          <div class="dxfk-message-title">Error</div>
+          <div class="dxfk-message-title">{{ texts.error }}</div>
           <div class="dxfk-message-text">{{ errorMessage }}</div>
         </div>
       </slot>
@@ -280,7 +285,7 @@
             <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
             <polyline points="13 2 13 9 20 9" />
           </svg>
-          <div class="dxfk-message-text">Select a DXF file to view</div>
+          <div class="dxfk-message-text">{{ texts.emptyState }}</div>
         </div>
       </slot>
     </div>
@@ -310,9 +315,9 @@
       }"
       aria-live="polite"
     >
-      <div class="dxfk-measure-area-row">Area: {{ areaLabel.areaText }}</div>
+      <div class="dxfk-measure-area-row">{{ texts.area }}: {{ areaLabel.areaText }}</div>
       <div class="dxfk-measure-area-row dxfk-measure-area-row--secondary">
-        Perimeter: {{ areaLabel.perimeterText }}
+        {{ texts.perimeter }}: {{ areaLabel.perimeterText }}
       </div>
     </div>
 
@@ -364,7 +369,7 @@
           <polyline points="7 10 12 15 17 10" />
           <line x1="12" y1="15" x2="12" y2="3" />
         </svg>
-        <div class="dxfk-message-text">Drop DXF file here</div>
+        <div class="dxfk-message-text">{{ texts.dropFile }}</div>
       </div>
     </div>
   </div>
@@ -414,6 +419,7 @@ import { useMeasureLabels } from "../composables/useMeasureLabels";
 import { useCursorCoordinates } from "../composables/useCursorCoordinates";
 import { useDragAndDrop } from "../composables/useDragAndDrop";
 import { useFullscreen } from "../composables/useFullscreen";
+import { resolveMessages, type ViewerMessages } from "../utils/messages";
 import type {
   OverlayPosition,
   ViewerClasses,
@@ -448,6 +454,8 @@ interface Props {
   showExportButton?: boolean;
   showLayerPanel?: boolean;
   groupLayers?: boolean | GroupLayersByPrefixOptions;
+  /** Open with the layer panel collapsed to its header. Default `false`. */
+  layerPanelCollapsed?: boolean;
   showPropertiesPanel?: boolean;
   allowDrop?: boolean;
   darkTheme?: boolean;
@@ -464,6 +472,8 @@ interface Props {
   highlightOnHover?: boolean;
   highlightAssociated?: boolean;
   highlightColor?: string;
+  /** Color of the outline around the entity shown in the properties panel. */
+  selectionColor?: string;
   pickingDebug?: boolean;
   persistLayersKey?: string;
   hiddenLayers?: string[];
@@ -474,6 +484,10 @@ interface Props {
   rectangleSelection?: boolean;
   rectangleSelectionModifier?: RectSelectionModifier;
   rectangleSelectionMode?: RectSelectionMode;
+  /**
+   * Active measurement tool. Supports `v-model:measureMode`. Leave undefined to let the
+   * toolbar buttons and `setMeasureMode()` switch the tools on their own.
+   */
   measureMode?: MeasureMode;
   showMeasureButton?: boolean;
   showMeasureAreaButton?: boolean;
@@ -496,6 +510,8 @@ interface Props {
   layout?: string;
   /** Show the Model / sheet tabs along the bottom edge when the drawing has sheets. */
   showLayoutTabs?: boolean;
+  /** Translated texts of the built-in UI; missing ones stay English. */
+  messages?: Partial<ViewerMessages>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -512,6 +528,7 @@ const props = withDefaults(defineProps<Props>(), {
   showExportButton: false,
   showLayerPanel: true,
   groupLayers: false,
+  layerPanelCollapsed: false,
   showPropertiesPanel: false,
   allowDrop: false,
   darkTheme: false,
@@ -528,6 +545,7 @@ const props = withDefaults(defineProps<Props>(), {
   highlightOnHover: true,
   highlightAssociated: true,
   highlightColor: "#ffaa00",
+  selectionColor: "#ff00cc",
   pickingDebug: false,
   persistLayersKey: "",
   keyboardNavigation: true,
@@ -537,7 +555,7 @@ const props = withDefaults(defineProps<Props>(), {
   rectangleSelection: false,
   rectangleSelectionModifier: "shift",
   rectangleSelectionMode: "auto",
-  measureMode: "none",
+  measureMode: undefined,
   showMeasureButton: false,
   showMeasureAreaButton: false,
   showMeasureAngleButton: false,
@@ -547,7 +565,10 @@ const props = withDefaults(defineProps<Props>(), {
   snapToGeometry: true,
   layout: undefined,
   showLayoutTabs: false,
+  messages: undefined,
 });
+
+const texts = computed(() => resolveMessages(props.messages));
 
 interface Emits {
   (e: "dxf-loaded", success: boolean): void;
@@ -621,9 +642,17 @@ const keyboardNav = useKeyboardNavigation({
 });
 
 const picking = usePicking();
+// Separate overlays, so that hovering wipes neither the entities marked by `highlight()`
+// nor the selected one. Drawn in this order.
+const hoverCtl = useHighlight();
 const highlightCtl = useHighlight();
+const selectionCtl = useHighlight();
+const highlightOverlays = [hoverCtl, highlightCtl, selectionCtl];
 const rectSelection = useRectangleSelection();
 const rectSelScreenRect = rectSelection.screenRect;
+// `measureMode` left unbound: the viewer keeps the mode itself
+const internalMeasureMode = ref<MeasureMode>("none");
+const currentMeasureMode = computed(() => props.measureMode ?? internalMeasureMode.value);
 const measurement = useMeasurement();
 const measureState = measurement.state;
 const areaMeasurement = useAreaMeasurement();
@@ -644,22 +673,25 @@ const setupPickingForDxf = (dxf: DxfData): void => {
   const oo = getOriginOffset();
   const offset = { x: oo.x, y: oo.y, z: oo.z };
   picking.installPickingData(dxf, scene, offset, { font: getFont() });
+  hoverCtl.init(scene, offset, props.highlightColor);
   highlightCtl.init(scene, offset, props.highlightColor);
+  selectionCtl.init(scene, offset, props.selectionColor);
   const entityIdx = picking.getEntityIndex();
   const pickingIdx = picking.getPickingIndex();
   if (entityIdx && pickingIdx) {
-    highlightCtl.installHighlightData(entityIdx, pickingIdx);
+    for (const overlay of highlightOverlays) overlay.installHighlightData(entityIdx, pickingIdx);
   }
   if (pickingIdx) {
     rectSelection.installRectData(pickingIdx, offset);
   }
   if (props.pickingDebug) picking.setDebug(true);
   lastDxfForPicking = dxf;
+  // Whatever was highlighted belongs to the previous drawing or sheet
+  clearHighlight();
 };
 
 const teardownPicking = (): void => {
-  highlightCtl.removeHighlightData();
-  highlightCtl.dispose();
+  for (const overlay of highlightOverlays) overlay.dispose();
   picking.removePickingData(getScene());
   rectSelection.removeRectData();
   lastDxfForPicking = null;
@@ -685,7 +717,7 @@ const ensureSnapData = (dxf?: DxfData | null): void => {
     snap.setData(pi, ei);
     return;
   }
-  if (props.measureMode === "none") {
+  if (currentMeasureMode.value === "none") {
     snap.setData(null, null);
     return;
   }
@@ -696,10 +728,10 @@ const handleEntityHover = (event: PickingEvent | null): void => {
   emit("entity-hover", event);
   if (!props.highlightOnHover) return;
   if (!event) {
-    highlightCtl.clear();
+    hoverCtl.clear();
   } else {
     const entries = collectHighlightEntries(event);
-    if (entries.length > 0) highlightCtl.highlight(entries);
+    if (entries.length > 0) hoverCtl.highlight(entries);
   }
   renderScene();
 };
@@ -724,11 +756,21 @@ const handleEntityClick = (event: PickingEvent): void => {
   emit("entity-click", event);
 };
 
+/** Outline the entity whose properties the panel shows. */
+const drawSelection = (): void => {
+  const pickId = props.showPropertiesPanel ? selectedEntity.value?.pickId : undefined;
+  const entry = pickId ? picking.getPickingEntryById(pickId) : null;
+  selectionCtl.highlight(entry ? [entry] : []);
+  renderScene();
+};
+
+watch([selectedEntity, () => props.showPropertiesPanel], drawSelection);
+
 const handleLayerHover = (layerName: string | null): void => {
   emit("layer-hover", layerName);
   if (!props.highlightOnHover) return;
   if (!layerName) {
-    highlightCtl.clear();
+    hoverCtl.clear();
     renderScene();
     return;
   }
@@ -736,13 +778,13 @@ const handleLayerHover = (layerName: string | null): void => {
   if (!dxf) return;
   const handles = findEntitiesByLayer(dxf, layerName);
   if (handles.length === 0) {
-    highlightCtl.clear();
+    hoverCtl.clear();
     renderScene();
     return;
   }
   const entries: PickingEntry[] = [];
   for (const h of handles) entries.push(...picking.getPickingEntries(h));
-  highlightCtl.highlight(entries);
+  hoverCtl.highlight(entries);
   renderScene();
 };
 
@@ -835,14 +877,14 @@ const attachMeasurementIfReady = (): void => {
   angleMeasurement.setColor(props.measureColor);
   angleMeasurement.setUnits(props.measureAngleUnits);
 
-  // Enable whichever tool the initial measureMode selects.
-  if (props.measureMode === "distance") {
+  // Enable whichever tool the initial mode selects.
+  if (currentMeasureMode.value === "distance") {
     measurement.setEnabled(true);
     suspendCompetingTools();
-  } else if (props.measureMode === "area") {
+  } else if (currentMeasureMode.value === "area") {
     areaMeasurement.setEnabled(true);
     suspendCompetingTools();
-  } else if (props.measureMode === "angle") {
+  } else if (currentMeasureMode.value === "angle") {
     angleMeasurement.setEnabled(true);
     suspendCompetingTools();
   }
@@ -878,6 +920,7 @@ const highlight = (handles: string[]): void => {
 };
 
 const clearHighlight = (): void => {
+  hoverCtl.clear();
   highlightCtl.clear();
   renderScene();
 };
@@ -993,7 +1036,7 @@ const activeDxf = computed<DxfData | null>(() => props.dxfData ?? loadedDxfRef.v
 // loaded internally (`url` / loadDXFFromText / drag-and-drop). Drives the
 // empty-state overlay, overlay grid and rulers. Basing this on `activeDxf` (not
 // just the prop) is what lets a standalone `:url` load clear the
-// "Select a DXF file to view" placeholder — otherwise that overlay stays on top
+// `emptyState` placeholder — otherwise that overlay stays on top
 // of the rendered scene and swallows pan/zoom pointer events.
 const hasDXFData = computed(() => {
   const dxf = activeDxf.value;
@@ -1067,7 +1110,11 @@ const exportToPNG = () => {
   if (!renderer) return;
   const link = document.createElement("a");
   link.download = (props.fileName || "dxf-export").replace(/\.dxf$/i, "") + ".png";
+  // The selection outline belongs to the UI, not to the drawing
+  selectionCtl.clear();
+  renderScene();
   link.href = renderer.domElement.toDataURL("image/png");
+  drawSelection();
   link.click();
 };
 
@@ -1172,14 +1219,13 @@ const switchLayout = async (layoutName: string): Promise<void> => {
     if (!(await displayLayout(layout.name, props.fontUrl))) return;
     selectedEntity.value = null;
     clearMeasurements();
-    highlightCtl.clear();
     currentLayout.value = layout.name;
     sheetDxf.value = layout.isModel ? null : getLayoutData(dxf, layout.name);
     installView(sheetDxf.value ?? dxf);
   } catch (error) {
     if (request !== viewRequest) return;
     targetLayout = currentLayout.value;
-    emit("error", setError(error, "Unknown error displaying layout"));
+    emit("error", setError(error, texts.value.layoutFailed));
   } finally {
     endLoading();
   }
@@ -1232,7 +1278,7 @@ const loadDXFFromText = async (dxfText: string) => {
     const unsupportedEntities = await displayDXF(dxf, props.darkTheme, props.fontUrl);
     await finishLoading(dxf, unsupportedEntities);
   } catch (error) {
-    handleLoadError(error, "Unknown error loading DXF");
+    handleLoadError(error, texts.value.loadFailed);
   } finally {
     endLoading();
   }
@@ -1251,7 +1297,7 @@ const loadDXFFromData = async (dxfData: DxfData) => {
     const unsupportedEntities = await displayDXF(dxfData, props.darkTheme, props.fontUrl);
     await finishLoading(dxfData, unsupportedEntities);
   } catch (error) {
-    handleLoadError(error, "Unknown error displaying DXF");
+    handleLoadError(error, texts.value.displayFailed);
   } finally {
     endLoading();
   }
@@ -1270,7 +1316,7 @@ const loadDXFFromUrl = async (url: string) => {
   } catch (error) {
     // loadDXFFromText has its own error handling;
     // this catch handles fetch errors only
-    handleLoadError(error, "Failed to fetch DXF");
+    handleLoadError(error, texts.value.fetchFailed);
   } finally {
     endLoading();
   }
@@ -1362,7 +1408,19 @@ watch(
 
 watch(
   () => props.highlightColor,
-  (color) => { highlightCtl.setColor(color); },
+  (color) => {
+    hoverCtl.setColor(color);
+    highlightCtl.setColor(color);
+    renderScene();
+  },
+);
+
+watch(
+  () => props.selectionColor,
+  (color) => {
+    selectionCtl.setColor(color);
+    renderScene();
+  },
 );
 
 watch(
@@ -1396,7 +1454,7 @@ watch(
 );
 
 watch(
-  () => props.measureMode,
+  currentMeasureMode,
   (mode) => {
     // Disable the non-target tools first — that restores the LEFT mouse button
     // each composable steals — before the target tool steals it again.
@@ -1470,6 +1528,7 @@ onMounted(() => {
   nextTick(() => {
     if (dxfContainer.value) {
       initThreeJS(dxfContainer.value, { enableControls: true, aaMode: props.antialiasing });
+      switchTheme(props.darkTheme);
 
       // Bump the measure-label cameraTick on every controls change so the
       // screen-projecting label computeds re-evaluate as the camera moves.
@@ -1530,18 +1589,19 @@ onBeforeUnmount(() => {
 // Toggle a tool from a toolbar button: a second press on the active tool turns
 // it off; pressing the other tool switches to it (modes are mutually exclusive).
 const toggleMeasureDistance = (): void => {
-  emit("update:measureMode", props.measureMode === "distance" ? "none" : "distance");
+  setMeasureMode(currentMeasureMode.value === "distance" ? "none" : "distance");
 };
 
 const toggleMeasureArea = (): void => {
-  emit("update:measureMode", props.measureMode === "area" ? "none" : "area");
+  setMeasureMode(currentMeasureMode.value === "area" ? "none" : "area");
 };
 
 const toggleMeasureAngle = (): void => {
-  emit("update:measureMode", props.measureMode === "angle" ? "none" : "angle");
+  setMeasureMode(currentMeasureMode.value === "angle" ? "none" : "angle");
 };
 
 const setMeasureMode = (mode: MeasureMode): void => {
+  if (props.measureMode === undefined) internalMeasureMode.value = mode;
   emit("update:measureMode", mode);
 };
 
@@ -1583,6 +1643,7 @@ defineExpose({
 /* Overlay grid: 6-cell layout for positioning overlay elements */
 .dxfk-overlay-grid {
   position: absolute;
+  container-type: size;
   inset: 0;
   z-index: 10;
   display: grid;

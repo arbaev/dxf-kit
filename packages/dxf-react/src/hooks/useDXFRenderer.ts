@@ -48,6 +48,8 @@ interface LoadedDrawing {
 interface RendererState {
   currentDXFGroup: Group | null;
   drawing: LoadedDrawing | null;
+  /** The tab on screen: what "reset view" fits the camera to. */
+  currentView: DrawingView | null;
   currentMaterials: MaterialCacheStore | null;
   originOffset: THREE.Vector3;
   abortController: AbortController | null;
@@ -99,6 +101,7 @@ function createDXFRendererController(
   const state: RendererState = {
     currentDXFGroup: null,
     drawing: null,
+    currentView: null,
     currentMaterials: null,
     originOffset: new THREE.Vector3(),
     abortController: null,
@@ -200,6 +203,16 @@ function createDXFRendererController(
     return parseDxfAsync(dxfText);
   };
 
+  /** Fit the camera to a tab at the current viewport size. */
+  const fitView = (view: DrawingView, camera: THREE.OrthographicCamera) => {
+    const center = view.box.isEmpty() ? new THREE.Vector3() : view.box.getCenter(new THREE.Vector3());
+    three.setOrbitTarget(center.x, center.y, 0);
+    fitCameraToBox(view.box, camera);
+    state.baseZoom = camera.zoom;
+    setters.setZoomPercent(100);
+    three.saveOrbitState();
+  };
+
   /** Put a tab into the scene instead of the current one and fit the camera to it. */
   const showView = (view: DrawingView) => {
     const scene = three.getScene();
@@ -208,16 +221,10 @@ function createDXFRendererController(
     if (state.currentDXFGroup) scene.remove(state.currentDXFGroup);
     scene.add(view.group);
     state.currentDXFGroup = view.group;
+    state.currentView = view;
     state.originOffset.copy(view.originOffset);
 
-    if (camera) {
-      const center = view.box.isEmpty() ? new THREE.Vector3() : view.box.getCenter(new THREE.Vector3());
-      three.setOrbitTarget(center.x, center.y, 0);
-      fitCameraToBox(view.box, camera);
-      state.baseZoom = camera.zoom;
-      setters.setZoomPercent(100);
-      three.saveOrbitState();
-    }
+    if (camera) fitView(view, camera);
 
     render();
   };
@@ -230,6 +237,7 @@ function createDXFRendererController(
       three.disposeObject3D(state.drawing.modelView.group);
     }
     state.drawing = null;
+    state.currentView = null;
     state.currentDXFGroup = null;
   };
 
@@ -370,10 +378,13 @@ function createDXFRendererController(
   };
 
   const resetView = () => {
-    if (state.currentDXFGroup && three.getCamera()) {
-      three.resetOrbitControls();
-      render();
-    }
+    const camera = three.getCamera();
+    if (!state.currentView || !camera) return;
+    // Fitted anew, not restored: the viewport may have been resized since
+    fitView(state.currentView, camera);
+    // Fires "change", which the rulers and measurement labels follow
+    three.resetOrbitControls();
+    render();
   };
 
   /**
@@ -386,7 +397,6 @@ function createDXFRendererController(
     const center = box.getCenter(new THREE.Vector3());
     three.setOrbitTarget(center.x, center.y, 0);
     fitCameraToBox(box, camera);
-    three.saveOrbitState();
     render();
   };
 
@@ -403,9 +413,10 @@ function createDXFRendererController(
 
   const switchTheme = (darkTheme: boolean) => {
     const scene = three.getScene();
-    if (!scene || !state.currentMaterials) return;
+    if (!scene) return;
     scene.background = new THREE.Color(darkTheme ? SCENE_BG_COLOR_DARK : SCENE_BG_COLOR);
-    state.currentMaterials.switchTheme(darkTheme);
+    // No materials until the first drawing is loaded
+    state.currentMaterials?.switchTheme(darkTheme);
     render();
   };
 

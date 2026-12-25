@@ -3,6 +3,7 @@ import { groupLayersByPrefix } from "dxf-render";
 import type { GroupLayersByPrefixOptions, LayerGroup } from "dxf-render";
 import type { LayerState } from "../hooks/useLayers";
 import { cx } from "../utils/classNames";
+import { formatMessage, resolveMessages, type ViewerMessages } from "../utils/messages";
 import "./LayerPanel.css";
 
 export interface LayerPanelProps {
@@ -17,6 +18,10 @@ export interface LayerPanelProps {
    * An options object overrides those defaults.
    */
   groupLayers?: boolean | GroupLayersByPrefixOptions;
+  /** Start collapsed to the header (read on mount). */
+  defaultCollapsed?: boolean;
+  /** Translated texts; missing ones stay English. */
+  messages?: Partial<ViewerMessages>;
   onToggleLayer?: (layerName: string) => void;
   onShowAll?: () => void;
   onHideAll?: () => void;
@@ -137,7 +142,6 @@ function LayerItem({ layer, inGroup, onToggleLayer, onLayerHover }: LayerItemPro
       tabIndex={layer.frozen ? -1 : 0}
       aria-pressed={layer.visible}
       aria-disabled={layer.frozen}
-      aria-label={`Toggle visibility of layer ${layer.name}`}
       onClick={toggle}
       onKeyDown={onKeyDown}
       onMouseEnter={() => {
@@ -163,13 +167,16 @@ export function LayerPanel({
   darkTheme = false,
   className,
   groupLayers = false,
+  defaultCollapsed = false,
+  messages,
   onToggleLayer,
   onShowAll,
   onHideAll,
   onLayerHover,
 }: LayerPanelProps) {
-  const [isExpanded, setIsExpanded] = useState(true);
+  const [isExpanded, setIsExpanded] = useState(!defaultCollapsed);
   const [filter, setFilter] = useState("");
+  const texts = useMemo(() => resolveMessages(messages), [messages]);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   const filteredLayers = useMemo(() => {
@@ -232,26 +239,24 @@ export function LayerPanel({
         className,
       )}
       role="region"
-      aria-label="Layer visibility panel"
+      aria-label={texts.layerPanel}
     >
       <div
         className="dxfk-layer-panel-header"
         role="button"
         tabIndex={0}
         aria-expanded={isExpanded}
-        aria-label={isExpanded ? "Collapse layer panel" : "Expand layer panel"}
         onClick={() => setIsExpanded((v) => !v)}
         onKeyDown={onHeaderKeyDown}
       >
-        <span className="dxfk-layer-panel-title">Layers ({layers.length})</span>
-        <button
+        <span className="dxfk-layer-panel-title">{texts.layers} ({layers.length})</span>
+        <span
           className="dxfk-layer-panel-collapse"
-          title={isExpanded ? "Collapse" : "Expand"}
-          aria-label={isExpanded ? "Collapse" : "Expand"}
-          tabIndex={-1}
+          title={isExpanded ? texts.collapse : texts.expand}
+          aria-hidden="true"
         >
           {isExpanded ? "−" : "+"}
-        </button>
+        </span>
       </div>
 
       {isExpanded && (
@@ -263,9 +268,9 @@ export function LayerPanel({
                 onShowAll?.();
               }}
               className="dxfk-layer-panel-action"
-              aria-label="Show all layers"
+              title={texts.showAllHint}
             >
-              All
+              {texts.showAll}
             </button>
             <button
               onClick={(e) => {
@@ -273,9 +278,9 @@ export function LayerPanel({
                 onHideAll?.();
               }}
               className="dxfk-layer-panel-action"
-              aria-label="Hide all layers"
+              title={texts.hideAllHint}
             >
-              None
+              {texts.hideAll}
             </button>
           </div>
 
@@ -286,14 +291,14 @@ export function LayerPanel({
                 onChange={(e) => setFilter(e.target.value)}
                 type="text"
                 className="dxfk-layer-filter"
-                placeholder="Filter layers…"
-                aria-label="Filter layers by name"
+                placeholder={texts.filterLayers}
+                aria-label={texts.filterLayersLabel}
                 onClick={(e) => e.stopPropagation()}
               />
               {filter && (
                 <button
                   className="dxfk-layer-filter-clear"
-                  aria-label="Clear filter"
+                  aria-label={texts.clearFilter}
                   onClick={(e) => {
                     e.stopPropagation();
                     setFilter("");
@@ -307,7 +312,9 @@ export function LayerPanel({
 
           <div className="dxfk-layer-list">
             {filteredLayers.length === 0 && (
-              <div className="dxfk-layer-empty">No layers match "{filter}"</div>
+              <div className="dxfk-layer-empty">
+                {formatMessage(texts.noLayersMatch, { query: filter })}
+              </div>
             )}
 
             {groups ? (
@@ -320,37 +327,29 @@ export function LayerPanel({
                       key={`g:${group.prefix}`}
                       className={cx("dxfk-layer-group", !expanded && "dxfk-layer-group--collapsed")}
                       role="group"
-                      aria-label={`Layer group ${group.prefix}`}
+                      aria-label={formatMessage(texts.layerGroup, { name: group.prefix })}
                     >
-                      <div
-                        className="dxfk-layer-group-header"
-                        role="button"
-                        tabIndex={0}
-                        aria-expanded={expanded}
-                        aria-label={expanded ? `Collapse group ${group.prefix}` : `Expand group ${group.prefix}`}
-                        onClick={() => toggleGroupCollapse(group.prefix)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            toggleGroupCollapse(group.prefix);
-                          }
-                        }}
-                      >
+                      <div className="dxfk-layer-group-header">
                         <button
-                          className="dxfk-layer-group-collapse"
-                          tabIndex={-1}
-                          title={expanded ? "Collapse" : "Expand"}
-                          aria-label={expanded ? "Collapse" : "Expand"}
+                          className="dxfk-layer-group-expand"
+                          aria-expanded={expanded}
+                          onClick={() => toggleGroupCollapse(group.prefix)}
                         >
-                          {expanded ? "−" : "+"}
+                          <span
+                            className="dxfk-layer-group-collapse"
+                            title={expanded ? texts.collapse : texts.expand}
+                            aria-hidden="true"
+                          >
+                            {expanded ? "−" : "+"}
+                          </span>
+                          <span className="dxfk-layer-group-name" title={group.prefix}>
+                            {group.prefix}
+                          </span>
+                          <span className="dxfk-layer-group-count">
+                            {getGroupVisibleCount(group)} / {group.layers.length} ·{" "}
+                            {getGroupTotalEntities(group)}
+                          </span>
                         </button>
-                        <span className="dxfk-layer-group-name" title={group.prefix}>
-                          {group.prefix}
-                        </span>
-                        <span className="dxfk-layer-group-count">
-                          {getGroupVisibleCount(group)} / {group.layers.length} ·{" "}
-                          {getGroupTotalEntities(group)}
-                        </span>
                         <button
                           className={cx(
                             "dxfk-layer-group-toggle",
@@ -359,12 +358,9 @@ export function LayerPanel({
                           disabled={visState === "all-frozen"}
                           aria-pressed={visState !== "all-hidden"}
                           aria-disabled={visState === "all-frozen"}
-                          aria-label={`Toggle visibility of group ${group.prefix}`}
-                          title={visState === "all-hidden" ? "Show all in group" : "Hide all in group"}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleGroupToggle(group);
-                          }}
+                          aria-label={formatMessage(texts.toggleGroup, { name: group.prefix })}
+                          title={visState === "all-hidden" ? texts.showGroup : texts.hideGroup}
+                          onClick={() => handleGroupToggle(group)}
                         >
                           <GroupToggleIcon state={visState} />
                         </button>

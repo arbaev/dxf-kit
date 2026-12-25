@@ -3,15 +3,15 @@
     ref="rootRef"
     class="dxfk-layout-tabs"
     :class="{ 'dxfk-dark': darkTheme }"
-    aria-label="Drawing layouts"
+    :aria-label="texts.layouts"
   >
-    <div v-if="overflowing" class="dxfk-layout-menu" title="All layouts">
+    <div v-if="overflowing" class="dxfk-layout-menu" :title="texts.allLayouts">
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
         <path d="M2 4h12M2 8h12M2 12h12" />
       </svg>
       <select
         class="dxfk-layout-menu-select"
-        aria-label="All layouts"
+        :aria-label="texts.allLayouts"
         :value="current"
         @change="handleMenuChange"
       >
@@ -37,8 +37,9 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { DxfLayoutInfo } from "dxf-render";
+import { resolveMessages, type ViewerMessages } from "../utils/messages";
 import { revealTab, scrollStripByWheel } from "../utils/tabStrip";
 
 const props = defineProps<{
@@ -46,7 +47,11 @@ const props = defineProps<{
   /** Name of the tab being shown. */
   current: string;
   darkTheme?: boolean;
+  /** Translated texts; missing ones stay English. */
+  messages?: Partial<ViewerMessages>;
 }>();
+
+const texts = computed(() => resolveMessages(props.messages));
 
 const emit = defineEmits<{ (e: "select", layoutName: string): void }>();
 

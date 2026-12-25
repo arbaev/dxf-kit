@@ -1,7 +1,8 @@
-import { LitElement, html, css, nothing, svg } from "lit";
+import { LitElement, html, css, nothing, svg, type PropertyValues } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import type { DxfLayoutInfo } from "dxf-render";
+import { resolveMessages, type ViewerMessages } from "../utils/messages";
 import { revealTab, scrollStripByWheel } from "../utils/tabStrip";
 
 const getNames = (layouts: DxfLayoutInfo[] | undefined): string | undefined =>
@@ -145,6 +146,9 @@ export class DxfLayoutTabsElement extends LitElement {
   @property({ type: String }) current = "";
   @property({ type: Boolean, reflect: true, attribute: "dark-theme" }) darkTheme = false;
 
+  /** Translated texts; missing ones stay English. */
+  @property({ attribute: false }) messages?: Partial<ViewerMessages>;
+
   /** The tabs do not fit — offer the menu with all of them. */
   @state() private _overflowing = false;
   @query(".dxfk-layout-tabs-list") private _list!: HTMLElement;
@@ -163,7 +167,9 @@ export class DxfLayoutTabsElement extends LitElement {
     this._ro = null;
   }
 
-  override updated(): void {
+  override updated(changed: PropertyValues): void {
+    // New texts alone must not pull the strip back to the active tab either
+    if (changed.size === 1 && changed.has("messages")) return;
     this._syncStrip();
   }
 
@@ -190,15 +196,16 @@ export class DxfLayoutTabsElement extends LitElement {
   };
 
   override render() {
+    const { allLayouts } = resolveMessages(this.messages);
     return html`
       ${this._overflowing
-        ? html`<div class="dxfk-layout-menu" part="layout-menu" title="All layouts">
+        ? html`<div class="dxfk-layout-menu" part="layout-menu" title=${allLayouts}>
             ${svg`<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
               <path d="M2 4h12M2 8h12M2 12h12" />
             </svg>`}
             <select
               class="dxfk-layout-menu-select"
-              aria-label="All layouts"
+              aria-label=${allLayouts}
               @change=${this._handleMenuChange}
             >
               ${this.layouts.map(

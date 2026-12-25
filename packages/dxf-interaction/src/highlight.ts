@@ -1,4 +1,7 @@
 import * as THREE from "three";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import {
   buildHighlightGeometry,
   clipPolyline,
@@ -6,6 +9,14 @@ import {
   type PickingEntry,
   type PickingIndex,
 } from "dxf-render";
+
+/**
+ * Outline width in CSS pixels. Drawing lines are mostly 1px wide, so the outline has to be
+ * wider: it stays visible on entities of its own color and among dense lines.
+ */
+const LINE_WIDTH = 3;
+
+const viewport = new THREE.Vector4();
 
 export interface HighlightController {
   init: (
@@ -30,7 +41,7 @@ export function createHighlightController(): HighlightController {
   let scene: THREE.Scene | null = null;
   let originOffset: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
   let highlightGroup: THREE.Group | null = null;
-  let lineMaterial: THREE.LineBasicMaterial | null = null;
+  let lineMaterial: LineMaterial | null = null;
   let entityIndex: Map<string, DxfEntity> | null = null;
   let pickingIndex: PickingIndex | null = null;
 
@@ -48,12 +59,12 @@ export function createHighlightController(): HighlightController {
       scene.add(highlightGroup);
     }
     if (!lineMaterial) {
-      lineMaterial = new THREE.LineBasicMaterial({
-        color: new THREE.Color(color),
+      lineMaterial = new LineMaterial({
+        color: new THREE.Color(color).getHex(),
+        linewidth: LINE_WIDTH,
         depthTest: false,
         depthWrite: false,
         transparent: true,
-        opacity: 0.95,
       });
     } else {
       lineMaterial.color.set(color);
@@ -80,95 +91,78 @@ export function createHighlightController(): HighlightController {
   const highlight = (entries: PickingEntry[]): void => {
     if (!highlightGroup || !lineMaterial) return;
     clear();
-    for (const entry of entries) {
-      renderEntry(entry);
-    }
+    const segments: number[] = [];
+    for (const entry of entries) collectEntry(entry, segments);
+    if (segments.length === 0) return;
+
+    // One object for everything: a hovered layer may hold thousands of entities
+    const geometry = new LineSegmentsGeometry().setPositions(segments);
+    const lines = new LineSegments2(geometry, lineMaterial);
+    lines.frustumCulled = false;
+    lines.userData.isHighlight = true;
+    // The width is in screen pixels, and older three versions do not track the screen size
+    lines.onBeforeRender = (renderer) => {
+      renderer.getViewport(viewport);
+      lines.material.resolution.set(viewport.z, viewport.w);
+    };
+    highlightGroup.add(lines);
   };
 
-  const renderEntry = (entry: PickingEntry): void => {
+  /** Append the outline of an entry as pairs of points, relative to the scene origin. */
+  const collectEntry = (entry: PickingEntry, segments: number[]): void => {
     // INSERT aggregate → expand into child entries (children carry the
     // actual geometry, the aggregate is only a bbox cover).
     if (entry.type === "INSERT" && entry.childIds?.length && pickingIndex) {
       for (const childId of entry.childIds) {
         const child = pickingIndex.byId.get(childId);
-        if (child) renderEntry(child);
+        if (child) collectEntry(child, segments);
       }
       return;
     }
 
     const entity = entityIndex?.get(entry.handle);
-    if (!entity) {
-      addBox(entry);
-      return;
+    const outline = entity && buildHighlightGeometry(entity, entry.worldMatrix ?? null);
+    if (outline && !outline.fallbackToBBox) {
+      for (const polyline of outline.polylines) addClipped(polyline, entry, segments);
+    } else if (entry.corners) {
+      addClipped([...entry.corners, entry.corners[0]], entry, segments);
+    } else {
+      addPolyline(getBoxOutline(entry.bbox), segments);
     }
-
-    const geom = buildHighlightGeometry(entity, entry.worldMatrix ?? null);
-    if (geom.fallbackToBBox) {
-      addBox(entry);
-      return;
-    }
-    for (const polyline of geom.polylines) addClipped(polyline, entry);
   };
 
   /** Seen through a viewport, an outline is not drawn past its border. */
-  const addClipped = (points: THREE.Vector3[], { clipBox }: PickingEntry): void => {
+  const addClipped = (points: THREE.Vector3[], { clipBox }: PickingEntry, segments: number[]): void => {
     const parts = clipBox ? clipPolyline(points, clipBox) : [points];
-    parts.forEach(addPolyline);
+    for (const part of parts) addPolyline(part, segments);
   };
 
-  const addBox = (entry: PickingEntry): void => {
-    if (entry.corners) addClipped([...entry.corners, entry.corners[0]], entry);
-    else addBBoxEdges(entry.bbox);
-  };
-
-  const addPolyline = (points: THREE.Vector3[]): void => {
-    if (!highlightGroup || !lineMaterial || points.length < 2) return;
-    const positions = new Float32Array(points.length * 3);
-    for (let i = 0; i < points.length; i++) {
-      positions[i * 3] = points[i].x - originOffset.x;
-      positions[i * 3 + 1] = points[i].y - originOffset.y;
-      positions[i * 3 + 2] = points[i].z - originOffset.z;
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    const line = new THREE.Line(geometry, lineMaterial);
-    line.frustumCulled = false;
-    line.userData.isHighlight = true;
-    highlightGroup.add(line);
-  };
-
-  const addBBoxEdges = (bbox: THREE.Box3): void => {
-    if (!highlightGroup || !lineMaterial) return;
-    const size = new THREE.Vector3();
-    bbox.getSize(size);
-    const center = new THREE.Vector3();
-    bbox.getCenter(center);
-
-    // Floor a degenerate box (POINT, flat 2D text) to a visible sliver.
-    const sx = Math.max(size.x, 0.01);
-    const sy = Math.max(size.y, 0.01);
-    const sz = Math.max(size.z, 0.01);
-
-    const boxGeo = new THREE.BoxGeometry(sx, sy, sz);
-    const edges = new THREE.EdgesGeometry(boxGeo);
-    boxGeo.dispose();
-    const lines = new THREE.LineSegments(edges, lineMaterial);
-    lines.position.set(
-      center.x - originOffset.x,
-      center.y - originOffset.y,
-      center.z - originOffset.z,
+  const getBoxOutline = (bbox: THREE.Box3): THREE.Vector3[] => {
+    const { x, y, z } = bbox.getCenter(new THREE.Vector3());
+    const size = bbox.getSize(new THREE.Vector3());
+    // Floor a degenerate box (POINT) to a visible sliver
+    const dx = Math.max(size.x, 0.01) / 2;
+    const dy = Math.max(size.y, 0.01) / 2;
+    return [[-dx, -dy], [dx, -dy], [dx, dy], [-dx, dy], [-dx, -dy]].map(
+      ([px, py]) => new THREE.Vector3(x + px, y + py, z),
     );
-    lines.frustumCulled = false;
-    lines.userData.isHighlight = true;
-    highlightGroup.add(lines);
+  };
+
+  const addPolyline = (points: THREE.Vector3[], segments: number[]): void => {
+    const { x, y, z } = originOffset;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1];
+      const b = points[i];
+      // A segment without a direction on the screen cannot be given a width
+      if (a.x === b.x && a.y === b.y) continue;
+      segments.push(a.x - x, a.y - y, a.z - z, b.x - x, b.y - y, b.z - z);
+    }
   };
 
   const clear = (): void => {
     if (!highlightGroup) return;
     for (const child of [...highlightGroup.children]) {
-      if (child instanceof THREE.Line || child instanceof THREE.LineSegments) {
-        child.geometry.dispose();
-      }
+      (child as LineSegments2).geometry.dispose();
       highlightGroup.remove(child);
     }
   };

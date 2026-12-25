@@ -4,6 +4,8 @@
   border-radius: var(--dxfk-border-radius, 4px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   max-height: 50vh;
+  /* Fits a low viewer and leaves the toolbar above visible (the overlay grid is the container) */
+  max-height: min(50vh, 100cqh - 48px);
   display: flex;
   flex-direction: column;
   min-width: 180px;
@@ -37,11 +39,8 @@
 }
 
 .dxfk-layer-panel-collapse {
-  background: none;
-  border: none;
   font-size: 16px;
   font-weight: 600;
-  cursor: pointer;
   color: var(--dxfk-text-secondary, #757575);
   padding: 0 4px;
   line-height: 1;
@@ -178,7 +177,6 @@
   align-items: center;
   gap: 4px;
   padding: 4px 10px 4px 4px;
-  cursor: pointer;
   user-select: none;
   font-size: 11px;
   font-weight: 600;
@@ -191,17 +189,28 @@
   background-color: rgba(0, 0, 0, 0.05);
 }
 
-.dxfk-layer-group-collapse {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
+.dxfk-layer-group-expand {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   padding: 0;
   background: none;
   border: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dxfk-layer-group-collapse {
+  flex-shrink: 0;
+  width: 18px;
   font-size: 14px;
   font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
+  line-height: 18px;
+  text-align: center;
   color: var(--dxfk-text-secondary, #757575);
 }
 
@@ -334,6 +343,36 @@
   color: #6b8fd4;
 }
 
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-filter-wrapper {
+  border-bottom-color: #444;
+}
+
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-filter {
+  background: #2a2a2a;
+  border-color: #555;
+  color: #e0e0e0;
+}
+
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-filter:focus {
+  border-color: #6b8fd4;
+}
+
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-filter::placeholder {
+  color: #aaa;
+}
+
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-filter-clear {
+  color: #aaa;
+}
+
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-filter-clear:hover {
+  color: #e0e0e0;
+}
+
+.dxfk-layer-panel.dxfk-dark .dxfk-layer-empty {
+  color: #aaa;
+}
+
 .dxfk-layer-panel.dxfk-dark .dxfk-layer-item:hover {
   background-color: rgba(255, 255, 255, 0.06);
 }
@@ -396,7 +435,6 @@
   .dxfk-layer-panel {
     min-width: 150px;
     max-width: 200px;
-    max-height: 40%;
   }
 
   .dxfk-layer-list {

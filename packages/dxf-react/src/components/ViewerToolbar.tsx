@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "../utils/classNames";
+import { resolveMessages, type ViewerMessages } from "../utils/messages";
 import "./ViewerToolbar.css";
 
 export interface ViewerToolbarProps {
@@ -14,6 +15,8 @@ export interface ViewerToolbarProps {
   measureAngleActive?: boolean;
   isFullscreen?: boolean;
   darkTheme?: boolean;
+  /** Translated texts; missing ones stay English. */
+  messages?: Partial<ViewerMessages>;
   /** Extra class merged onto the `.dxfk-toolbar` root. */
   className?: string;
   /** Extra buttons appended after the built-in ones (the `#extra` slot). */
@@ -38,6 +41,7 @@ export function ViewerToolbar({
   measureAngleActive = false,
   isFullscreen = false,
   darkTheme = false,
+  messages,
   className,
   extra,
   onExport,
@@ -47,18 +51,19 @@ export function ViewerToolbar({
   onToggleMeasureArea,
   onToggleMeasureAngle,
 }: ViewerToolbarProps) {
+  const texts = resolveMessages(messages);
   return (
     <div
       className={cx("dxfk-toolbar", darkTheme && "dxfk-dark", className)}
       role="toolbar"
-      aria-label="DXF viewer toolbar"
+      aria-label={texts.toolbar}
     >
       {showExportButton && (
         <button
           className="dxfk-toolbar-button"
           onClick={onExport}
-          title="Export PNG"
-          aria-label="Export current view as PNG"
+          title={texts.exportPng}
+          aria-label={texts.exportPng}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -71,8 +76,8 @@ export function ViewerToolbar({
         <button
           className={cx("dxfk-toolbar-button", measureActive && "dxfk-toolbar-button--active")}
           onClick={onToggleMeasure}
-          title={measureActive ? "Disable measure tool" : "Measure distance"}
-          aria-label={measureActive ? "Disable measure tool" : "Enable measure-distance tool"}
+          title={measureActive ? texts.measureDistanceOff : texts.measureDistance}
+          aria-label={measureActive ? texts.measureDistanceOff : texts.measureDistance}
           aria-pressed={measureActive}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -88,8 +93,8 @@ export function ViewerToolbar({
         <button
           className={cx("dxfk-toolbar-button", measureAreaActive && "dxfk-toolbar-button--active")}
           onClick={onToggleMeasureArea}
-          title={measureAreaActive ? "Disable area tool" : "Measure area"}
-          aria-label={measureAreaActive ? "Disable area-measurement tool" : "Enable area-measurement tool"}
+          title={measureAreaActive ? texts.measureAreaOff : texts.measureArea}
+          aria-label={measureAreaActive ? texts.measureAreaOff : texts.measureArea}
           aria-pressed={measureAreaActive}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -106,8 +111,8 @@ export function ViewerToolbar({
         <button
           className={cx("dxfk-toolbar-button", measureAngleActive && "dxfk-toolbar-button--active")}
           onClick={onToggleMeasureAngle}
-          title={measureAngleActive ? "Disable angle tool" : "Measure angle"}
-          aria-label={measureAngleActive ? "Disable angle-measurement tool" : "Enable angle-measurement tool"}
+          title={measureAngleActive ? texts.measureAngleOff : texts.measureAngle}
+          aria-label={measureAngleActive ? texts.measureAngleOff : texts.measureAngle}
           aria-pressed={measureAngleActive}
         >
           <svg width="20" height="20" viewBox="0 0 122.88 103.56" fill="currentColor" aria-hidden="true">
@@ -119,8 +124,8 @@ export function ViewerToolbar({
         <button
           className="dxfk-toolbar-button"
           onClick={onResetView}
-          title="Fit to View"
-          aria-label="Reset camera and fit drawing to view"
+          title={texts.fitToView}
+          aria-label={texts.fitToView}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="7" />
@@ -135,8 +140,8 @@ export function ViewerToolbar({
         <button
           className="dxfk-toolbar-button"
           onClick={onToggleFullscreen}
-          title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-          aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+          title={isFullscreen ? texts.exitFullscreen : texts.fullscreen}
+          aria-label={isFullscreen ? texts.exitFullscreen : texts.fullscreen}
           aria-pressed={isFullscreen}
         >
           {!isFullscreen ? (

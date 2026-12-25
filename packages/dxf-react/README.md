@@ -91,14 +91,18 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
   `showLayerPanel`, `showPropertiesPanel`, `showMeasureButton` / `…AreaButton` / `…AngleButton`
 - **Behavior:** `autoFit`, `allowDrop`, `darkTheme`, `keyboardNavigation`, `antialiasing`
 - **Interaction:** `pickingEnabled`, `highlightOnHover`, `highlightAssociated`, `highlightColor`,
+  `selectionColor` (outline of the entity shown in the properties panel),
   `rectangleSelection`, `rectangleSelectionModifier`, `rectangleSelectionMode`
-- **Measurement (controlled):** `measureMode` + `onMeasureModeChange`, `measureUnits`,
+- **Measurement:** `measureMode` (controlled; undefined — the toolbar buttons switch the tools on
+  their own) + `onMeasureModeChange`, `measureUnits`,
   `measureAreaUnits`, `measureAngleUnits`, `measureColor`, `snapToGeometry`
-- **Layers:** `groupLayers`, `persistLayersKey`, `hiddenLayers` (controlled) + `onHiddenLayersChange`
+- **Layers:** `groupLayers`, `layerPanelCollapsed` (open with the panel collapsed),
+  `persistLayersKey`, `hiddenLayers` (controlled) + `onHiddenLayersChange`
 - **Layouts (paper space):** `showLayoutTabs` — Model / sheet tabs; `layout` (controlled: `"Model"` or a
   sheet name) + `onLayoutChange`. Undefined `layout` — the tabs switch on their own. When the tabs do
   not fit, a ☰ button with the list of all layouts appears
 - **Rulers:** `rulerUnits`
+- **Translation:** `messages` — see [Translating the UI](#translating-the-ui)
 - **Styling:** `classes` (a `ViewerClasses` map of `.dxfk-*` hook classes), `*Position` overlay placement
 
 ### Events (callback props)
@@ -122,6 +126,26 @@ const viewer = useRef<DXFViewerHandle>(null);
 // getRenderer, highlight, clearHighlight, clearSelection, zoomToEntity, zoomToLayer,
 // getAssociations, findAssociationsByHandle, getPickingIndex, clearMeasure, setMeasureMode
 ```
+
+## Translating the UI
+
+```tsx
+import { DXFViewer, type ViewerMessages } from "dxf-react";
+
+const messages: Partial<ViewerMessages> = {
+  layers: "Ebenen",
+  showAll: "Alle",
+  hideAll: "Keine",
+  filterLayers: "Ebenen filtern…",
+  noLayersMatch: "Keine Ebene passt zu „{query}“",
+  properties: "Eigenschaften",
+  propertyLabels: { Layer: "Ebene", Color: "Farbe", Yes: "Ja", No: "Nein" },
+};
+
+<DXFViewer dxfData={dxfData} messages={messages} />
+```
+
+Texts you leave out stay English; `DEFAULT_MESSAGES` is the full list. They are plain strings (`{name}` / `{query}` are placeholders), so a locale can live in a JSON file. `propertyLabels` is keyed by the English text of a row label, section title or fixed value; layer names, text contents and other data of the drawing are never translated. The debug overlay (`showDebugInfo`) stays English. `LayerPanel`, `PropertiesPanel`, `ViewerToolbar` and `LayoutTabs` take the same prop when used on their own.
 
 ## Hooks
 

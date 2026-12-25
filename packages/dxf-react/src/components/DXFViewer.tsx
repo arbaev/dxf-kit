@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -67,6 +68,7 @@ import type {
   AngleUnits,
 } from "../types";
 import { cx } from "../utils/classNames";
+import { resolveMessages, type ViewerMessages } from "../utils/messages";
 import "./DXFViewer.css";
 
 type LoadingPhase = "" | "fetching" | "parsing" | "rendering";
@@ -191,6 +193,8 @@ export interface DXFViewerProps {
   layerPanelPosition?: OverlayPosition;
   /** Auto-group layers by name prefix in the panel (default false). */
   groupLayers?: boolean | GroupLayersByPrefixOptions;
+  /** Open with the layer panel collapsed to its header (default false). */
+  layerPanelCollapsed?: boolean;
   /** localStorage key prefix for persisting hidden layers (uncontrolled mode). */
   persistLayersKey?: string;
   /**
@@ -206,6 +210,8 @@ export interface DXFViewerProps {
   highlightAssociated?: boolean;
   /** Highlight overlay color (default "#ffaa00"). */
   highlightColor?: string;
+  /** Color of the outline around the entity shown in the properties panel (default "#ff00cc"). */
+  selectionColor?: string;
   /** Show the picking meshes for debugging (default false). */
   pickingDebug?: boolean;
   /** Enable modifier+drag rectangle selection (default false; requires `pickingEnabled`). */
@@ -242,6 +248,8 @@ export interface DXFViewerProps {
    * (default false).
    */
   showLayoutTabs?: boolean;
+  /** Translated texts of the built-in UI; missing ones stay English. */
+  messages?: Partial<ViewerMessages>;
 
   /** Fired after parsing + rendering completes (success flag). */
   onDxfLoaded?: (success: boolean) => void;
@@ -380,9 +388,11 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     showLayerPanel = true,
     layerPanelPosition = "bottom-right",
     groupLayers = false,
+    layerPanelCollapsed = false,
     hiddenLayers,
     pickingEnabled = false,
     highlightColor = "#ffaa00",
+    selectionColor = "#ff00cc",
     pickingDebug = false,
     rectangleSelection = false,
     rectangleSelectionModifier = "shift",
@@ -396,6 +406,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     snapToGeometry = true,
     layout,
     showLayoutTabs = false,
+    messages,
     renderToolbar,
     toolbarExtra,
     renderOverlay,
@@ -408,6 +419,8 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
   // without being re-created.
   const propsRef = useRef(props);
   propsRef.current = props;
+
+  const texts = useMemo(() => resolveMessages(messages), [messages]);
 
   const renderer = useDXFRenderer();
   const { controller: rendererCtrl, setIsLoading } = renderer;
@@ -478,7 +491,11 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
   });
 
   const picking = usePicking();
+  // Separate overlays, so that hovering wipes neither the entities marked by `highlight()`
+  // nor the selected one. Drawn in this order.
+  const hoverCtl = useHighlight();
   const highlightCtl = useHighlight();
+  const selectionCtl = useHighlight();
   const rectSelection = useRectangleSelection();
   const rectScreenRect = rectSelection.screenRect;
 
@@ -633,7 +650,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       propsRef.current.onLayerHover?.(layerName);
       if (!(propsRef.current.highlightOnHover ?? true)) return;
       if (!layerName) {
-        highlightCtl.clear();
+        hoverCtl.clear();
         rendererCtrl.render();
         return;
       }
@@ -641,16 +658,16 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       if (!dxf) return;
       const handles = findEntitiesByLayer(dxf, layerName);
       if (handles.length === 0) {
-        highlightCtl.clear();
+        hoverCtl.clear();
         rendererCtrl.render();
         return;
       }
       const entries: PickingEntry[] = [];
       for (const h of handles) entries.push(...picking.getPickingEntries(h));
-      highlightCtl.highlight(entries);
+      hoverCtl.highlight(entries);
       rendererCtrl.render();
     },
-    [highlightCtl, rendererCtrl, picking],
+    [hoverCtl, rendererCtrl, picking],
   );
 
   // --- Picking + highlight -------------------------------------------------
@@ -663,29 +680,36 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       const oo = rendererCtrl.getOriginOffset();
       const offset = { x: oo.x, y: oo.y, z: oo.z };
       picking.installPickingData(dxf, scene, offset, { font: rendererCtrl.getFont() });
+      hoverCtl.init(scene, offset, propsRef.current.highlightColor ?? "#ffaa00");
       highlightCtl.init(scene, offset, propsRef.current.highlightColor ?? "#ffaa00");
+      selectionCtl.init(scene, offset, propsRef.current.selectionColor ?? "#ff00cc");
       const entityIdx = picking.getEntityIndex();
       const pickingIdx = picking.getPickingIndex();
       if (entityIdx && pickingIdx) {
-        highlightCtl.installHighlightData(entityIdx, pickingIdx);
+        for (const overlay of [hoverCtl, highlightCtl, selectionCtl]) {
+          overlay.installHighlightData(entityIdx, pickingIdx);
+        }
       }
       if (pickingIdx) {
         rectSelection.installRectData(pickingIdx, offset);
       }
       if (propsRef.current.pickingDebug ?? false) picking.setDebug(true);
       lastDxfForPickingRef.current = dxf;
+      // Whatever was highlighted belongs to the previous drawing or sheet
+      hoverCtl.clear();
+      highlightCtl.clear();
+      rendererCtrl.render();
     },
-    [picking, highlightCtl, rectSelection, rendererCtrl],
+    [picking, hoverCtl, highlightCtl, selectionCtl, rectSelection, rendererCtrl],
   );
 
   const teardownPicking = useCallback((): void => {
-    highlightCtl.removeHighlightData();
-    highlightCtl.dispose();
+    for (const overlay of [hoverCtl, highlightCtl, selectionCtl]) overlay.dispose();
     picking.removePickingData(rendererCtrl.getScene());
     rectSelection.removeRectData();
     lastDxfForPickingRef.current = null;
     setSelectedEntity(null);
-  }, [highlightCtl, picking, rectSelection, rendererCtrl]);
+  }, [hoverCtl, highlightCtl, selectionCtl, picking, rectSelection, rendererCtrl]);
 
   const collectHighlightEntries = useCallback(
     (event: PickingEvent): PickingEntry[] => {
@@ -710,20 +734,30 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       propsRef.current.onEntityHover?.(event);
       if (!(propsRef.current.highlightOnHover ?? true)) return;
       if (!event) {
-        highlightCtl.clear();
+        hoverCtl.clear();
       } else {
         const entries = collectHighlightEntries(event);
-        if (entries.length > 0) highlightCtl.highlight(entries);
+        if (entries.length > 0) hoverCtl.highlight(entries);
       }
       rendererCtrl.render();
     },
-    [highlightCtl, collectHighlightEntries, rendererCtrl],
+    [hoverCtl, collectHighlightEntries, rendererCtrl],
   );
 
   const handleEntityClick = useCallback((event: PickingEvent): void => {
     setSelectedEntity(event);
     propsRef.current.onEntityClick?.(event);
   }, []);
+
+  /** Outline the entity whose properties the panel shows. */
+  const drawSelection = useCallback((): void => {
+    const pickId = showPropertiesPanel ? selectedEntity?.pickId : undefined;
+    const entry = pickId ? picking.getPickingEntryById(pickId) : null;
+    selectionCtl.highlight(entry ? [entry] : []);
+    rendererCtrl.render();
+  }, [showPropertiesPanel, selectedEntity, picking, selectionCtl, rendererCtrl]);
+
+  useEffect(drawSelection, [drawSelection]);
 
   const attachPickingIfReady = useCallback((): void => {
     if (!(propsRef.current.pickingEnabled ?? false)) return;
@@ -749,9 +783,10 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
   );
 
   const clearHighlight = useCallback((): void => {
+    hoverCtl.clear();
     highlightCtl.clear();
     rendererCtrl.render();
-  }, [highlightCtl, rendererCtrl]);
+  }, [hoverCtl, highlightCtl, rendererCtrl]);
 
   const getAssociations = useCallback(
     (): EntityAssociation[] => picking.getAssociations(),
@@ -1038,7 +1073,6 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
         if (!shown) return;
         setSelectedEntity(null);
         clearMeasurements();
-        highlightCtl.clear();
         currentLayoutRef.current = target.name;
         setCurrentLayout(target.name);
         sheetDxfRef.current = target.isModel ? null : getLayoutData(dxf, target.name);
@@ -1046,7 +1080,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       } catch (error) {
         if (request !== viewRequestRef.current) return;
         targetLayoutRef.current = currentLayoutRef.current;
-        propsRef.current.onError?.(setError(error, "Unknown error displaying layout"));
+        propsRef.current.onError?.(setError(error, resolveMessages(propsRef.current.messages).layoutFailed));
       } finally {
         endLoading();
       }
@@ -1058,7 +1092,6 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       clearError,
       setError,
       clearMeasurements,
-      highlightCtl,
       findLayout,
       installView,
     ],
@@ -1124,7 +1157,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
         );
         await finishLoading(dxf, unsupported);
       } catch (error) {
-        handleLoadError(error, "Unknown error loading DXF");
+        handleLoadError(error, resolveMessages(propsRef.current.messages).loadFailed);
       } finally {
         endLoading();
       }
@@ -1158,7 +1191,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
         );
         await finishLoading(data, unsupported);
       } catch (error) {
-        handleLoadError(error, "Unknown error displaying DXF");
+        handleLoadError(error, resolveMessages(propsRef.current.messages).displayFailed);
       } finally {
         endLoading();
       }
@@ -1187,7 +1220,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
         await loadDXFFromText(text);
       } catch (error) {
         // loadDXFFromText has its own error handling; this catches fetch errors only
-        handleLoadError(error, "Failed to fetch DXF");
+        handleLoadError(error, resolveMessages(propsRef.current.messages).fetchFailed);
       } finally {
         endLoading();
       }
@@ -1209,9 +1242,13 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     if (!r) return;
     const link = document.createElement("a");
     link.download = (propsRef.current.fileName || "dxf-export").replace(/\.dxf$/i, "") + ".png";
+    // The selection outline belongs to the UI, not to the drawing
+    selectionCtl.clear();
+    rendererCtrl.render();
     link.href = r.domElement.toDataURL("image/png");
+    drawSelection();
     link.click();
-  }, [rendererCtrl]);
+  }, [rendererCtrl, selectionCtl, drawSelection]);
 
   const retry = useCallback(() => {
     const p = propsRef.current;
@@ -1238,6 +1275,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       enableControls: true,
       aaMode: propsRef.current.antialiasing ?? "msaa",
     });
+    rendererCtrl.switchTheme(propsRef.current.darkTheme ?? false);
 
     attachPickingIfReady();
     attachRectSelectionIfReady();
@@ -1413,8 +1451,18 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
   useEffect(() => {
     if (highlightColorRef.current === highlightColor) return;
     highlightColorRef.current = highlightColor;
+    hoverCtl.setColor(highlightColor);
     highlightCtl.setColor(highlightColor);
-  }, [highlightColor, highlightCtl]);
+    rendererCtrl.render();
+  }, [highlightColor, hoverCtl, highlightCtl, rendererCtrl]);
+
+  const selectionColorRef = useRef(selectionColor);
+  useEffect(() => {
+    if (selectionColorRef.current === selectionColor) return;
+    selectionColorRef.current = selectionColor;
+    selectionCtl.setColor(selectionColor);
+    rendererCtrl.render();
+  }, [selectionColor, selectionCtl, rendererCtrl]);
 
   // Measurement mode switching (skip the initial render — the mount effect's
   // attachMeasurementIfReady enables the initial mode).
@@ -1549,7 +1597,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       ref={containerRef}
       className={cx("dxfk-viewer", darkTheme && "dxfk-dark", classes?.root)}
       role="region"
-      aria-label="DXF drawing viewer"
+      aria-label={texts.viewer}
       aria-busy={renderer.isLoading}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
@@ -1596,10 +1644,8 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
         <div className="dxfk-message-overlay">
           <div className="dxfk-message-content">
             {ErrorIcon}
-            <div className="dxfk-message-title">WebGL Not Supported</div>
-            <div className="dxfk-message-text">
-              Update your browser or enable hardware acceleration
-            </div>
+            <div className="dxfk-message-title">{texts.webglNotSupported}</div>
+            <div className="dxfk-message-text">{texts.webglHint}</div>
           </div>
         </div>
       )}
@@ -1610,6 +1656,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
           layouts={layoutTabs}
           current={currentLayout}
           darkTheme={darkTheme}
+          messages={messages}
           onSelect={selectLayout}
         />
       )}
@@ -1639,7 +1686,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
                         <span
                           className={cx("dxfk-coord-value", !isCursorVisible && "dxfk-coord-value--na")}
                         >
-                          {isCursorVisible ? cursorX.toFixed(2) : "N/A"}
+                          {isCursorVisible ? cursorX.toFixed(2) : texts.notAvailable}
                         </span>
                       </div>
                       <div className="dxfk-coord-row">
@@ -1647,7 +1694,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
                         <span
                           className={cx("dxfk-coord-value", !isCursorVisible && "dxfk-coord-value--na")}
                         >
-                          {isCursorVisible ? cursorY.toFixed(2) : "N/A"}
+                          {isCursorVisible ? cursorY.toFixed(2) : texts.notAvailable}
                         </span>
                       </div>
                     </>
@@ -1675,6 +1722,8 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
                   layers={layerList}
                   darkTheme={darkTheme}
                   groupLayers={groupLayers}
+                  defaultCollapsed={layerPanelCollapsed}
+                  messages={messages}
                   onToggleLayer={handleToggleLayer}
                   onShowAll={handleShowAllLayers}
                   onHideAll={handleHideAllLayers}
@@ -1711,6 +1760,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
                     measureAngleActive={measureMode === "angle"}
                     isFullscreen={isFullscreen}
                     darkTheme={darkTheme}
+                    messages={messages}
                     extra={toolbarExtra}
                     onExport={exportToPNG}
                     onResetView={handleResetView}
@@ -1726,6 +1776,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
                   className={classes?.propertiesPanel}
                   event={selectedEntity}
                   darkTheme={darkTheme}
+                  messages={messages}
                 />
               )}
 
@@ -1750,10 +1801,10 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
               <div className="dxfk-spinner" />
               <div className="dxfk-message-text">
                 {loadingPhase === "fetching"
-                  ? "Loading DXF..."
+                  ? texts.loading
                   : loadingPhase === "parsing"
-                    ? "Parsing DXF..."
-                    : "Rendering..."}
+                    ? texts.parsing
+                    : texts.rendering}
               </div>
               {loadingPhase === "rendering" && (
                 <div className="dxfk-progress-container">
@@ -1782,7 +1833,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
           ) : (
             <div className="dxfk-message-content">
               {ErrorIcon}
-              <div className="dxfk-message-title">Error</div>
+              <div className="dxfk-message-title">{texts.error}</div>
               <div className="dxfk-message-text">{errorMessage}</div>
             </div>
           )}
@@ -1794,7 +1845,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
           ) : (
             <div className="dxfk-message-content">
               {PlaceholderIcon}
-              <div className="dxfk-message-text">Select a DXF file to view</div>
+              <div className="dxfk-message-text">{texts.emptyState}</div>
             </div>
           )}
         </div>
@@ -1832,9 +1883,9 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
           }
           aria-live="polite"
         >
-          <div className="dxfk-measure-area-row">Area: {areaLabel.areaText}</div>
+          <div className="dxfk-measure-area-row">{texts.area}: {areaLabel.areaText}</div>
           <div className="dxfk-measure-area-row dxfk-measure-area-row--secondary">
-            Perimeter: {areaLabel.perimeterText}
+            {texts.perimeter}: {areaLabel.perimeterText}
           </div>
         </div>
       )}
@@ -1884,7 +1935,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
               <polyline points="7 10 12 15 17 10" />
               <line x1="12" y1="15" x2="12" y2="3" />
             </svg>
-            <div className="dxfk-message-text">Drop DXF file here</div>
+            <div className="dxfk-message-text">{texts.dropFile}</div>
           </div>
         </div>
       )}
