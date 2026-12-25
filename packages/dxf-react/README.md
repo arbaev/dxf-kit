@@ -161,7 +161,8 @@ All of `dxf-render` is re-exported from `dxf-react` for convenience.
 All public elements carry stable, low-specificity `.dxfk-*` hook classes, and the
 theme is driven by `--dxfk-*` CSS custom properties (override them on `:root` or a
 wrapper). The `classes` prop merges extra class names onto each part (Headless-UI
-style). This surface is shared with `dxf-vuer`.
+style). This surface is shared with `dxf-vuer`. The toolbar tooltips take their colors
+from `--dxfk-tooltip-bg`, `--dxfk-tooltip-text` and `--dxfk-tooltip-border`.
 
 ## License
 

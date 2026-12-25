@@ -216,6 +216,8 @@ dxf-viewer::part(toolbar) {
 }
 ```
 
+The toolbar tooltips take their colors from `--dxfk-tooltip-bg`, `--dxfk-tooltip-text` and `--dxfk-tooltip-border`.
+
 Parts: `canvas`, `toolbar`, `file-name`, `coordinates`, `debug`, `layer-panel`,
 `properties-panel`, `ruler-horizontal`, `ruler-vertical`, `ruler-corner`,
 `selection-rect`, `measure-label`, `measure-area-label`, `measure-angle-label`,

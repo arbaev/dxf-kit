@@ -9,7 +9,7 @@
       v-if="showExportButton"
       class="dxfk-toolbar-button"
       @click="$emit('export')"
-      :title="texts.exportPng"
+      :data-tooltip="texts.exportPng"
       :aria-label="texts.exportPng"
     >
       <svg
@@ -32,7 +32,7 @@
       class="dxfk-toolbar-button"
       :class="{ 'dxfk-toolbar-button--active': measureActive }"
       @click="$emit('toggle-measure')"
-      :title="measureActive ? texts.measureDistanceOff : texts.measureDistance"
+      :data-tooltip="measureActive ? texts.measureDistanceOff : texts.measureDistance"
       :aria-label="measureActive ? texts.measureDistanceOff : texts.measureDistance"
       :aria-pressed="measureActive"
     >
@@ -58,7 +58,7 @@
       class="dxfk-toolbar-button"
       :class="{ 'dxfk-toolbar-button--active': measureAreaActive }"
       @click="$emit('toggle-measure-area')"
-      :title="measureAreaActive ? texts.measureAreaOff : texts.measureArea"
+      :data-tooltip="measureAreaActive ? texts.measureAreaOff : texts.measureArea"
       :aria-label="measureAreaActive ? texts.measureAreaOff : texts.measureArea"
       :aria-pressed="measureAreaActive"
     >
@@ -85,7 +85,7 @@
       class="dxfk-toolbar-button"
       :class="{ 'dxfk-toolbar-button--active': measureAngleActive }"
       @click="$emit('toggle-measure-angle')"
-      :title="measureAngleActive ? texts.measureAngleOff : texts.measureAngle"
+      :data-tooltip="measureAngleActive ? texts.measureAngleOff : texts.measureAngle"
       :aria-label="measureAngleActive ? texts.measureAngleOff : texts.measureAngle"
       :aria-pressed="measureAngleActive"
     >
@@ -105,7 +105,7 @@
       v-if="showResetButton"
       class="dxfk-toolbar-button"
       @click="$emit('reset-view')"
-      :title="texts.fitToView"
+      :data-tooltip="texts.fitToView"
       :aria-label="texts.fitToView"
     >
       <svg
@@ -129,7 +129,7 @@
       v-if="showFullscreenButton"
       class="dxfk-toolbar-button"
       @click="$emit('toggle-fullscreen')"
-      :title="isFullscreen ? texts.exitFullscreen : texts.fullscreen"
+      :data-tooltip="isFullscreen ? texts.exitFullscreen : texts.fullscreen"
       :aria-label="isFullscreen ? texts.exitFullscreen : texts.fullscreen"
       :aria-pressed="isFullscreen"
     >
@@ -269,6 +269,76 @@ defineEmits<{
   color: #fff;
 }
 
+/* Tooltips: the browser draws `title` in its own way and ignores the theme */
+.dxfk-toolbar-button[data-tooltip] {
+  position: relative;
+}
+
+.dxfk-toolbar-button[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  width: max-content;
+  max-width: 180px;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  font: 12px/1.35 system-ui, -apple-system, sans-serif;
+  text-align: center;
+  color: var(--dxfk-tooltip-text, var(--dxfk-text-color, #212121));
+  background-color: var(--dxfk-tooltip-bg, #fff);
+  border: 1px solid var(--dxfk-tooltip-border, var(--dxfk-border-color, #e0e0e0));
+  border-radius: var(--dxfk-border-radius, 4px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Only where something can hover: on touch-only screens it would stick after a tap */
+@media (any-hover: hover) {
+  .dxfk-toolbar-button[data-tooltip]:hover::after {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.1s 0.4s, visibility 0s 0.4s;
+  }
+}
+
+.dxfk-toolbar-button[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+
+/* The viewer clips its content: keep the tooltips of the outer buttons inside */
+.dxfk-overlay-cell--top-right .dxfk-toolbar-button:nth-last-of-type(-n + 2)::after,
+.dxfk-overlay-cell--bottom-right .dxfk-toolbar-button:nth-last-of-type(-n + 2)::after {
+  left: auto;
+  right: -1px;
+  transform: none;
+}
+
+.dxfk-overlay-cell--top-left .dxfk-toolbar-button:nth-of-type(-n + 2)::after,
+.dxfk-overlay-cell--bottom-left .dxfk-toolbar-button:nth-of-type(-n + 2)::after {
+  left: -1px;
+  transform: none;
+}
+
+.dxfk-overlay-cell--bottom-left .dxfk-toolbar-button::after,
+.dxfk-overlay-cell--bottom-center .dxfk-toolbar-button::after,
+.dxfk-overlay-cell--bottom-right .dxfk-toolbar-button::after {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.dxfk-toolbar.dxfk-dark .dxfk-toolbar-button[data-tooltip]::after {
+  color: var(--dxfk-tooltip-text, #e0e0e0);
+  background-color: var(--dxfk-tooltip-bg, #1e1e1e);
+  border-color: var(--dxfk-tooltip-border, #444);
+}
+
 @media (max-width: 768px) {
   .dxfk-toolbar-button {
     padding: 6px;
@@ -277,6 +347,10 @@ defineEmits<{
   .dxfk-toolbar-button svg {
     width: 18px;
     height: 18px;
+  }
+
+  .dxfk-toolbar-button[data-tooltip]::after {
+    max-width: 150px;
   }
 }
 </style>

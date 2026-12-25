@@ -246,6 +246,76 @@ export const viewerStyles = css`
     color: #fff;
   }
 
+  /* Tooltips: the browser draws title in its own way and ignores the theme */
+  .dxfk-toolbar-button[data-tooltip] {
+    position: relative;
+  }
+
+  .dxfk-toolbar-button[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1;
+    width: max-content;
+    max-width: 180px;
+    box-sizing: border-box;
+    padding: 4px 8px;
+    font: 12px/1.35 system-ui, -apple-system, sans-serif;
+    text-align: center;
+    color: var(--dxfk-tooltip-text, var(--dxfk-text-color, #212121));
+    background-color: var(--dxfk-tooltip-bg, #fff);
+    border: 1px solid var(--dxfk-tooltip-border, var(--dxfk-border-color, #e0e0e0));
+    border-radius: var(--dxfk-border-radius, 4px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  /* Only where something can hover: on touch-only screens it would stick after a tap */
+  @media (any-hover: hover) {
+    .dxfk-toolbar-button[data-tooltip]:hover::after {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.1s 0.4s, visibility 0s 0.4s;
+    }
+  }
+
+  .dxfk-toolbar-button[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transition: none;
+  }
+
+  /* The viewer clips its content: keep the tooltips of the outer buttons inside */
+  .dxfk-overlay-cell--top-right .dxfk-toolbar-button:nth-last-of-type(-n + 2)::after,
+  .dxfk-overlay-cell--bottom-right .dxfk-toolbar-button:nth-last-of-type(-n + 2)::after {
+    left: auto;
+    right: -1px;
+    transform: none;
+  }
+
+  .dxfk-overlay-cell--top-left .dxfk-toolbar-button:nth-of-type(-n + 2)::after,
+  .dxfk-overlay-cell--bottom-left .dxfk-toolbar-button:nth-of-type(-n + 2)::after {
+    left: -1px;
+    transform: none;
+  }
+
+  .dxfk-overlay-cell--bottom-left .dxfk-toolbar-button::after,
+  .dxfk-overlay-cell--bottom-center .dxfk-toolbar-button::after,
+  .dxfk-overlay-cell--bottom-right .dxfk-toolbar-button::after {
+    top: auto;
+    bottom: calc(100% + 6px);
+  }
+
+  :host([dark-theme]) .dxfk-toolbar-button[data-tooltip]::after {
+    color: var(--dxfk-tooltip-text, #e0e0e0);
+    background-color: var(--dxfk-tooltip-bg, #1e1e1e);
+    border-color: var(--dxfk-tooltip-border, #444);
+  }
+
   .dxfk-message-overlay {
     position: absolute;
     top: 0;
@@ -503,6 +573,10 @@ export const viewerStyles = css`
     .dxfk-toolbar-button svg {
       width: 18px;
       height: 18px;
+    }
+
+    .dxfk-toolbar-button[data-tooltip]::after {
+      max-width: 150px;
     }
   }
 `;

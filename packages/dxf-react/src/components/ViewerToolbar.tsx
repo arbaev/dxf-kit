@@ -62,7 +62,7 @@ export function ViewerToolbar({
         <button
           className="dxfk-toolbar-button"
           onClick={onExport}
-          title={texts.exportPng}
+          data-tooltip={texts.exportPng}
           aria-label={texts.exportPng}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -76,7 +76,7 @@ export function ViewerToolbar({
         <button
           className={cx("dxfk-toolbar-button", measureActive && "dxfk-toolbar-button--active")}
           onClick={onToggleMeasure}
-          title={measureActive ? texts.measureDistanceOff : texts.measureDistance}
+          data-tooltip={measureActive ? texts.measureDistanceOff : texts.measureDistance}
           aria-label={measureActive ? texts.measureDistanceOff : texts.measureDistance}
           aria-pressed={measureActive}
         >
@@ -93,7 +93,7 @@ export function ViewerToolbar({
         <button
           className={cx("dxfk-toolbar-button", measureAreaActive && "dxfk-toolbar-button--active")}
           onClick={onToggleMeasureArea}
-          title={measureAreaActive ? texts.measureAreaOff : texts.measureArea}
+          data-tooltip={measureAreaActive ? texts.measureAreaOff : texts.measureArea}
           aria-label={measureAreaActive ? texts.measureAreaOff : texts.measureArea}
           aria-pressed={measureAreaActive}
         >
@@ -111,7 +111,7 @@ export function ViewerToolbar({
         <button
           className={cx("dxfk-toolbar-button", measureAngleActive && "dxfk-toolbar-button--active")}
           onClick={onToggleMeasureAngle}
-          title={measureAngleActive ? texts.measureAngleOff : texts.measureAngle}
+          data-tooltip={measureAngleActive ? texts.measureAngleOff : texts.measureAngle}
           aria-label={measureAngleActive ? texts.measureAngleOff : texts.measureAngle}
           aria-pressed={measureAngleActive}
         >
@@ -124,7 +124,7 @@ export function ViewerToolbar({
         <button
           className="dxfk-toolbar-button"
           onClick={onResetView}
-          title={texts.fitToView}
+          data-tooltip={texts.fitToView}
           aria-label={texts.fitToView}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -140,7 +140,7 @@ export function ViewerToolbar({
         <button
           className="dxfk-toolbar-button"
           onClick={onToggleFullscreen}
-          title={isFullscreen ? texts.exitFullscreen : texts.fullscreen}
+          data-tooltip={isFullscreen ? texts.exitFullscreen : texts.fullscreen}
           aria-label={isFullscreen ? texts.exitFullscreen : texts.fullscreen}
           aria-pressed={isFullscreen}
         >

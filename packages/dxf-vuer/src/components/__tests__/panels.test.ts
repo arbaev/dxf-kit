@@ -61,7 +61,7 @@ describe("LayerPanel", () => {
 describe("ViewerToolbar", () => {
   it("uses the translation for both the tooltip and the accessible name", async () => {
     const html = await render(ViewerToolbar, { messages: { fullscreen: "Vollbild" } });
-    expect(html).toContain('title="Vollbild"');
+    expect(html).toContain('data-tooltip="Vollbild"');
     expect(html).toContain('aria-label="Vollbild"');
   });
 });

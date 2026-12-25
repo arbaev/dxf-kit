@@ -1506,7 +1506,7 @@ export class DxfViewerElement extends LitElement {
     ) => html`
       <button
         class=${classMap({ "dxfk-toolbar-button": true, "dxfk-toolbar-button--active": active })}
-        title=${title}
+        data-tooltip=${title}
         aria-label=${title}
         aria-pressed=${active}
         @click=${onClick}

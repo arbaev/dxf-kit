@@ -883,6 +883,9 @@ Available variables:
 | `--dxfk-measure-color`                | `#ff6b1a`              | Measurement segment, marker dots, label background (cascades from `measureColor` prop) |
 | `--dxfk-layout-tabs-height`           | `28px`                 | Height of the layout tabs strip (`showLayoutTabs`) |
 | `--dxfk-layout-tabs-bg`               | `#f0f0f0`              | Background of the layout tabs strip (light theme) |
+| `--dxfk-tooltip-bg`                   | `#fff`                 | Background of the toolbar tooltips (`#1e1e1e` in the dark theme) |
+| `--dxfk-tooltip-text`                 | `--dxfk-text-color`    | Text of the toolbar tooltips (`#e0e0e0` in the dark theme) |
+| `--dxfk-tooltip-border`               | `--dxfk-border-color`  | Border of the toolbar tooltips (`#444` in the dark theme) |
 
 ### 2. Hook classes
 
