@@ -89,6 +89,7 @@ export function createPickingController(): PickingController {
   let originOffset = { x: 0, y: 0, z: 0 };
   let lastHoverHandle: string | null = null;
   let lastHoverTime = 0;
+  let hoverTimer: ReturnType<typeof setTimeout> | null = null;
   let mouseDownX = 0;
   let mouseDownY = 0;
   let enabled = false;
@@ -122,6 +123,7 @@ export function createPickingController(): PickingController {
   };
 
   const removePickingData = (scene: THREE.Scene | null): void => {
+    cancelPendingHover();
     const group = pickingGroup;
     if (group) {
       if (scene) scene.remove(group);
@@ -136,13 +138,27 @@ export function createPickingController(): PickingController {
     lastHoverHandle = null;
   };
 
-  const handlePointerMove = (e: PointerEvent) => {
-    if (!enabled || !pickingIndex || !canvas || !camera) return;
-    const now = performance.now();
-    if (now - lastHoverTime < HOVER_THROTTLE_MS) return;
-    lastHoverTime = now;
+  const cancelPendingHover = (): void => {
+    if (hoverTimer !== null) clearTimeout(hoverTimer);
+    hoverTimer = null;
+  };
 
-    const event = pickAtClientXY(e.clientX, e.clientY);
+  const handlePointerMove = (e: PointerEvent) => {
+    cancelPendingHover();
+    if (!enabled) return;
+    const { clientX, clientY } = e;
+    const wait = lastHoverTime + HOVER_THROTTLE_MS - performance.now();
+    // Too early: postpone, not drop — this may be the last move before the pointer stops
+    if (wait > 0) hoverTimer = setTimeout(() => updateHover(clientX, clientY), wait);
+    else updateHover(clientX, clientY);
+  };
+
+  const updateHover = (clientX: number, clientY: number): void => {
+    hoverTimer = null;
+    if (!enabled || !pickingIndex || !canvas || !camera) return;
+    lastHoverTime = performance.now();
+
+    const event = pickAtClientXY(clientX, clientY);
     const newHandle = event?.handle ?? null;
     if (newHandle === lastHoverHandle) return;
     lastHoverHandle = newHandle;
@@ -165,6 +181,7 @@ export function createPickingController(): PickingController {
   };
 
   const handlePointerLeave = () => {
+    cancelPendingHover();
     if (!enabled) return;
     if (lastHoverHandle !== null) {
       lastHoverHandle = null;
@@ -205,6 +222,7 @@ export function createPickingController(): PickingController {
   };
 
   const detach = () => {
+    cancelPendingHover();
     enabled = false;
     if (canvas) {
       canvas.removeEventListener("pointermove", handlePointerMove);

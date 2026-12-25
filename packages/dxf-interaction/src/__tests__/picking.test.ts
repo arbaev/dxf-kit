@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import * as THREE from "three";
 import type { DxfData, PickingEntry } from "dxf-render";
 import { createPickingController, pickEntryAt, type PickingEvent } from "../picking";
@@ -81,6 +81,8 @@ describe("createPickingController", () => {
         listeners.get("pointerdown")!({ clientX: x, clientY: y });
         listeners.get("pointerup")!({ clientX: x, clientY: y });
       },
+      move: (x: number, y: number) => listeners.get("pointermove")!({ clientX: x, clientY: y }),
+      leave: () => listeners.get("pointerleave")!({}),
     };
   };
 
@@ -105,6 +107,53 @@ describe("createPickingController", () => {
       canvas.click(100, 56); // 6 px below: outside the 8 px aperture
       expect(clicks).toHaveLength(1);
     }
+  });
+
+  describe("hover throttle", () => {
+    afterEach(() => vi.useRealTimers());
+
+    // Two lines: "1" at screen y = 50, "2" at y = 20
+    const setup = () => {
+      vi.useFakeTimers();
+      vi.advanceTimersByTime(1000);
+      const line = (handle: string, y: number) => ({
+        type: "LINE", handle, layer: "0", vertices: [{ x: -50, y }, { x: 50, y }],
+      });
+      const dxf = { entities: [line("1", 0), line("2", 30)] } as unknown as DxfData;
+      const camera = new THREE.OrthographicCamera(-100, 100, 50, -50, -2000, 2000);
+      camera.updateMatrixWorld(true);
+      const canvas = makeCanvas();
+      const hovers: (string | null)[] = [];
+      const picking = createPickingController();
+      picking.installPickingData(dxf, new THREE.Scene(), { x: 0, y: 0, z: 0 });
+      picking.attach(canvas as unknown as HTMLCanvasElement, camera, { onHover: (e) => hovers.push(e?.handle ?? null) });
+      return { canvas, hovers, picking };
+    };
+
+    it("handles the last move even when it comes too early", () => {
+      const { canvas, hovers } = setup();
+      canvas.move(100, 50);
+      canvas.move(100, 35);
+      canvas.move(100, 20);
+      expect(hovers).toEqual(["1"]);
+      vi.advanceTimersByTime(20);
+      expect(hovers).toEqual(["1", "2"]);
+    });
+
+    it("drops the postponed move when the pointer leaves or picking is detached", () => {
+      const { canvas, hovers, picking } = setup();
+      canvas.move(100, 50);
+      canvas.move(100, 20);
+      canvas.leave();
+      vi.advanceTimersByTime(20);
+      expect(hovers).toEqual(["1", null]);
+
+      canvas.move(100, 50);
+      canvas.move(100, 20);
+      picking.detach();
+      vi.advanceTimersByTime(20);
+      expect(hovers).toEqual(["1", null, "1"]);
+    });
   });
 
   it("adds the debug boxes to the scene only when asked to", () => {
