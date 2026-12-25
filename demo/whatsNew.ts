@@ -16,6 +16,16 @@ export interface WhatsNewItem {
 
 export const whatsNew: WhatsNewItem[] = [
   {
+    pkg: "dxf-render",
+    version: "1.8.3",
+    text: "Zoom to the cursor — the mouse wheel and pinch keep the point under the cursor (or between the fingers) in place, as in CAD programs. Comes to the viewers with dxf-vuer 3.3.0, dxf-react 0.4.0 and dxf-lit 0.4.0.",
+  },
+  {
+    pkg: "dxf-vuer",
+    version: "3.3.0",
+    text: "Toolbar tooltips in the viewer's own style — they follow the light and dark theme, appear on keyboard focus and take custom colors (--dxfk-tooltip-*). Plus: long labels in the properties panel are shown in full. Also in dxf-react 0.4.0 and dxf-lit 0.4.0.",
+  },
+  {
     pkg: "dxf-vuer",
     version: "3.2.0",
     text: "Sharp drawings on high-density screens — the viewers in dxf-vuer 3.2.0, dxf-react 0.3.0 and dxf-lit 0.3.0 render at the screen's own pixel density, so small text is readable and the exported PNG is more detailed.",
@@ -290,7 +300,9 @@ export const whatsNew: WhatsNewItem[] = [
 // The most recent release wave, shown on the home page. Everything else is
 // archived on the /changelog page.
 const LATEST_VERSIONS = new Set([
+  "dxf-vuer@3.3.0",
   "dxf-vuer@3.2.0",
+  "dxf-render@1.8.3",
   "dxf-render@1.8.2",
 ]);
 

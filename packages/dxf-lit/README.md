@@ -31,7 +31,7 @@ framework at all.
 npm install dxf-lit dxf-render three
 ```
 
-Peer dependencies: `lit >= 3`, `three >= 0.160`, `dxf-render >= 1.8.0`.
+Peer dependencies: `lit >= 3`, `three >= 0.160`, `dxf-render >= 1.8.3`.
 
 ## Usage
 

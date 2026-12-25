@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.3
+
+### Bug Fixes
+
+- **The mouse wheel and pinch zoom to the cursor** (or the point between the fingers), as in CAD programs, not to the center of the view. `useControls()` turns on `zoomToCursor` of `MapControls`; to get the old behavior back, set `controls.zoomToCursor = false`.
+
 ## 1.8.2
 
 ### Performance

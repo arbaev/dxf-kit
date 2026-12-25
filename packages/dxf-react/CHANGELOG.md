@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.0
+
+### Features
+
+- **Toolbar tooltips are drawn by the viewer** instead of the browser: they follow the light and dark theme and also appear on keyboard focus. Colors: `--dxfk-tooltip-bg`, `--dxfk-tooltip-text`, `--dxfk-tooltip-border`.
+
+### Bug Fixes
+
+- **The mouse wheel and pinch zoom to the cursor** (or the point between the fingers), as in CAD programs, not to the center of the view.
+- **Labels in the properties panel** are no longer cut: the column is wider, and long (translated) labels wrap.
+
+### Changed
+
+- The toolbar buttons have no `title` attribute any more, which matters if your tests look them up by it. Their accessible names are the same.
+
+### Dependencies
+
+- `dxf-render` peer range raised to `^1.8.3`, which brings the zoom to the cursor.
+
 ## 0.3.0
 
 ### Features
