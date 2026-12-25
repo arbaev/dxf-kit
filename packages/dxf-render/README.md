@@ -218,7 +218,7 @@ The full surface is large — most apps only need `parseDxf` + `createThreeObjec
 ### Scene helpers
 
 - `useCamera(domElement)` — orthographic camera with `fitCameraToBox()`
-- `useControls(camera, domElement)` — pan/zoom controls (no rotation), mobile touch support
+- `useControls(camera, domElement)` — pan/zoom controls (no rotation), zoom to the cursor, mobile touch support
 - `createRenderer({ aaMode })` — `WebGLRenderer` with the right `antialias` flag for the selected AA mode
 - `createComposer({ aaMode, scene, camera, renderer })` — builds the post-processing pipeline (`EffectComposer` + AA pass + `OutputPass`); returns `{ composer: null }` for `msaa`/`none` (use `renderer.render()` directly)
 - `isReducedMotionPreferred()` — `true` when the user has enabled "reduce motion" in their OS

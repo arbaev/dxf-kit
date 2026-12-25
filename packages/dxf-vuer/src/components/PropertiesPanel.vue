@@ -195,11 +195,10 @@ const sections = computed<PropertySection[]>(() => {
 
 .dxfk-properties-label {
   flex-shrink: 0;
-  width: 96px;
+  width: 112px;
   color: var(--dxfk-text-secondary, #757575);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Long (translated) labels wrap: there is nowhere else to read them in full */
+  overflow-wrap: anywhere;
 }
 
 .dxfk-properties-value-wrap {
@@ -285,7 +284,7 @@ const sections = computed<PropertySection[]>(() => {
   }
 
   .dxfk-properties-label {
-    width: 80px;
+    width: 96px;
   }
 }
 </style>

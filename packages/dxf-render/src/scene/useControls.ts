@@ -39,6 +39,8 @@ export function useControls() {
     controls.maxPolarAngle = Math.PI / 2;
 
     controls.screenSpacePanning = true;
+    // The point under the cursor (or between the fingers) stays in place, as in CAD programs
+    controls.zoomToCursor = true;
 
     return controls;
   };

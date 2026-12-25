@@ -98,11 +98,10 @@ export class DxfPropertiesPanelElement extends LitElement {
     }
     .dxfk-properties-label {
       flex-shrink: 0;
-      width: 96px;
+      width: 112px;
       color: var(--dxfk-text-secondary, #757575);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      /* Long (translated) labels wrap: there is nowhere else to read them in full */
+      overflow-wrap: anywhere;
     }
     .dxfk-properties-value-wrap {
       display: inline-flex;
@@ -146,7 +145,7 @@ export class DxfPropertiesPanelElement extends LitElement {
     :host([dark-theme]) .dxfk-properties-empty { color: #888; }
     @media (max-width: 768px) {
       .dxfk-properties-panel { min-width: 180px; max-width: 240px; }
-      .dxfk-properties-label { width: 80px; }
+      .dxfk-properties-label { width: 96px; }
     }
   `;
 
