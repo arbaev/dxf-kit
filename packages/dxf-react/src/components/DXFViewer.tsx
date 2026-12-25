@@ -1308,7 +1308,12 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     const ro = new ResizeObserver(() => {
       if (canvasMountRef.current) rendererCtrl.handleResize(canvasMountRef.current);
     });
-    ro.observe(root);
+    try {
+      // Device pixels: also fires when only the screen density changes
+      ro.observe(root, { box: "device-pixel-content-box" });
+    } catch {
+      ro.observe(root); // no such box in this browser
+    }
 
     return () => {
       ro.disconnect();

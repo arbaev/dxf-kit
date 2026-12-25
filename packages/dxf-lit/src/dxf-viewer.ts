@@ -476,7 +476,12 @@ export class DxfViewerElement extends LitElement {
     this._resizeObserver = new ResizeObserver(() => {
       if (this._canvasMount) this._renderer.handleResize(this._canvasMount);
     });
-    this._resizeObserver.observe(this);
+    try {
+      // Device pixels: also fires when only the screen density changes
+      this._resizeObserver.observe(this, { box: "device-pixel-content-box" });
+    } catch {
+      this._resizeObserver.observe(this); // no such box in this browser
+    }
   }
 
   override disconnectedCallback(): void {

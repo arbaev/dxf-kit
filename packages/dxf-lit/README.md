@@ -127,7 +127,7 @@ viewer.zoomToLayer("WALLS");
 viewer.setMeasureMode("distance"); // "none" | "distance" | "area" | "angle"
 viewer.clearMeasure();
 viewer.resetView();
-viewer.exportToPNG();
+viewer.exportToPNG(); // in device pixels; the canvas follows devicePixelRatio, capped at 2
 await viewer.loadDXFFromUrl("/other.dxf");
 await viewer.loadDXFFromText(dxfString);
 await viewer.loadDXFFromBlob(file); // also loadDXFFromBuffer / loadDXFFromData; bytes are decoded

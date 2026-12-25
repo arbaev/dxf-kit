@@ -1564,7 +1564,12 @@ onMounted(() => {
       resizeObserver = new ResizeObserver(() => {
         resize();
       });
-      resizeObserver.observe(dxfContainer.value);
+      try {
+        // Device pixels: also fires when only the screen density changes
+        resizeObserver.observe(dxfContainer.value, { box: "device-pixel-content-box" });
+      } catch {
+        resizeObserver.observe(dxfContainer.value); // no such box in this browser
+      }
     }
   });
 });

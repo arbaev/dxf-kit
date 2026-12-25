@@ -146,6 +146,8 @@ async function loadFile(file) {
 
 `"taa"` is deprecated (three r188 removed `TAARenderPass`): it behaves as `"msaa"` and logs a one-time warning.
 
+The canvas follows the screen density (`devicePixelRatio`, capped at 2), also when the page is zoomed or the window moves to another monitor. On such screens lines are thinner and text is sharper, and the exported PNG is proportionally larger.
+
 `antialiasing` is init-time only — the renderer is built once with the chosen mode. To let users switch at runtime, recreate `<DXFViewer>` via Vue's `:key` attribute:
 
 ```vue
@@ -216,7 +218,7 @@ async function loadFile(file) {
 | `loadDXFFromBlob(blob: Blob)`              | Load from a Blob / File (file inputs, storage SDKs, fetch().blob()); decoded like `loadDXFFromBuffer` |
 | `resize()`                                 | Trigger viewer resize                                                                       |
 | `resetView()`                              | Fit camera to drawing                                                                       |
-| `exportToPNG()`                            | Trigger PNG download                                                                        |
+| `exportToPNG()`                            | Trigger PNG download, in device pixels (twice the CSS size on a 2x screen)                  |
 | `getRenderer()`                            | Access the underlying Three.js `WebGLRenderer`                                              |
 | `highlight(handles: string[])`             | Draw the highlight overlay over the listed entities (e.g. when an external UI selects them) |
 | `clearHighlight()`                         | Remove the hover highlight and the entities marked by `highlight()`; the selected entity stays (see `clearSelection()`) |

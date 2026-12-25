@@ -12,6 +12,10 @@ import {
   type AntialiasingPipeline,
 } from "dxf-render";
 
+/** Denser rendering is hardly visible, but costs the GPU many more pixels (phones have 3+). */
+const MAX_PIXEL_RATIO = 2;
+const getPixelRatio = () => Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+
 export interface ThreeJSOptions {
   enableControls?: boolean;
   aaMode?: AntialiasingMode;
@@ -171,6 +175,7 @@ function createThreeSceneController(setters: ThreeSceneSetters): ThreeSceneContr
 
     try {
       renderer = createRenderer({ aaMode });
+      renderer.setPixelRatio(getPixelRatio());
       renderer.setSize(containerWidth, containerHeight);
     } catch (err) {
       const errorMessage =
@@ -242,6 +247,12 @@ function createThreeSceneController(setters: ThreeSceneSetters): ThreeSceneContr
   };
 
   const resizeComposer = (width: number, height: number) => {
+    // The window may have moved to another monitor, or the page been zoomed
+    const pixelRatio = getPixelRatio();
+    if (renderer && renderer.getPixelRatio() !== pixelRatio) {
+      renderer.setPixelRatio(pixelRatio);
+      composer?.setPixelRatio(pixelRatio);
+    }
     if (composer) {
       composer.setSize(width, height);
     }
