@@ -150,7 +150,8 @@ Read-only state getters: `loadingPhase`, `loadingProgress`, `errorMessage`,
 `show-measure-area-button`, `show-measure-angle-button`, `picking-enabled`,
 `rectangle-selection`, `measure-mode`, `ruler-units`, `layout`, `show-layout-tabs`, `allow-drop`,
 `keyboard-navigation`, `highlight-color`,
-`selection-color` (outline of the entity shown in the properties panel), `measure-color`, and `*-position`
+`selection-color` (outline of the entity shown in the properties panel),
+`highlight-width` (width of all outlines in CSS pixels, default 3), `measure-color`, and `*-position`
 overlay placement attributes.
 
 > **Default-true booleans:** to turn one off, write the explicit value

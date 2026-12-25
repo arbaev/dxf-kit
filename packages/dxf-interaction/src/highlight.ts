@@ -11,10 +11,10 @@ import {
 } from "dxf-render";
 
 /**
- * Outline width in CSS pixels. Drawing lines are mostly 1px wide, so the outline has to be
+ * Default outline width in CSS pixels. Drawing lines are mostly 1px wide, so the outline has to be
  * wider: it stays visible on entities of its own color and among dense lines.
  */
-const LINE_WIDTH = 3;
+const DEFAULT_LINE_WIDTH = 3;
 
 const viewport = new THREE.Vector4();
 
@@ -27,6 +27,8 @@ export interface HighlightController {
   installHighlightData: (entityIdx: Map<string, DxfEntity>, pickingIdx: PickingIndex) => void;
   removeHighlightData: () => void;
   setColor: (color: string) => void;
+  /** Outline width in CSS pixels (default 3). */
+  setWidth: (width: number) => void;
   highlight: (entries: PickingEntry[]) => void;
   clear: () => void;
   dispose: () => void;
@@ -42,6 +44,7 @@ export function createHighlightController(): HighlightController {
   let originOffset: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
   let highlightGroup: THREE.Group | null = null;
   let lineMaterial: LineMaterial | null = null;
+  let lineWidth = DEFAULT_LINE_WIDTH;
   let entityIndex: Map<string, DxfEntity> | null = null;
   let pickingIndex: PickingIndex | null = null;
 
@@ -61,7 +64,7 @@ export function createHighlightController(): HighlightController {
     if (!lineMaterial) {
       lineMaterial = new LineMaterial({
         color: new THREE.Color(color).getHex(),
-        linewidth: LINE_WIDTH,
+        linewidth: lineWidth,
         depthTest: false,
         depthWrite: false,
         transparent: true,
@@ -86,6 +89,11 @@ export function createHighlightController(): HighlightController {
 
   const setColor = (color: string): void => {
     lineMaterial?.color.set(color);
+  };
+
+  const setWidth = (width: number): void => {
+    lineWidth = width;
+    if (lineMaterial) lineMaterial.linewidth = width;
   };
 
   const highlight = (entries: PickingEntry[]): void => {
@@ -187,6 +195,7 @@ export function createHighlightController(): HighlightController {
     installHighlightData,
     removeHighlightData,
     setColor,
+    setWidth,
     highlight,
     clear,
     dispose,

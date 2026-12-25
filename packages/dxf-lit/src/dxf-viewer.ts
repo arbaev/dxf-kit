@@ -216,6 +216,8 @@ export class DxfViewerElement extends LitElement {
   @property({ type: String, attribute: "highlight-color" }) highlightColor = "#ffaa00";
   /** Color of the outline around the entity shown in the properties panel. */
   @property({ type: String, attribute: "selection-color" }) selectionColor = "#ff00cc";
+  /** Width of all highlight and selection outlines in CSS pixels. */
+  @property({ type: Number, attribute: "highlight-width" }) highlightWidth = 3;
   @property({ converter: booleanConverter, attribute: "picking-debug" }) pickingDebug = false;
   @property({ converter: booleanConverter, attribute: "rectangle-selection" }) rectangleSelection = false;
   @property({ type: String, attribute: "rectangle-selection-modifier" }) rectangleSelectionModifier: "shift" | "ctrl" | "alt" = "shift";
@@ -351,6 +353,7 @@ export class DxfViewerElement extends LitElement {
   private _pickingDebugGuard?: boolean;
   private _highlightColorGuard?: string;
   private _selectionColorGuard?: string;
+  private _highlightWidthGuard?: number;
   private _measureModeGuard?: MeasureMode;
   private _measureColorGuard?: string;
   private _angleUnitsGuard?: AngleUnits;
@@ -460,6 +463,7 @@ export class DxfViewerElement extends LitElement {
     this._pickingDebugGuard = this.pickingDebug;
     this._highlightColorGuard = this.highlightColor;
     this._selectionColorGuard = this.selectionColor;
+    this._highlightWidthGuard = this.highlightWidth;
     this._measureModeGuard = this.measureMode;
     this._measureColorGuard = this.measureColor;
     this._angleUnitsGuard = this.measureAngleUnits;
@@ -605,6 +609,12 @@ export class DxfViewerElement extends LitElement {
     if (this.selectionColor !== this._selectionColorGuard) {
       this._selectionColorGuard = this.selectionColor;
       this._selectionHighlight.setColor(this.selectionColor);
+      this._renderer.render();
+    }
+
+    if (this.highlightWidth !== this._highlightWidthGuard) {
+      this._highlightWidthGuard = this.highlightWidth;
+      for (const overlay of this._highlightOverlays) overlay.setWidth(this.highlightWidth);
       this._renderer.render();
     }
 
@@ -907,6 +917,7 @@ export class DxfViewerElement extends LitElement {
     const oo = this._renderer.getOriginOffset();
     const offset = { x: oo.x, y: oo.y, z: oo.z };
     this._picking.installPickingData(dxf, scene, offset, { font: this._renderer.getFont() });
+    for (const overlay of this._highlightOverlays) overlay.setWidth(this.highlightWidth);
     this._hoverHighlight.init(scene, offset, this.highlightColor);
     this._highlight.init(scene, offset, this.highlightColor);
     this._selectionHighlight.init(scene, offset, this.selectionColor);

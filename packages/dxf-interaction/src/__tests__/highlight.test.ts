@@ -94,6 +94,27 @@ describe("highlight of slanted text", () => {
   });
 });
 
+describe("highlight width", () => {
+  it("is 3px unless set, before or after init", () => {
+    const widthOf = (scene: THREE.Scene) => (scene.children[0].children[0] as LineSegments2).material.linewidth;
+    const line = { type: "LINE", handle: "L", layer: "0", vertices: [{ x: 0, y: 0 }, { x: 10, y: 0 }] };
+    const { entries } = buildPickingIndex({ entities: [line] } as unknown as DxfData);
+    const scene = new THREE.Scene();
+    const highlight = createHighlightController();
+    highlight.init(scene, { x: 0, y: 0, z: 0 }, "#ff0000");
+    highlight.highlight(entries);
+    expect(widthOf(scene)).toBe(3);
+
+    highlight.setWidth(5);
+    expect(widthOf(scene)).toBe(5);
+
+    highlight.dispose();
+    highlight.init(scene, { x: 0, y: 0, z: 0 }, "#ff0000");
+    highlight.highlight(entries);
+    expect(widthOf(scene)).toBe(5);
+  });
+});
+
 describe("several highlights on one scene", () => {
   it("clearing one leaves the other, the later one is drawn on top", () => {
     const line = { type: "LINE", handle: "L", layer: "0", vertices: [{ x: 0, y: 0 }, { x: 10, y: 0 }] };

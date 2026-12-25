@@ -212,6 +212,8 @@ export interface DXFViewerProps {
   highlightColor?: string;
   /** Color of the outline around the entity shown in the properties panel (default "#ff00cc"). */
   selectionColor?: string;
+  /** Width of all highlight and selection outlines in CSS pixels (default 3). */
+  highlightWidth?: number;
   /** Show the picking meshes for debugging (default false). */
   pickingDebug?: boolean;
   /** Enable modifier+drag rectangle selection (default false; requires `pickingEnabled`). */
@@ -393,6 +395,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     pickingEnabled = false,
     highlightColor = "#ffaa00",
     selectionColor = "#ff00cc",
+    highlightWidth = 3,
     pickingDebug = false,
     rectangleSelection = false,
     rectangleSelectionModifier = "shift",
@@ -680,6 +683,9 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       const oo = rendererCtrl.getOriginOffset();
       const offset = { x: oo.x, y: oo.y, z: oo.z };
       picking.installPickingData(dxf, scene, offset, { font: rendererCtrl.getFont() });
+      for (const overlay of [hoverCtl, highlightCtl, selectionCtl]) {
+        overlay.setWidth(propsRef.current.highlightWidth ?? 3);
+      }
       hoverCtl.init(scene, offset, propsRef.current.highlightColor ?? "#ffaa00");
       highlightCtl.init(scene, offset, propsRef.current.highlightColor ?? "#ffaa00");
       selectionCtl.init(scene, offset, propsRef.current.selectionColor ?? "#ff00cc");
@@ -1468,6 +1474,14 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     selectionCtl.setColor(selectionColor);
     rendererCtrl.render();
   }, [selectionColor, selectionCtl, rendererCtrl]);
+
+  const highlightWidthRef = useRef(highlightWidth);
+  useEffect(() => {
+    if (highlightWidthRef.current === highlightWidth) return;
+    highlightWidthRef.current = highlightWidth;
+    for (const overlay of [hoverCtl, highlightCtl, selectionCtl]) overlay.setWidth(highlightWidth);
+    rendererCtrl.render();
+  }, [highlightWidth, hoverCtl, highlightCtl, selectionCtl, rendererCtrl]);
 
   // Measurement mode switching (skip the initial render — the mount effect's
   // attachMeasurementIfReady enables the initial mode).

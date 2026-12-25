@@ -93,6 +93,7 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
   The canvas follows the screen density (`devicePixelRatio`, capped at 2)
 - **Interaction:** `pickingEnabled`, `highlightOnHover`, `highlightAssociated`, `highlightColor`,
   `selectionColor` (outline of the entity shown in the properties panel),
+  `highlightWidth` (width of all outlines in CSS pixels, default 3),
   `rectangleSelection`, `rectangleSelectionModifier`, `rectangleSelectionMode`
 - **Measurement:** `measureMode` (controlled; undefined — the toolbar buttons switch the tools on
   their own) + `onMeasureModeChange`, `measureUnits`,

@@ -474,6 +474,8 @@ interface Props {
   highlightColor?: string;
   /** Color of the outline around the entity shown in the properties panel. */
   selectionColor?: string;
+  /** Width of all highlight and selection outlines in CSS pixels. */
+  highlightWidth?: number;
   pickingDebug?: boolean;
   persistLayersKey?: string;
   hiddenLayers?: string[];
@@ -546,6 +548,7 @@ const props = withDefaults(defineProps<Props>(), {
   highlightAssociated: true,
   highlightColor: "#ffaa00",
   selectionColor: "#ff00cc",
+  highlightWidth: 3,
   pickingDebug: false,
   persistLayersKey: "",
   keyboardNavigation: true,
@@ -673,6 +676,7 @@ const setupPickingForDxf = (dxf: DxfData): void => {
   const oo = getOriginOffset();
   const offset = { x: oo.x, y: oo.y, z: oo.z };
   picking.installPickingData(dxf, scene, offset, { font: getFont() });
+  for (const overlay of highlightOverlays) overlay.setWidth(props.highlightWidth);
   hoverCtl.init(scene, offset, props.highlightColor);
   highlightCtl.init(scene, offset, props.highlightColor);
   selectionCtl.init(scene, offset, props.selectionColor);
@@ -1419,6 +1423,14 @@ watch(
   () => props.selectionColor,
   (color) => {
     selectionCtl.setColor(color);
+    renderScene();
+  },
+);
+
+watch(
+  () => props.highlightWidth,
+  (width) => {
+    for (const overlay of highlightOverlays) overlay.setWidth(width);
     renderScene();
   },
 );
