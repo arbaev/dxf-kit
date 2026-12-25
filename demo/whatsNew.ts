@@ -16,6 +16,26 @@ export interface WhatsNewItem {
 
 export const whatsNew: WhatsNewItem[] = [
   {
+    pkg: "dxf-vuer",
+    version: "3.2.0",
+    text: "Sharp drawings on high-density screens — the viewers in dxf-vuer 3.2.0, dxf-react 0.3.0 and dxf-lit 0.3.0 render at the screen's own pixel density, so small text is readable and the exported PNG is more detailed.",
+  },
+  {
+    pkg: "dxf-vuer",
+    version: "3.2.0",
+    text: "Selection you can see — the entity shown in the properties panel stays outlined on the drawing, and all outlines are 3px wide instead of 1px. The colors and the width are configurable: selectionColor, highlightColor, highlightWidth.",
+  },
+  {
+    pkg: "dxf-vuer",
+    version: "3.2.0",
+    text: "Translatable viewer UI — the messages option replaces the built-in texts in Vue, React and Lit. Plus: the layer panel can start collapsed, panels fit narrow and low windows, and screen readers get clear names without nested buttons.",
+  },
+  {
+    pkg: "dxf-render",
+    version: "1.8.2",
+    text: "Faster sheets — paper space sheets with many viewports are built 4–5 times faster: 0.3 s instead of 1.3 s on a sheet with 33 viewports.",
+  },
+  {
     pkg: "dxf-render",
     version: "1.8.1",
     text: "Fix — definition points of dimensions (the Defpoints layer) are always drawn as dots. In drawings with a non-zero $PDMODE they turned into large circles and crosses that covered the drawing.",
@@ -270,9 +290,8 @@ export const whatsNew: WhatsNewItem[] = [
 // The most recent release wave, shown on the home page. Everything else is
 // archived on the /changelog page.
 const LATEST_VERSIONS = new Set([
-  "dxf-vuer@3.1.0",
-  "dxf-render@1.8.0",
-  "dxf-render@1.8.1",
+  "dxf-vuer@3.2.0",
+  "dxf-render@1.8.2",
 ]);
 
 export const latestWhatsNew: WhatsNewItem[] = whatsNew.filter((item) =>

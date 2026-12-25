@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.0
+
+### Features
+
+- **Translatable UI.** The `messages` property replaces the texts of the built-in UI; anything missing stays in English. Exports `ViewerMessages` and `DEFAULT_MESSAGES`.
+- **The selected entity is outlined on the drawing** as long as the properties panel shows it (`show-properties-panel`). The color is set by `selectionColor` / `selection-color`, `#ff00cc` by default. The outline is left out of the exported PNG.
+- **Outlines are 3px wide** instead of 1px, for hover, `highlight()` and the selected entity, so they stay visible on entities of the same color. The width is set by `highlightWidth` / `highlight-width`.
+- `layer-panel-collapsed` opens the viewer with the layer panel collapsed.
+
+### Bug Fixes
+
+- **The drawing is sharp on high-density screens.** The canvas follows `devicePixelRatio`, capped at 2, also when the page is zoomed. On such screens lines look thinner and the exported PNG is up to twice as large on each side.
+- **"Fit to View" / `resetView()`** returns to the whole drawing after `zoomToEntity()`, `zoomToLayer()`, a resize or fullscreen.
+- **Hovering no longer wipes the entities marked by `highlight()`.** A new drawing or layout clears all marks.
+- **Hover follows the pointer after a quick move**; the highlight could stay on an entity the pointer had already left.
+- **Dark theme:** `dark-theme` applies to the canvas before the first drawing is opened, and to the layer filter.
+- **The layer and properties panels** are no longer squeezed in narrow windows and fit into low viewers.
+- **Accessibility.** Layer rows, "All" / "None" and panel headers are named by their visible text, and there are no nested buttons.
+
+### Changed
+
+- **Accessible names**, which matters if your tests look elements up by them: a layer row is "Walls 17" instead of "Toggle visibility of layer Walls", and toolbar buttons are named by their tooltip, e.g. "Fit to View". The +/− signs in the panel and layer group headers are `span`, not `button`; their classes are the same.
+
 ## 0.2.0
 
 ### Features

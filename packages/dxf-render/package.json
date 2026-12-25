@@ -1,6 +1,6 @@
 {
   "name": "dxf-render",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "DXF parser and Three.js renderer — parse and render AutoCAD DXF files in the browser. Framework-agnostic.",
   "type": "module",
   "license": "MIT",

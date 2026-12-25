@@ -22,7 +22,7 @@ interface Stat {
 
 const stats: Stat[] = [
   { value: 24, label: "entity types", sub: "LINE · ARC · SPLINE · HATCH · INSERT · MTEXT · REGION · …" },
-  { value: 1505, label: "tests", sub: "100% green CI on every push" },
+  { value: 1509, label: "tests", sub: "100% green CI on every push" },
   { value: 29, label: "hatch patterns", sub: "ANSI31 · ANSI32 · ANSI33 · GRASS · NET · GOST · …" },
   { value: 7, label: "dimension types", sub: "linear · aligned · radial · diametric · angular · ordinate · 3-pt" },
   { value: 5, label: "AA modes", sub: "MSAA · SMAA · FXAA · SSAA · none" },

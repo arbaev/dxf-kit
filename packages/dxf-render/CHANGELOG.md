@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.2
+
+### Performance
+
+- **Sheets with many viewports** are built 4–5 times faster: a sheet with 33 viewports takes 0.3 s instead of 1.3 s. The result is the same.
+
 ## 1.8.1
 
 ### Bug Fixes

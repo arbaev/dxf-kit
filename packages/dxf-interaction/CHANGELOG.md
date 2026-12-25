@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0
+
+### Features
+
+- **Highlight outlines are 3px wide** instead of 1px, at any zoom, so they stay visible on entities of the same color. `HighlightController.setWidth(px)` changes the width.
+
+### Bug Fixes
+
+- **Hover follows the pointer after a quick move.** The last move was dropped when it came within 16 ms of the previous one, and the highlight stayed on an entity the pointer had already left.
+
+### Performance
+
+- A highlight is a single object, however many entities it covers.
+
 ## 0.2.0
 
 ### Features
