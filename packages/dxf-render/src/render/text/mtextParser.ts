@@ -34,8 +34,12 @@ export interface MTextRun {
  */
 export interface MTextLine {
   runs: MTextRun[];
+  /** Paragraph indents and tab stops (`\p`), in drawing units from the left edge of the text. */
   leftMargin?: number;
+  /** Relative to `leftMargin`; negative in lists, where the number hangs to the left */
   firstIndent?: number;
+  /** Left tab stops in ascending order; unset = the default grid */
+  tabStops?: number[];
   stackedTop?: string;
   stackedBottom?: string;
 }
@@ -122,6 +126,29 @@ const snapshotRun = (text: string, s: FormatState): MTextRun => {
   return run;
 };
 
+type ParagraphFormat = Pick<MTextLine, "leftMargin" | "firstIndent" | "tabStops">;
+
+/**
+ * Apply the arguments of a `\p` code: `i` = first line indent, `l` = left margin,
+ * `t` = tab stops. The ones it does not mention keep their value, `*` resets one
+ * (`tz` or a bare `t` for tab stops). Right (`r5`) and center (`c5`) stops are skipped.
+ */
+const updateParagraph = (para: ParagraphFormat, params: string, scale: number): void => {
+  const indent = params.match(/i(\*|[+-]?[\d.]+)/);
+  if (indent) para.firstIndent = indent[1] === "*" ? undefined : parseFloat(indent[1]) * scale;
+  const left = params.match(/l(\*|[\d.]+)/);
+  if (left) para.leftMargin = left[1] === "*" ? undefined : parseFloat(left[1]) * scale;
+  const tabs = params.match(/t([\d.,rcz*]*)/);
+  if (tabs) {
+    const stops = tabs[1]
+      .split(",")
+      .map((stop) => (/^[\d.]+$/.test(stop) ? parseFloat(stop) * scale : 0))
+      .filter((stop) => stop > 0)
+      .sort((a, b) => a - b);
+    para.tabStops = stops.length > 0 ? stops : undefined;
+  }
+};
+
 const restorePlaceholders = (s: string): string =>
   s.replace(/\x01/g, "\\").replace(/\x02/g, "{").replace(/\x03/g, "}");
 
@@ -137,15 +164,19 @@ const restorePlaceholders = (s: string): string =>
  * \S<top><sep><bot>; (stacked fraction; `#` separator becomes inline "a/b"),
  * \W<n>; (width factor, horizontal stretch),
  * \Q<n>; (obliquing angle in degrees),
- * \p…; (paragraph indent/left margin), \~ (NBSP), \N (column break -> space),
+ * \p…; (paragraph indent, left margin and tab stops; in force until the next \p,
+ * braces do not limit it), \~ (NBSP), \N (column break -> space),
  * \U+XXXX (Unicode), %%d/%%p/%%c/%%nnn (special chars), ^I (tab), ^^ (caret).
  * \A<n>; (place of lower letters in the line: baseline, middle, top).
  * Code \T (tracking) is accepted and skipped.
+ *
+ * @param indentScale Scale of the block the text is in: `\p` values are in its units.
  */
 export const parseMTextContent = (
   rawText: string,
   defaultHeight?: number,
   defaultWidthFactor?: number,
+  indentScale = 1,
 ): MTextLine[] => {
   // Protect literal \\, \{, \} from formatting parser via placeholders.
   let text = rawText.replace(/\\\\/g, "\x01").replace(/\\\{/g, "\x02").replace(/\\\}/g, "\x03");
@@ -162,6 +193,7 @@ export const parseMTextContent = (
   const stack: FormatState[] = [];
 
   const lines: MTextLine[] = [];
+  const para: ParagraphFormat = {};
   let line: MTextLine = { runs: [] };
   let runText = "";
 
@@ -174,7 +206,7 @@ export const parseMTextContent = (
   const pushLine = () => {
     flushRun();
     lines.push(line);
-    line = { runs: [] };
+    line = { runs: [], ...para };
   };
 
   for (let i = 0; i < text.length; ) {
@@ -321,14 +353,11 @@ export const parseMTextContent = (
       continue;
     }
 
-    // \p<params>; — paragraph indent / left margin / alignment
+    // \p<params>; — paragraph indent / left margin / tab stops / alignment
     const paragraphMatch = rest.match(/^\\p([^;]*);/);
     if (paragraphMatch) {
-      const params = paragraphMatch[1];
-      const iMatchPara = params.match(/i([+-]?[\d.]+)/);
-      if (iMatchPara) line.firstIndent = parseFloat(iMatchPara[1]);
-      const lMatchPara = params.match(/l([\d.]+)/);
-      if (lMatchPara) line.leftMargin = parseFloat(lMatchPara[1]);
+      updateParagraph(para, paragraphMatch[1], indentScale);
+      Object.assign(line, para);
       i += paragraphMatch[0].length;
       continue;
     }

@@ -6,9 +6,9 @@ import { loadDefaultFont } from "../../text/fontManager";
 import type { RenderContext } from "../../primitives";
 import type { DxfTextEntity } from "@/types/dxf";
 
-function textSize(width: number, scale: number): THREE.Vector3 {
+function textBox(width: number, scale: number, text = "HHHH HHHH"): THREE.Box3 {
   const entity: DxfTextEntity = {
-    type: "MTEXT", text: "HHHH HHHH", position: { x: 5, y: 5 }, height: 2, width,
+    type: "MTEXT", text, position: { x: 5, y: 5 }, height: 2, width,
   };
   const ctx = { layers: {}, font: loadDefaultFont(), defaultTextHeight: 2.5 } as unknown as RenderContext;
   const collector = new GeometryCollector();
@@ -17,8 +17,11 @@ function textSize(width: number, scale: number): THREE.Vector3 {
   for (const arr of collector.overlayVertices.values()) {
     box.union(new THREE.Box3().setFromArray(arr.toArray()));
   }
-  return box.getSize(new THREE.Vector3());
+  return box;
 }
+
+const textSize = (width: number, scale: number): THREE.Vector3 =>
+  textBox(width, scale).getSize(new THREE.Vector3());
 
 describe("MTEXT in a scaled block", () => {
   // One line of the text is about 18 units wide
@@ -31,6 +34,16 @@ describe("MTEXT in a scaled block", () => {
       const scaled = textSize(width, scale).divideScalar(scale);
       expect(scaled.x).toBeCloseTo(original.x, 2);
       expect(scaled.y).toBeCloseTo(original.y, 2);
+    }
+  });
+
+  it("scales paragraph indents and tab stops too", () => {
+    const list = "\\pi-3,l6,t6;1.^IHHHH HHHH";
+    const original = textBox(18, 1, list);
+    const scaled = textBox(18, 100, list);
+    for (const corner of ["min", "max"] as const) {
+      expect(scaled[corner].x / 100).toBeCloseTo(original[corner].x, 2);
+      expect(scaled[corner].y / 100).toBeCloseTo(original[corner].y, 2);
     }
   });
 

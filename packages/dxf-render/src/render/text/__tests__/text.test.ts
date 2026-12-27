@@ -358,6 +358,36 @@ describe("parseMTextContent", () => {
     expect(result[0].leftMargin).toBeUndefined();
   });
 
+  const paragraphs = (raw: string, scale?: number) =>
+    parseMTextContent(raw, 1, 1, scale).map((l) => [l.firstIndent, l.leftMargin, l.tabStops]);
+
+  it("keeps the paragraph format until the next \\p code", () => {
+    expect(paragraphs("title\\P\\pxi-3,l4,t4;1.^Ione\\P2.^Itwo\\P\\pi0;three")).toEqual([
+      [undefined, undefined, undefined],
+      [-3, 4, [4]],
+      [-3, 4, [4]],
+      [0, 4, [4]],
+    ]);
+  });
+
+  it("does not end the paragraph format at a closing brace", () => {
+    expect(paragraphs("{\\pi2,l5;one}\\Ptwo")[1]).toEqual([2, 5, undefined]);
+  });
+
+  it("resets the paragraph format with * and tz", () => {
+    expect(paragraphs("\\pi-3,l4,t4;one\\P\\pi*,l*,t*;two")[1]).toEqual([undefined, undefined, undefined]);
+    expect(paragraphs("\\pt4;one\\P\\ptz;two")[1][2]).toBeUndefined();
+  });
+
+  it("reads several tab stops, without a comma before them too, and skips right and center ones", () => {
+    expect(paragraphs("\\pxi-3,l4t4,8.5;x")).toEqual([[-3, 4, [4, 8.5]]]);
+    expect(paragraphs("\\pxt12,r5,c8,6;x")[0][2]).toEqual([6, 12]);
+  });
+
+  it("scales indents and tab stops with the block", () => {
+    expect(paragraphs("\\pi-3,l4,t4,8;x", 10)).toEqual([[-30, 40, [40, 80]]]);
+  });
+
   it("strips \\pxqc; alignment code", () => {
     const result = parseMTextContent("\\pxqc;centered text");
     expect(result).toHaveLength(1);
