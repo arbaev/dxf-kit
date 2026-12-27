@@ -159,7 +159,8 @@ function createThreeSceneController(setters: ThreeSceneSetters): ThreeSceneContr
 
     const containerWidth = container.clientWidth;
     const containerHeight = container.clientHeight;
-    const aspect = containerWidth / containerHeight;
+    // No size yet (a hidden or collapsed container): anything finite will do until the resize
+    const aspect = containerWidth > 0 && containerHeight > 0 ? containerWidth / containerHeight : 1;
 
     const frustumSize = 100;
     camera = new THREE.OrthographicCamera(

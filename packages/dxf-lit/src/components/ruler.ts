@@ -182,7 +182,7 @@ export class DxfRulerElement extends LitElement {
     const dxfMin = worldCenter - halfRange + worldOffset;
     const dxfMax = worldCenter + halfRange + worldOffset;
     const dxfRange = dxfMax - dxfMin;
-    if (dxfRange === 0) return;
+    if (dxfRange === 0 || !Number.isFinite(dxfRange)) return; // the tick loops would never end
 
     const displayMin = dxfMin * this.unitsScale;
     const displayMax = dxfMax * this.unitsScale;

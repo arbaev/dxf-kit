@@ -173,6 +173,20 @@ describe("createMinimapController", () => {
       expect(renderOverview).toHaveBeenCalledTimes(1);
     });
 
+    it("is taken again after a resize if the viewer had no size", () => {
+      const { controller, renderOverview, moveCamera } = setup();
+      renderOverview.mockReturnValueOnce(null);
+      controller.setBox(box);
+      nextFrame();
+      expect(renderOverview).toHaveBeenCalledTimes(1);
+      moveCamera();
+      nextFrame();
+      expect(renderOverview).toHaveBeenCalledTimes(2);
+      moveCamera();
+      nextFrame();
+      expect(renderOverview).toHaveBeenCalledTimes(2);
+    });
+
     it("is not taken after detach", () => {
       const { controller, renderOverview, pushState, listeners } = setup();
       controller.setBox(box);

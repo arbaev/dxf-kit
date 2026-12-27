@@ -226,7 +226,7 @@ The full surface is large — most apps only need `parseDxf` + `createThreeObjec
 - `createRenderer({ aaMode })` — `WebGLRenderer` with the right `antialias` flag for the selected AA mode
 - `createComposer({ aaMode, scene, camera, renderer })` — builds the post-processing pipeline (`EffectComposer` + AA pass + `OutputPass`); returns `{ composer: null }` for `msaa`/`none` (use `renderer.render()` directly)
 - `getVisibleRect(camera)` — the part of the scene an orthographic camera shows, `{ minX, minY, maxX, maxY }`
-- `renderOverview({ renderer, object, box, width, height, target })` — draws a small picture of the whole `object` into the 2D canvas `target` (`width` × `height` CSS pixels) and returns the area it covers. It goes through the renderer's own canvas, so nothing is uploaded to the GPU again; redraw the main view right after it. `getOverviewSize(box, maxWidth, maxHeight)` gives a size with the proportions of the drawing
+- `renderOverview({ renderer, object, box, width, height, target })` — draws a small picture of the whole `object` into the 2D canvas `target` (`width` × `height` CSS pixels) and returns the area it covers, or `null` while the renderer has no size. It goes through the renderer's own canvas, so nothing is uploaded to the GPU again; redraw the main view right after it. `getOverviewSize(box, maxWidth, maxHeight)` gives a size with the proportions of the drawing
 - `isReducedMotionPreferred()` — `true` when the user has enabled "reduce motion" in their OS
 
 ### Antialiasing

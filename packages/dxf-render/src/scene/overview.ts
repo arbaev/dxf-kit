@@ -54,10 +54,13 @@ export interface RenderOverviewOptions {
  * canvas and copied from there, so nothing is uploaded to the GPU again and the colors match.
  *
  * That corner is overwritten: redraw the main view right after, in the same task, and the
- * screen will not flicker. Returns the area the picture covers, in scene coordinates.
+ * screen will not flicker. Returns the area the picture covers, in scene coordinates, or null
+ * while that canvas has no size (the viewer is hidden).
  */
-export function renderOverview(options: RenderOverviewOptions): WorldRect {
+export function renderOverview(options: RenderOverviewOptions): WorldRect | null {
   const { renderer, object, box, width, height, target } = options;
+  const canvasSize = renderer.getSize(new THREE.Vector2());
+  if (!canvasSize.x || !canvasSize.y) return null;
 
   const camera = new THREE.OrthographicCamera(
     width / -2, width / 2, height / 2, height / -2, CAMERA_NEAR_PLANE, CAMERA_FAR_PLANE,
@@ -65,7 +68,6 @@ export function renderOverview(options: RenderOverviewOptions): WorldRect {
   useCamera().fitCameraToBox(box, camera);
 
   // The picture cannot be larger than the canvas it is drawn on
-  const canvasSize = renderer.getSize(new THREE.Vector2());
   const scale = Math.min(OVERVIEW_SUPERSAMPLING, canvasSize.x / width, canvasSize.y / height);
   const drawnWidth = width * scale;
   const drawnHeight = height * scale;

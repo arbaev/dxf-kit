@@ -171,6 +171,12 @@ export function createMinimapController(
     updateFrame();
   };
 
+  /** After a resize too: a viewer opened hidden has had nothing to take the picture from. */
+  const handleChange = (): void => {
+    updateFrame();
+    if (box && !overview && !outdated) refresh();
+  };
+
   const cancelUpdates = (): void => {
     if (frameRequest !== null) cancelAnimationFrame(frameRequest);
     if (debounceTimer !== null) clearTimeout(debounceTimer);
@@ -265,7 +271,7 @@ export function createMinimapController(
     resizeObserver?.disconnect();
     resizeObserver = null;
     if (options) {
-      options.controls.removeEventListener("change", updateFrame);
+      options.controls.removeEventListener("change", handleChange);
       options.map.removeEventListener("pointerdown", handlePointerDown);
       options.map.removeEventListener("pointermove", handlePointerMove);
       options.map.removeEventListener("lostpointercapture", handleCaptureLost);
@@ -279,7 +285,7 @@ export function createMinimapController(
   const attach = (next: MinimapOptions): void => {
     detach();
     options = next;
-    options.controls.addEventListener("change", updateFrame);
+    options.controls.addEventListener("change", handleChange);
     options.map.addEventListener("pointerdown", handlePointerDown);
     options.map.addEventListener("pointermove", handlePointerMove);
     options.map.addEventListener("lostpointercapture", handleCaptureLost);

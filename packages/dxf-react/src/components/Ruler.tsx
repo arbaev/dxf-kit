@@ -116,7 +116,7 @@ export function Ruler(props: RulerProps) {
     const dxfMin = worldCenter - halfRange + worldOffset;
     const dxfMax = worldCenter + halfRange + worldOffset;
     const dxfRange = dxfMax - dxfMin;
-    if (dxfRange === 0) return;
+    if (dxfRange === 0 || !Number.isFinite(dxfRange)) return; // the tick loops would never end
 
     const displayMin = dxfMin * p.unitsScale;
     const displayMax = dxfMax * p.unitsScale;
