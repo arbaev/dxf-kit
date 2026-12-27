@@ -65,6 +65,12 @@ import { latestWhatsNew } from "../whatsNew";
   line-height: 1.5;
 }
 
+/* Long API names must wrap, or they widen the page on narrow phones. */
+.whats-new-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .whats-new-version {
   flex-shrink: 0;
   display: inline-flex;

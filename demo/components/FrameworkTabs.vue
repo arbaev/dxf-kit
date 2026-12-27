@@ -119,7 +119,9 @@ async function copyInstall() {
 
 <style scoped>
 .stack {
-  max-width: var(--content-max-width);
+  /* Auto margins stop a flex item from stretching, so without the 100% cap
+     the longest line of code sets the width and pushes the page sideways. */
+  max-width: min(100%, var(--content-max-width));
   margin: var(--spacing-xl) auto 0;
   text-align: center;
 }

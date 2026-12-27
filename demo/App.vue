@@ -66,6 +66,17 @@
         <FileUploader @file-selected="handleFileSelected" />
       </div>
 
+      <p class="extension-hint">
+        Have a DWG file? Open it with
+        <a
+          :href="EXTENSION_URL"
+          target="_blank"
+          rel="noopener"
+          @click="trackEvent('external-link', { target: 'chrome-web-store' })"
+          >CADRulle</a
+        >, our free Chrome extension. No upload either.
+      </p>
+
       <div class="sample-buttons">
         <span class="sample-label">or try built-in samples:</span>
         <div class="sample-list">
@@ -107,7 +118,19 @@
           <line x1="12" y1="6" x2="12" y2="14" />
           <circle cx="12" cy="17" r="1" fill="currentColor" stroke="none" />
         </svg>
-        <span>{{ error }}</span>
+        <span>
+          {{ error }}
+          <template v-if="isDwgFile">
+            Or open the DWG itself with
+            <a
+              :href="EXTENSION_URL"
+              target="_blank"
+              rel="noopener"
+              @click="trackEvent('external-link', { target: 'chrome-web-store' })"
+              >CADRulle</a
+            >, our free Chrome extension.
+          </template>
+        </span>
       </div>
 
       <UnsupportedEntities v-if="unsupportedEntities.length > 0" :entities="unsupportedEntities" />
@@ -626,12 +649,33 @@
         >
         &middot;
         <a
+          :href="EXTENSION_URL"
+          target="_blank"
+          rel="noopener"
+          @click="trackEvent('external-link', { target: 'chrome-web-store' })"
+          >CADRulle for Chrome</a
+        >
+        &middot;
+        <a
           href="https://github.com/arbaev/dxf-kit"
           target="_blank"
           rel="noopener noreferrer"
           @click="trackEvent('external-link', { target: 'github' })"
           >GitHub</a
         >
+
+        <p class="sample-credit">
+          Sample drawings. House Plan: “American Extended” by Jay Osborne,
+          <a href="https://www.freefarmhouse.com" target="_blank" rel="noopener">freefarmhouse.com</a
+          >,
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener"
+            >CC BY-SA 4.0</a
+          >. Basic Entities, Floor Plan:
+          <a href="https://github.com/skymakerolof/dxf" target="_blank" rel="noopener">dxf</a> by Ben
+          Nortier, MIT. Hatch Patterns:
+          <a href="https://github.com/mozman/ezdxf" target="_blank" rel="noopener">ezdxf</a> by Manfred
+          Moitzi, MIT.
+        </p>
       </footer>
     </main>
   </div>
@@ -698,6 +742,12 @@ const dxfData = ref<DxfData | null>(null);
 const unsupportedEntities = ref<string[]>([]);
 const error = ref<string | null>(null);
 const currentFileName = ref<string>("");
+const isDwgFile = computed(() => /\.dwg$/i.test(currentFileName.value));
+
+// The store finds the page by the ID alone; the name in the address would go out of date.
+// Links to it have no `noreferrer`, so that the store sees where visitors come from.
+const EXTENSION_URL =
+  "https://chromewebstore.google.com/detail/efnofmmpmlognmleookdahjdcejdonpj";
 const dxfViewerRef = ref<InstanceType<typeof DXFViewer> | null>(null);
 const isLoadingSample = ref(false);
 const loadingSampleFile = ref<string | null>(null);
@@ -1158,7 +1208,7 @@ const inspectorIdle = computed(() => selectedEntities.value.length === 0);
 const samples = [
   { file: "/entities.dxf", label: "Basic Entities", size: "191 KB" },
   { file: "/samples/linetypes.dxf", label: "Line Types & Widths", size: "3 KB" },
-  { file: "/samples/electric.dxf", label: "Electric Schematic", size: "220 KB" },
+  { file: "/samples/electric.dxf", label: "Electric Schematic", size: "62 KB" },
   { file: "/samples/hatch-patterns.dxf", label: "Hatch Patterns", size: "164 KB" },
   { file: "/samples/floorplan.dxf", label: "Floor Plan", size: "1.1 MB" },
   { file: "/samples/house-plan.dxf", label: "House Plan", size: "17 MB", heavy: true },
@@ -1229,6 +1279,7 @@ const handleError = (errorMsg: string) => {
 };
 
 const handleFileDropped = (name: string) => {
+  error.value = null;
   currentFileName.value = name;
   trackEvent("file-upload", { source: "drag-drop" });
 };
@@ -1731,13 +1782,31 @@ const resetView = () => {
   font-size: 0.8125rem;
 }
 
-.app-footer a {
+.app-footer a,
+.extension-hint a {
   color: var(--primary-color);
   text-decoration: none;
 }
 
-.app-footer a:hover {
+.app-footer a:hover,
+.extension-hint a:hover {
   text-decoration: underline;
+}
+
+.extension-hint {
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 1rem;
+  margin: 0 0 var(--spacing-md);
+}
+
+.sample-credit {
+  margin: var(--spacing-sm) 0 0;
+  text-wrap: balance;
+}
+
+.sample-credit a {
+  white-space: nowrap;
 }
 
 .upload-area {
@@ -2358,6 +2427,11 @@ const resetView = () => {
   border-radius: var(--border-radius);
   font-size: 14px;
   flex-shrink: 0;
+}
+
+.error-message a {
+  color: inherit;
+  font-weight: 600;
 }
 
 .error-message svg {

@@ -7,6 +7,8 @@ Parse and render AutoCAD DXF files in the browser. Custom parser, Three.js rende
 
 Just want to look at a DXF file? Open it in the [Live Demo Viewer](https://dxf-kit.netlify.app) — no install, no upload, everything stays in your browser.
 
+Need DWG too? [CADRulle](https://chromewebstore.google.com/detail/efnofmmpmlognmleookdahjdcejdonpj) is a free Chrome extension by the author of dxf-kit. It opens DXF and DWG files in a browser tab, also without upload.
+
 **Try it on StackBlitz:** [Vanilla TS](https://stackblitz.com/github/arbaev/dxf-kit/tree/main/examples/vanilla-ts?file=src/main.ts&title=dxf-render+Vanilla+TS) · [React](https://stackblitz.com/github/arbaev/dxf-kit/tree/main/examples/react?file=src/App.tsx&title=dxf-render+React) · [Vue](https://stackblitz.com/github/arbaev/dxf-kit/tree/main/examples/vue?file=src/App.vue&title=dxf-vuer+Vue+3) · [Web Component](https://stackblitz.com/github/arbaev/dxf-kit/tree/main/examples/lit?file=index.html&title=dxf-lit+Web+Component) · [Leaflet + DXF](https://stackblitz.com/github/arbaev/dxf-kit/tree/main/examples/leaflet-dxf?file=src/main.ts&title=dxf-render+Leaflet) · [DXF → PDF](https://stackblitz.com/github/arbaev/dxf-kit/tree/main/examples/dxf-to-pdf?file=src/main.ts&title=dxf-render+PDF+Export) · [all examples →](https://github.com/arbaev/dxf-kit/tree/main/examples)
 
 ![screenshot](https://raw.githubusercontent.com/arbaev/dxf-kit/main/docs/dxf-kit-house-plan.jpg)
@@ -203,4 +205,11 @@ The DXF parser was inspired by [dxf-parser](https://github.com/gdsestimating/dxf
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except the house plan drawing.
+
+The drawing “American Extended” by Jay Osborne ([freefarmhouse.com](https://www.freefarmhouse.com)) is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The license also covers the images made from it. Files: `public/samples/house-plan.dxf` (unmodified), `docs/dxf-kit-house-plan.jpg` (screenshot), `public/og-image.png` (screenshot with a title added).
+
+Three more sample drawings come from other MIT-licensed projects:
+
+- `public/entities.dxf` (unmodified) and `public/samples/floorplan.dxf` (drawing units corrected): [dxf](https://github.com/skymakerolof/dxf), [Copyright (c) 2014-2018 Ben Nortier](https://github.com/skymakerolof/dxf/blob/develop/LICENSE).
+- `public/samples/hatch-patterns.dxf` (unmodified): [ezdxf](https://github.com/mozman/ezdxf), [Copyright (c) 2020 Manfred Moitzi](https://github.com/mozman/ezdxf/blob/master/LICENSE).
