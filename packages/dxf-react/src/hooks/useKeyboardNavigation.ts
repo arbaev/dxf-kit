@@ -9,8 +9,6 @@ export interface KeyboardNavigationHandlers {
   getControls: () => MapControls | null;
   /** Reset camera to its saved fit-to-view state. */
   resetView: () => void;
-  /** Trigger a render after we mutate the camera. */
-  render: () => void;
 }
 
 /** Arrow-key pan step as a fraction of the visible width/height per keypress. */
@@ -53,7 +51,8 @@ function createKeyboardNavigationController(
     const max = controls.maxZoom ?? 1000;
     camera.zoom = Math.min(max, Math.max(min, next));
     camera.updateProjectionMatrix();
-    controls.update();
+    // update() does not notice a zoom it did not make itself
+    controls.dispatchEvent({ type: "change" });
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -95,7 +94,6 @@ function createKeyboardNavigationController(
         return;
     }
     e.preventDefault();
-    handlers.render();
   };
 
   const attach = (element: HTMLElement) => {

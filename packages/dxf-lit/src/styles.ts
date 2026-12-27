@@ -129,6 +129,14 @@ export const viewerStyles = css`
   .dxfk-overlay-cell--bottom-center { grid-area: bottom-center; align-items: center; justify-content: flex-end; }
   .dxfk-overlay-cell--bottom-right { grid-area: bottom-right; align-items: flex-end; justify-content: flex-end; }
 
+  /* In a viewer narrower than about 480px it would cover the drawing. The overlay grid is the
+     container; its own padding is not counted. */
+  @container (max-width: 440px) {
+    dxf-minimap {
+      display: none;
+    }
+  }
+
   .dxfk-file-name-overlay {
     padding: var(--dxfk-spacing-sm, 8px) var(--dxfk-spacing-md, 16px);
     background-color: rgba(255, 255, 255, 0.95);

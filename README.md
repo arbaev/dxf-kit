@@ -183,6 +183,7 @@ npm install dxf-lit dxf-render three
 - **Error display** — parse/render/fetch errors shown in the viewer with retry support
 - **Debug overlay** — FPS, draw calls, lines, triangles
 - **Zoom level** — percentage display relative to fit-to-view
+- **Overview map** — the whole drawing in a corner with a frame around the part on screen; click or drag to move the view
 
 ## Used by
 

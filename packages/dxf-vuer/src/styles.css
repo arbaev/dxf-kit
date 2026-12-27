@@ -29,4 +29,7 @@
   --dxfk-ruler-text: #333;
   --dxfk-ruler-tick: #999;
   --dxfk-ruler-cursor: #1040b0;
+
+  /* Overview map: --dxfk-minimap-bg, --dxfk-minimap-border and --dxfk-minimap-frame are not
+     set here, since their defaults depend on the theme. */
 }

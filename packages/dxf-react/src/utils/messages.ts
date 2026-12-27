@@ -43,6 +43,10 @@ export interface ViewerMessages {
   layouts: string;
   allLayouts: string;
 
+  // Overview map
+  /** Name of the map for screen readers. */
+  minimap: string;
+
   // Panels
   collapse: string;
   expand: string;
@@ -112,6 +116,8 @@ export const DEFAULT_MESSAGES: Readonly<ViewerMessages> = {
 
   layouts: "Drawing layouts",
   allLayouts: "All layouts",
+
+  minimap: "Overview map",
 
   collapse: "Collapse",
   expand: "Expand",

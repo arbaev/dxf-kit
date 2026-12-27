@@ -1,4 +1,4 @@
-import { ref, reactive, toRaw } from "vue";
+import { ref, reactive, shallowRef, toRaw } from "vue";
 import * as THREE from "three";
 import type { Group } from "three";
 import {
@@ -11,10 +11,11 @@ import {
   loadDefaultFont,
   loadFont,
   useCamera,
+  renderOverview as drawOverview,
   SCENE_BG_COLOR,
   SCENE_BG_COLOR_DARK,
 } from "dxf-render";
-import type { DxfData, MaterialCacheStore, PickingIndexOptions } from "dxf-render";
+import type { DxfData, MaterialCacheStore, PickingIndexOptions, WorldRect } from "dxf-render";
 import { useThreeScene, type ThreeJSOptions } from "./useThreeScene";
 
 /** A drawing tab ready to be shown: the model or a sheet. */
@@ -62,6 +63,11 @@ export function useDXFRenderer() {
     triangles: 0,
     lines: 0,
   });
+
+  /** Scene-space box of the tab on screen; null while there is none. */
+  const viewBox = shallowRef<THREE.Box3 | null>(null);
+  /** Counts the layer visibility changes: the overview map has to be redrawn after them. */
+  const layersVersion = ref(0);
 
   const state: RendererState = {
     currentDXFGroup: null,
@@ -139,6 +145,17 @@ export function useDXFRenderer() {
     state.fpsIdleTimer = setTimeout(() => { debugInfo.fps = 0; }, 1000);
   };
 
+  /**
+   * Redraw after the camera was moved by hand. Goes through the "change" event, so that the
+   * rulers, measurement labels and overview map follow; controls.update() does not send it
+   * when only the zoom or the frustum has changed.
+   */
+  const notifyCameraChange = () => {
+    const controls = getControls();
+    if (controls) controls.dispatchEvent({ type: "change" });
+    else render();
+  };
+
   const initThreeJS = (container: HTMLDivElement, options: ThreeJSOptions = {}) => {
     initThreeJSScene(container, options);
 
@@ -183,8 +200,9 @@ export function useDXFRenderer() {
     state.originOffset.copy(view.originOffset);
 
     if (camera) fitView(view, camera);
+    viewBox.value = view.box;
 
-    render();
+    notifyCameraChange();
   };
 
   /** Release the model and every opened sheet — they share geometry, so only together. */
@@ -197,6 +215,7 @@ export function useDXFRenderer() {
     state.drawing = null;
     state.currentView = null;
     state.currentDXFGroup = null;
+    viewBox.value = null;
   };
 
   const displayDXF = async (dxf: DxfData, darkTheme?: boolean, fontUrl?: string): Promise<string[] | undefined> => {
@@ -327,7 +346,7 @@ export function useDXFRenderer() {
   const handleResize = (container: HTMLDivElement) => {
     handleCameraResize(container, getCamera(), getRenderer(), getScene(), (w, h) => {
       resizeComposer(w, h);
-      renderScene();
+      notifyCameraChange();
     });
   };
 
@@ -351,7 +370,36 @@ export function useDXFRenderer() {
     const center = box.getCenter(new THREE.Vector3());
     setOrbitTarget(center.x, center.y, 0);
     fitCameraToBox(box, camera);
-    render();
+    notifyCameraChange();
+  };
+
+  /** Center the view on a scene point, keeping the zoom. */
+  const panTo = (x: number, y: number): void => {
+    const camera = getCamera();
+    if (!camera) return;
+    const controls = getControls();
+    controls?.target.set(x, y, controls.target.z);
+    camera.position.set(x, y, camera.position.z);
+    // Sends "change" by itself, except for the tiniest moves
+    if (!controls?.update()) notifyCameraChange();
+  };
+
+  /**
+   * Draw the whole tab into a small canvas, `width` x `height` CSS pixels. Returns the area
+   * it covers in scene coordinates, or null when there is nothing to draw.
+   */
+  const renderOverview = (
+    target: HTMLCanvasElement,
+    width: number,
+    height: number,
+  ): WorldRect | null => {
+    const renderer = getRenderer();
+    const view = state.currentView;
+    if (!renderer || !view || view.box.isEmpty()) return null;
+    const covered = drawOverview({ renderer, object: view.group, box: view.box, width, height, target });
+    // The overview was drawn over the main view
+    renderScene();
+    return covered;
   };
 
   const applyLayerVisibility = (visibleLayers: Set<string>) => {
@@ -362,6 +410,7 @@ export function useDXFRenderer() {
         child.visible = visibleLayers.has(layerName);
       }
     });
+    layersVersion.value++;
     render();
   };
 
@@ -406,6 +455,8 @@ export function useDXFRenderer() {
     displayProgress,
     zoomPercent,
     debugInfo,
+    viewBox,
+    layersVersion,
     webGLSupported,
     error,
 
@@ -417,6 +468,8 @@ export function useDXFRenderer() {
     handleResize,
     resetView,
     zoomToBox,
+    panTo,
+    renderOverview,
     applyLayerVisibility,
     switchTheme,
     cleanup,

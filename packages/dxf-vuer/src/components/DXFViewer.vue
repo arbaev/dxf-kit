@@ -142,6 +142,20 @@
           </ViewerToolbar>
         </slot>
 
+        <MiniMap
+          v-if="showMinimap && minimapPosition === pos && viewBox && rulerCamera && rulerControls"
+          :class="classes?.minimap"
+          :camera="rulerCamera"
+          :controls="rulerControls"
+          :box="viewBox"
+          :layers-version="layersVersion"
+          :render-overview="renderOverview"
+          :auto-hide="minimapAutoHide"
+          :dark-theme="darkTheme"
+          :messages="messages"
+          @navigate="panTo"
+        />
+
         <div
           v-if="coordinatesPosition === pos && (showCoordinates || showZoomLevel)"
           class="dxfk-coordinates-overlay"
@@ -434,6 +448,7 @@ import PropertiesPanel from "./PropertiesPanel.vue";
 import ViewerToolbar from "./ViewerToolbar.vue";
 import Ruler from "./Ruler.vue";
 import LayoutTabs from "./LayoutTabs.vue";
+import MiniMap from "./MiniMap.vue";
 
 const overlayPositions: OverlayPosition[] = [
   "top-left", "top-center", "top-right",
@@ -512,6 +527,14 @@ interface Props {
   layout?: string;
   /** Show the Model / sheet tabs along the bottom edge when the drawing has sheets. */
   showLayoutTabs?: boolean;
+  /**
+   * Overview map: the whole drawing with a frame around the part on screen. Click or drag to
+   * move the view. Hidden in viewers narrower than about 480px.
+   */
+  showMinimap?: boolean;
+  minimapPosition?: OverlayPosition;
+  /** Hide the overview map while the whole drawing is in view. Default `true`. */
+  minimapAutoHide?: boolean;
   /** Translated texts of the built-in UI; missing ones stay English. */
   messages?: Partial<ViewerMessages>;
 }
@@ -568,6 +591,9 @@ const props = withDefaults(defineProps<Props>(), {
   snapToGeometry: true,
   layout: undefined,
   showLayoutTabs: false,
+  showMinimap: false,
+  minimapPosition: "bottom-left",
+  minimapAutoHide: true,
   messages: undefined,
 });
 
@@ -601,7 +627,7 @@ const emit = defineEmits<Emits>();
 const dxfContainer = ref<HTMLDivElement | null>(null);
 const { isFullscreen, toggleFullscreen } = useFullscreen(() => dxfContainer.value);
 
-// Refs used to feed live camera/controls into the Ruler component once Three.js
+// Refs used to feed live camera/controls into the Ruler and MiniMap components once Three.js
 // is initialised. Kept non-reactive on the inside via `markRaw`-friendly usage.
 const rulerCamera = ref<THREE.OrthographicCamera | null>(null);
 const rulerControls = ref<{
@@ -614,6 +640,8 @@ const {
   displayProgress,
   zoomPercent,
   debugInfo,
+  viewBox,
+  layersVersion,
   webGLSupported,
   error: rendererError,
   initThreeJS,
@@ -623,6 +651,8 @@ const {
   handleResize,
   resetView,
   zoomToBox,
+  panTo,
+  renderOverview,
   applyLayerVisibility,
   switchTheme,
   cleanup,
@@ -641,7 +671,6 @@ const keyboardNav = useKeyboardNavigation({
   resetView: () => {
     handleResetView();
   },
-  render: () => renderScene(),
 });
 
 const picking = usePicking();

@@ -72,7 +72,7 @@ const dxfData = parseDxf(text);
 
 | Component             | Description                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------ |
-| `DXFViewer`           | Main viewer: Three.js scene, layer panel, toolbar, rulers, measurement, drag-and-drop, dark theme, render-props |
+| `DXFViewer`           | Main viewer: Three.js scene, layer panel, toolbar, rulers, overview map, measurement, drag-and-drop, dark theme, render-props |
 | `ViewerToolbar`       | Toolbar with export, fit-to-view, fullscreen + measurement buttons. Accepts an `extra` slot |
 | `FileUploader`        | `.dxf` file input button. Fires `onFileSelected(file)`                               |
 | `LayerPanel`          | Collapsible layer-visibility panel with color swatches + prefix grouping             |
@@ -104,6 +104,10 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
   sheet name) + `onLayoutChange`. Undefined `layout` — the tabs switch on their own. When the tabs do
   not fit, a ☰ button with the list of all layouts appears
 - **Rulers:** `rulerUnits`
+- **Overview map:** `showMinimap` — the whole drawing with a frame around the part on screen; click or
+  drag to move the view. `minimapPosition` (default `"bottom-left"`), `minimapAutoHide` (default `true`;
+  `false` keeps the map on screen while the whole drawing is in view). Always hidden in viewers narrower
+  than about 480px. Colors: `--dxfk-minimap-bg`, `--dxfk-minimap-border`, `--dxfk-minimap-frame`
 - **Translation:** `messages` — see [Translating the UI](#translating-the-ui)
 - **Styling:** `classes` (a `ViewerClasses` map of `.dxfk-*` hook classes), `*Position` overlay placement
 

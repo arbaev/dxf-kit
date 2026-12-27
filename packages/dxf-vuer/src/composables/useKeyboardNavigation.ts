@@ -8,8 +8,6 @@ export interface KeyboardNavigationHandlers {
   getControls: () => MapControls | null;
   /** Reset camera to its saved fit-to-view state. */
   resetView: () => void;
-  /** Trigger a render after we mutate the camera. */
-  render: () => void;
 }
 
 /**
@@ -70,7 +68,6 @@ export function useKeyboardNavigation(handlers: KeyboardNavigationHandlers) {
         return;
     }
     e.preventDefault();
-    handlers.render();
   };
 
   const pan = (
@@ -100,7 +97,8 @@ export function useKeyboardNavigation(handlers: KeyboardNavigationHandlers) {
     const max = controls.maxZoom ?? 1000;
     camera.zoom = Math.min(max, Math.max(min, next));
     camera.updateProjectionMatrix();
-    controls.update();
+    // update() does not notice a zoom it did not make itself
+    controls.dispatchEvent({ type: "change" });
   };
 
   const attach = (element: HTMLElement) => {

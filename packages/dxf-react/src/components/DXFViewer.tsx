@@ -56,6 +56,7 @@ import { useDragAndDrop } from "../hooks/useDragAndDrop";
 import { useKeyboardNavigation } from "../hooks/useKeyboardNavigation";
 import { LayerPanel } from "./LayerPanel";
 import { LayoutTabs } from "./LayoutTabs";
+import { MiniMap } from "./MiniMap";
 import { Ruler } from "./Ruler";
 import { ViewerToolbar } from "./ViewerToolbar";
 import { PropertiesPanel } from "./PropertiesPanel";
@@ -73,7 +74,7 @@ import "./DXFViewer.css";
 
 type LoadingPhase = "" | "fetching" | "parsing" | "rendering";
 
-/** Minimal controls shape the rulers subscribe to for redraw on pan/zoom. */
+/** Minimal controls shape the rulers and the overview map subscribe to for redraw on pan/zoom. */
 type RulerControls = {
   addEventListener: (type: string, listener: () => void) => void;
   removeEventListener: (type: string, listener: () => void) => void;
@@ -250,6 +251,15 @@ export interface DXFViewerProps {
    * (default false).
    */
   showLayoutTabs?: boolean;
+  /**
+   * Overview map: the whole drawing with a frame around the part on screen. Click or drag to
+   * move the view. Hidden in viewers narrower than about 480px (default false).
+   */
+  showMinimap?: boolean;
+  /** Corner of the overview map (default "bottom-left"). */
+  minimapPosition?: OverlayPosition;
+  /** Hide the overview map while the whole drawing is in view (default true). */
+  minimapAutoHide?: boolean;
   /** Translated texts of the built-in UI; missing ones stay English. */
   messages?: Partial<ViewerMessages>;
 
@@ -409,6 +419,9 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     snapToGeometry = true,
     layout,
     showLayoutTabs = false,
+    showMinimap = false,
+    minimapPosition = "bottom-left",
+    minimapAutoHide = true,
     messages,
     renderToolbar,
     toolbarExtra,
@@ -546,7 +559,6 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     getCamera: rendererCtrl.getCamera,
     getControls: rendererCtrl.getControls,
     resetView: () => resetViewRef.current(),
-    render: rendererCtrl.render,
   });
 
   const { rulerUnitsScale, rulerUnitsLabel, currentMeasureUnits, measureUnitsScale, areaUnitScales } =
@@ -588,8 +600,8 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       isTracking: showCoordinates || showRulers,
     });
 
-  // Live camera / controls / origin for the rulers (set after Three.js init so
-  // the rulers re-render once the scene exists).
+  // Live camera / controls / origin for the rulers and the overview map (set after
+  // Three.js init so they re-render once the scene exists).
   const [rulerCamera, setRulerCamera] = useState<OrthographicCamera | null>(null);
   const [rulerControls, setRulerControls] = useState<RulerControls | null>(null);
   const [rulerOriginOffset, setRulerOriginOffset] = useState({ x: 0, y: 0 });
@@ -1611,6 +1623,26 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     ],
   );
 
+  const renderMinimap = (pos: OverlayPosition) =>
+    showMinimap &&
+    minimapPosition === pos &&
+    renderer.viewBox &&
+    rulerCamera &&
+    rulerControls && (
+      <MiniMap
+        className={classes?.minimap}
+        camera={rulerCamera}
+        controls={rulerControls}
+        box={renderer.viewBox}
+        layersVersion={renderer.layersVersion}
+        renderOverview={renderer.renderOverview}
+        onNavigate={renderer.panTo}
+        autoHide={minimapAutoHide}
+        darkTheme={darkTheme}
+        messages={messages}
+      />
+    );
+
   return (
     <div
       ref={containerRef}
@@ -1695,6 +1727,8 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
                   {fileName}
                 </div>
               )}
+
+              {toolbarPosition !== pos && renderMinimap(pos)}
 
               {coordinatesPosition === pos && (showCoordinates || showZoomLevel) && (
                 <div className={cx("dxfk-coordinates-overlay", classes?.coordinatesOverlay)}>
@@ -1789,6 +1823,9 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
                     onToggleMeasureAngle={toggleMeasureAngle}
                   />
                 ))}
+
+              {/* In the corner of the toolbar the map goes below the buttons */}
+              {toolbarPosition === pos && renderMinimap(pos)}
 
               {showPropertiesPanel && propertiesPanelPosition === pos && (
                 <PropertiesPanel

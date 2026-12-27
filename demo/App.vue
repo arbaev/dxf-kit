@@ -160,6 +160,9 @@
           :debug-position="debugPosition"
           :layer-panel-position="layerPanelPosition"
           :properties-panel-position="propertiesPanelPosition"
+          :show-minimap="showMinimap"
+          :minimap-position="minimapPosition"
+          :minimap-auto-hide="minimapAutoHide"
           :dark-theme="isDark"
           :antialiasing="aaMode"
           :picking-enabled="pickingEnabled"
@@ -322,6 +325,10 @@
               <label class="picking-label">
                 <input type="checkbox" v-model="groupLayers" :disabled="!showLayerPanel" />
                 <span>Group layers by prefix</span>
+              </label>
+              <label class="picking-label">
+                <input type="checkbox" v-model="minimapAutoHide" :disabled="!showMinimap" />
+                <span>Hide minimap when the whole drawing is in view</span>
               </label>
             </div>
 
@@ -906,6 +913,8 @@ const showFullscreenButton = ref(true);
 const showExportButton = ref(true);
 const showLayerPanel = ref(true);
 const showPropertiesPanel = ref(true);
+const showMinimap = ref(true);
+const minimapAutoHide = ref(true);
 const showRulers = ref(true);
 const rulerUnits = ref<"dxf-units" | "mm" | "inch">("mm");
 const groupLayers = ref(true);
@@ -932,6 +941,7 @@ const coordinatesPosition = ref<OverlayPosition>("bottom-left");
 const debugPosition = ref<OverlayPosition>("bottom-center");
 const layerPanelPosition = ref<OverlayPosition>("bottom-right");
 const propertiesPanelPosition = ref<OverlayPosition>("top-left");
+const minimapPosition = ref<OverlayPosition>("bottom-center");
 const pickingPosition = ref<OverlayPosition>("top-center");
 
 interface OverlayRow {
@@ -993,6 +1003,13 @@ const overlayRows: OverlayRow[] = [
     setVisible: (v) => (showPropertiesPanel.value = v),
   },
   {
+    label: "Minimap",
+    getPosition: () => minimapPosition.value,
+    setPosition: (p) => (minimapPosition.value = p),
+    isVisible: () => showMinimap.value,
+    setVisible: (v) => (showMinimap.value = v),
+  },
+  {
     label: "Entity picking",
     getPosition: () => pickingPosition.value,
     setPosition: (p) => (pickingPosition.value = p),
@@ -1045,12 +1062,15 @@ interface SettingsState {
   showExportButton: boolean;
   showLayerPanel: boolean;
   showPropertiesPanel: boolean;
+  showMinimap: boolean;
+  minimapAutoHide: boolean;
   fileNamePosition: OverlayPosition;
   toolbarPosition: OverlayPosition;
   coordinatesPosition: OverlayPosition;
   debugPosition: OverlayPosition;
   layerPanelPosition: OverlayPosition;
   propertiesPanelPosition: OverlayPosition;
+  minimapPosition: OverlayPosition;
   pickingPosition: OverlayPosition;
   // Demo meta (Maximum only): the "Layer visibility (v-model)" developer section
   // and the in-panel measurement controls.
@@ -1080,12 +1100,15 @@ const DEFAULT_SETTINGS: SettingsState = {
   showExportButton: true,
   showLayerPanel: true,
   showPropertiesPanel: true,
+  showMinimap: true,
+  minimapAutoHide: true,
   fileNamePosition: "top-left",
   toolbarPosition: "top-right",
   coordinatesPosition: "bottom-left",
   debugPosition: "bottom-center",
   layerPanelPosition: "bottom-right",
   propertiesPanelPosition: "top-left",
+  minimapPosition: "bottom-center",
   pickingPosition: "top-center",
   showVModelDemo: false,
   showMeasureControls: false,
@@ -1107,6 +1130,7 @@ const PRESETS: Record<PresetId, SettingsState> = {
     showDebugInfo: false,
     showLayerPanel: false,
     showPropertiesPanel: false,
+    showMinimap: false,
   },
   // Inspection: hover/click data + properties + associations, rulers/debug off.
   inspect: {
@@ -1162,12 +1186,15 @@ const settingsRefs: { [K in keyof SettingsState]: Ref<SettingsState[K]> } = {
   showExportButton,
   showLayerPanel,
   showPropertiesPanel,
+  showMinimap,
+  minimapAutoHide,
   fileNamePosition,
   toolbarPosition,
   coordinatesPosition,
   debugPosition,
   layerPanelPosition,
   propertiesPanelPosition,
+  minimapPosition,
   pickingPosition,
   showVModelDemo,
   showMeasureControls,

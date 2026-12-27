@@ -117,6 +117,20 @@ On a sheet, picking works both on the sheet's own entities and on the model seen
 its viewports. Distances and areas measured inside one viewport are those of the model; elsewhere
 they are in sheet units.
 
+### Overview map
+
+`show-minimap` adds a small picture of the whole drawing with a frame around the part on
+screen. Click the map to move the view there, or drag the frame:
+
+```html
+<dxf-viewer url="/drawing.dxf" show-minimap minimap-position="bottom-center"></dxf-viewer>
+```
+
+The map hides while the whole drawing is in view; `minimap-auto-hide="false"` keeps it on
+screen. In a viewer narrower than about 480px it is always hidden. `minimap-position` is
+`bottom-left` by default. Colors: `--dxfk-minimap-bg`, `--dxfk-minimap-border`,
+`--dxfk-minimap-frame`.
+
 ### Methods
 
 ```js
@@ -148,7 +162,7 @@ Read-only state getters: `loadingPhase`, `loadingProgress`, `errorMessage`,
 `show-properties-panel`, `show-coordinates`, `show-zoom-level`, `show-reset-button`,
 `show-fullscreen-button`, `show-export-button`, `show-measure-button`,
 `show-measure-area-button`, `show-measure-angle-button`, `picking-enabled`,
-`rectangle-selection`, `measure-mode`, `ruler-units`, `layout`, `show-layout-tabs`, `allow-drop`,
+`rectangle-selection`, `measure-mode`, `ruler-units`, `layout`, `show-layout-tabs`, `show-minimap`, `minimap-auto-hide`, `allow-drop`,
 `keyboard-navigation`, `highlight-color`,
 `selection-color` (outline of the entity shown in the properties panel),
 `highlight-width` (width of all outlines in CSS pixels, default 3), `measure-color`, and `*-position`
@@ -222,7 +236,7 @@ Parts: `canvas`, `toolbar`, `file-name`, `coordinates`, `debug`, `layer-panel`,
 `properties-panel`, `ruler-horizontal`, `ruler-vertical`, `ruler-corner`,
 `selection-rect`, `measure-label`, `measure-area-label`, `measure-angle-label`,
 `layout-tabs`, `layout-tab`, `layout-tab-active`, `layout-menu`,
-`loading-overlay`, `error-overlay`, `empty-state-overlay`, `drop-overlay`.
+`minimap`, `minimap-frame`, `loading-overlay`, `error-overlay`, `empty-state-overlay`, `drop-overlay`.
 
 ## License
 

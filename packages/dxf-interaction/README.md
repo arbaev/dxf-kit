@@ -32,7 +32,7 @@ official wrappers ([`dxf-vuer`](https://www.npmjs.com/package/dxf-vuer),
 [`dxf-react`](https://www.npmjs.com/package/dxf-react) and
 [`dxf-lit`](https://www.npmjs.com/package/dxf-lit)): the measurement tools
 (distance / area / angle), geometry snapping, picking (hover/click), precise
-highlight overlays and window/crossing rectangle selection.
+highlight overlays, window/crossing rectangle selection and the overview map.
 
 Each controller is a plain factory (`createX(...)`) with no framework binding.
 Reactive state is surfaced through callbacks so a thin Vue composable / React
@@ -60,6 +60,7 @@ npm install dxf-interaction dxf-render three
 | `createPickingController` | Raycast hover/click against the picking index |
 | `createHighlightController` | Precise geometry (or bbox) highlight overlay |
 | `createRectangleSelectionController` | Window/crossing drag selection |
+| `createMinimapController` | Overview map: when to take the picture, the frame of the current view, click and drag |
 
 Pure helpers (`screenToWorldPoint`, `worldPerPixel`, `resolveSelectionMode`,
 `formatMeasureValue`, …) and all related types are re-exported too.

@@ -3,6 +3,7 @@ import { DxfLayerPanelElement } from "./components/layer-panel";
 import { DxfPropertiesPanelElement } from "./components/properties-panel";
 import { DxfRulerElement } from "./components/ruler";
 import { DxfLayoutTabsElement } from "./components/layout-tabs";
+import { DxfMinimapElement } from "./components/minimap";
 
 export {
   DxfViewerElement,
@@ -10,6 +11,7 @@ export {
   DxfPropertiesPanelElement,
   DxfRulerElement,
   DxfLayoutTabsElement,
+  DxfMinimapElement,
 };
 
 export type { LayerState } from "./controllers/layers";
@@ -57,6 +59,7 @@ defineElement("dxf-layer-panel", DxfLayerPanelElement);
 defineElement("dxf-properties-panel", DxfPropertiesPanelElement);
 defineElement("dxf-ruler", DxfRulerElement);
 defineElement("dxf-layout-tabs", DxfLayoutTabsElement);
+defineElement("dxf-minimap", DxfMinimapElement);
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -65,6 +68,7 @@ declare global {
     "dxf-properties-panel": DxfPropertiesPanelElement;
     "dxf-ruler": DxfRulerElement;
     "dxf-layout-tabs": DxfLayoutTabsElement;
+    "dxf-minimap": DxfMinimapElement;
   }
 }
 

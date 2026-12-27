@@ -25,6 +25,7 @@ describe("<dxf-viewer> (smoke)", () => {
     expect(customElements.get("dxf-properties-panel")).toBeTruthy();
     expect(customElements.get("dxf-ruler")).toBeTruthy();
     expect(customElements.get("dxf-layout-tabs")).toBeTruthy();
+    expect(customElements.get("dxf-minimap")).toBeTruthy();
   });
 
   it("mounts and shows the empty-state placeholder when no DXF is provided", async () => {
@@ -58,6 +59,15 @@ describe("<dxf-viewer> attributes ↔ properties", () => {
     expect(el.showFullscreenButton).toBe(true);
     expect(el.showLayerPanel).toBe(true);
     expect(el.keyboardNavigation).toBe(true);
+  });
+
+  it("reads the overview map attributes", async () => {
+    const off = await mount(`<dxf-viewer></dxf-viewer>`);
+    expect([off.showMinimap, off.minimapPosition, off.minimapAutoHide]).toEqual([false, "bottom-left", true]);
+    const on = await mount(
+      `<dxf-viewer show-minimap minimap-position="top-right" minimap-auto-hide="false"></dxf-viewer>`,
+    );
+    expect([on.showMinimap, on.minimapPosition, on.minimapAutoHide]).toEqual([true, "top-right", false]);
   });
 
   it("parses hidden-layers from a JSON attribute", async () => {

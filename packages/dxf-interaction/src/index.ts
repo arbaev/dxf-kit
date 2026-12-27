@@ -24,5 +24,8 @@ export * from "./rectangleSelection";
 export * from "./picking";
 export * from "./highlight";
 
+// Overview map: view frame + click/drag navigation
+export * from "./minimap";
+
 // Shared display-unit types
 export * from "./types";

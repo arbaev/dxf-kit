@@ -60,7 +60,7 @@ async function loadFile(file) {
 
 | Component             | Description                                                                                        |
 | --------------------- | -------------------------------------------------------------------------------------------------- |
-| `DXFViewer`           | Main viewer: Three.js scene, layer panel, toolbar, rulers, measurement, properties panel, drag-and-drop, dark theme, slots |
+| `DXFViewer`           | Main viewer: Three.js scene, layer panel, toolbar, rulers, overview map, measurement, properties panel, drag-and-drop, dark theme, slots |
 | `ViewerToolbar`       | Toolbar with export, fit-to-view, fullscreen + measurement buttons. Has `#extra` slot for custom buttons |
 | `FileUploader`        | File input button. Emits `file-selected` with `File`                                               |
 | `LayerPanel`          | Collapsible layer-visibility panel with color indicators + prefix grouping                         |
@@ -124,6 +124,9 @@ async function loadFile(file) {
 | `layout`                     | `string`                           | `undefined`       | Named v-model (`v-model:layout`). Drawing tab to show: `"Model"` or a sheet name. Undefined — the tabs switch on their own, starting from the model. See [Layouts](#layouts-paper-space) |
 | `messages`                   | `Partial<ViewerMessages>`          | `undefined`       | Translated texts of the built-in UI. See [Translating the UI](#translating-the-ui) |
 | `showLayoutTabs`             | `boolean`                          | `false`           | Show the Model / sheet tabs along the bottom edge when the drawing has sheets |
+| `showMinimap`                | `boolean`                          | `false`           | Show the overview map: the whole drawing with a frame around the part on screen. See [Overview map](#overview-map) |
+| `minimapPosition`            | `OverlayPosition`                  | `"bottom-left"`   | Corner of the overview map |
+| `minimapAutoHide`            | `boolean`                          | `true`            | Hide the overview map while the whole drawing is in view. Set to `false` to keep it on screen |
 
 `OverlayPosition` = `"top-left"` | `"top-center"` | `"top-right"` | `"bottom-left"` | `"bottom-center"` | `"bottom-right"`
 
@@ -623,6 +626,27 @@ function onLayoutsLoaded(list) {
 
 See the [dxf-render README](https://github.com/arbaev/dxf-kit/tree/main/packages/dxf-render#layouts-paper-space) for the engine API and the current limits.
 
+## Overview map
+
+`showMinimap` adds a small picture of the whole drawing with a frame around the part on screen. Click the map to move the view there, or drag the frame:
+
+```vue
+<DXFViewer :dxf-data="dxfData" show-minimap />
+```
+
+- The map appears once you zoom in and hides while the whole drawing is in view. To keep it on screen, set `:minimap-auto-hide="false"`.
+- In a viewer narrower than about 480px it is always hidden: there it would cover the drawing.
+- `minimapPosition` picks one of the six overlay positions. The layer panel takes the right side of the viewer, and in a low viewer an open properties panel reaches the bottom left corner; if they overlap the map, move one of them.
+- The picture follows the current tab, the visible layers and the theme. It covers the same area as "fit to view".
+
+| Variable                  | Default (light)         | Default (dark)        | Purpose                              |
+| ------------------------- | ----------------------- | --------------------- | ------------------------------------ |
+| `--dxfk-minimap-bg`       | `rgba(255,255,255,.95)` | `rgba(30,30,30,.95)`  | Background of the map                |
+| `--dxfk-minimap-border`   | `#bdbdbd`               | `#555`                | Border of the map                    |
+| `--dxfk-minimap-frame`    | `#ff6b1a`               | `#ff6b1a`             | Frame around the part on screen      |
+
+Hook classes: `.dxfk-minimap` (the map; also the `minimap` key in [`classes`](#3-classes-prop-headless-ui-style)) and `.dxfk-minimap-frame`.
+
 ## Rulers
 
 Set `showRulers` to render a horizontal ruler along the top edge of the canvas and a vertical ruler along the left edge. Both stay synchronized with pan / zoom, ticks adapt density based on the current zoom level, and a cursor marker (a line in `--dxfk-ruler-cursor`) tracks the mouse position on both axes.
@@ -883,6 +907,7 @@ Available variables:
 | `--dxfk-measure-color`                | `#ff6b1a`              | Measurement segment, marker dots, label background (cascades from `measureColor` prop) |
 | `--dxfk-layout-tabs-height`           | `28px`                 | Height of the layout tabs strip (`showLayoutTabs`) |
 | `--dxfk-layout-tabs-bg`               | `#f0f0f0`              | Background of the layout tabs strip (light theme) |
+| `--dxfk-minimap-bg` / `-border` / `-frame` | see [Overview map](#overview-map) | Colors of the overview map |
 | `--dxfk-tooltip-bg`                   | `#fff`                 | Background of the toolbar tooltips (`#1e1e1e` in the dark theme) |
 | `--dxfk-tooltip-text`                 | `--dxfk-text-color`    | Text of the toolbar tooltips (`#e0e0e0` in the dark theme) |
 | `--dxfk-tooltip-border`               | `--dxfk-border-color`  | Border of the toolbar tooltips (`#444` in the dark theme) |
@@ -935,6 +960,8 @@ Stable hook classes:
 | `.dxfk-layout-tab`             | One tab                                                      |
 | `.dxfk-layout-menu`            | ☰ button with the list of all layouts, shown when the tabs do not fit |
 | `.dxfk-layout-tab--active`     | Modifier — the tab being shown                               |
+| `.dxfk-minimap`                | Overview map (gated by `showMinimap`)                        |
+| `.dxfk-minimap-frame`          | Frame on the overview map around the part on screen          |
 | `.dxfk-dark`                   | Modifier — added to `.dxfk-viewer` / `.dxfk-toolbar` / `.dxfk-layer-panel` / `.dxfk-ruler-*` when `darkTheme` is on |
 
 These class names are part of the public API — they won't change between patch / minor versions.
@@ -984,6 +1011,7 @@ Available keys (`ViewerClasses` interface, all optional):
 | `toolbar`            | `.dxfk-toolbar` (the default `ViewerToolbar`)|
 | `layerPanel`         | `.dxfk-layer-panel`                          |
 | `layoutTabs`         | `.dxfk-layout-tabs`                          |
+| `minimap`            | `.dxfk-minimap`                              |
 | `fileNameOverlay`    | `.dxfk-file-name-overlay`                    |
 | `coordinatesOverlay` | `.dxfk-coordinates-overlay`                  |
 | `debugOverlay`       | `.dxfk-debug-overlay`                        |

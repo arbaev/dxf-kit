@@ -3,7 +3,7 @@ import { property, state, query } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { Vector3 } from "three";
-import type { WebGLRenderer } from "three";
+import type { Box3, WebGLRenderer } from "three";
 import type {
   DxfData,
   AntialiasingMode,
@@ -68,6 +68,7 @@ import { createDXFRendererController, type DXFRendererController, type DebugInfo
 import { LayersController } from "./controllers/layers";
 import { computeViewerUnits, type ViewerUnits } from "./utils/viewer-units";
 import { viewerStyles } from "./styles";
+import type { DxfMinimapElement } from "./components/minimap";
 import type { DxfRulerElement } from "./components/ruler";
 import type {
   OverlayPosition,
@@ -242,12 +243,25 @@ export class DxfViewerElement extends LitElement {
   /** Show the Model / sheet tabs along the bottom edge when the drawing has sheets. */
   @property({ converter: booleanConverter, attribute: "show-layout-tabs" }) showLayoutTabs = false;
 
+  // --- Overview map --------------------------------------------------------
+  /**
+   * Show the whole drawing with a frame around the part on screen. Click or drag to move the
+   * view. Hidden in viewers narrower than about 480px.
+   */
+  @property({ converter: booleanConverter, attribute: "show-minimap" }) showMinimap = false;
+  @property({ type: String, attribute: "minimap-position" }) minimapPosition: OverlayPosition = "bottom-left";
+  /** Hide the overview map while the whole drawing is in view. */
+  @property({ converter: booleanConverter, attribute: "minimap-auto-hide" }) minimapAutoHide = true;
+
   // --- Internal reactive state --------------------------------------------
   @state() private _isLoading = false;
   @state() private _loadingPhase: LoadingPhase = "";
   @state() private _displayProgress = 0;
   @state() private _zoomPercent = 100;
   @state() private _debugInfo: DebugInfo = { fps: 0, drawCalls: 0, triangles: 0, lines: 0 };
+  /** Scene-space box of the tab on screen; null while there is none. */
+  @state() private _viewBox: Box3 | null = null;
+  @state() private _layersVersion = 0;
   @state() private _errorMessage: string | null = null;
   @state() private _webGLSupported = true;
   @state() private _webGLError: string | null = null;
@@ -283,6 +297,8 @@ export class DxfViewerElement extends LitElement {
     setDisplayProgress: (v) => { this._displayProgress = v; },
     setZoomPercent: (v) => { this._zoomPercent = v; },
     setDebugInfo: (v) => { this._debugInfo = v; },
+    setViewBox: (v) => { this._viewBox = v; },
+    onLayersApplied: () => { this._layersVersion++; },
   });
   private _layers = new LayersController(this, {
     getStorageKey: () => (this.persistLayersKey ? `${this.persistLayersKey}:${this.fileName || "default"}` : null),
@@ -317,7 +333,6 @@ export class DxfViewerElement extends LitElement {
     getCamera: () => this._renderer.getCamera(),
     getControls: () => this._renderer.getControls() as unknown as MapControls | null,
     resetView: () => this.resetView(),
-    render: () => this._renderer.render(),
   });
 
   private _resizeObserver: ResizeObserver | null = null;
@@ -1386,6 +1401,7 @@ export class DxfViewerElement extends LitElement {
                 ? html`<div class="dxfk-file-name-overlay" part="file-name">${this.fileName}</div>`
                 : nothing}
               ${this.toolbarPosition === pos ? this._renderToolbarSlot() : nothing}
+              ${this.showMinimap && this.minimapPosition === pos ? this._renderMinimap() : nothing}
               ${this.coordinatesPosition === pos && (this.showCoordinates || this.showZoomLevel)
                 ? this._renderCoordinates()
                 : nothing}
@@ -1583,6 +1599,28 @@ export class DxfViewerElement extends LitElement {
           : nothing}
         <slot name="toolbar-extra"></slot>
       </div>
+    `;
+  }
+
+  private _renderMinimap() {
+    const camera = this._renderer.getCamera();
+    const controls = this._renderer.getControls() as unknown as DxfMinimapElement["controls"] | null;
+    if (!this._viewBox || !camera || !controls) return nothing;
+    return html`
+      <dxf-minimap
+        part="minimap"
+        exportparts="minimap-frame"
+        role="img"
+        aria-label=${this._texts.minimap}
+        .camera=${camera}
+        .controls=${controls}
+        .renderOverview=${this._renderer.renderOverview}
+        .navigate=${this._renderer.panTo}
+        .box=${this._viewBox}
+        .layersVersion=${this._layersVersion}
+        .autoHide=${this.minimapAutoHide}
+        ?dark-theme=${this.darkTheme}
+      ></dxf-minimap>
     `;
   }
 

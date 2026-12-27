@@ -10,10 +10,11 @@ import {
   loadDefaultFont,
   loadFont,
   useCamera,
+  renderOverview as drawOverview,
   SCENE_BG_COLOR,
   SCENE_BG_COLOR_DARK,
 } from "dxf-render";
-import type { DxfData, MaterialCacheStore, PickingIndexOptions } from "dxf-render";
+import type { DxfData, MaterialCacheStore, PickingIndexOptions, WorldRect } from "dxf-render";
 import type { ThreeJSOptions, ThreeSceneController } from "./three-scene";
 
 export interface DebugInfo {
@@ -63,6 +64,10 @@ interface DXFRendererSetters {
   setDisplayProgress: (value: number) => void;
   setZoomPercent: (value: number) => void;
   setDebugInfo: (value: DebugInfo) => void;
+  /** Scene-space box of the tab on screen; null while there is none. */
+  setViewBox: (value: THREE.Box3 | null) => void;
+  /** Layers were shown or hidden: the overview map has to be redrawn. */
+  onLayersApplied: () => void;
 }
 
 export interface DXFRendererController {
@@ -74,6 +79,13 @@ export interface DXFRendererController {
   handleResize: (container: HTMLDivElement) => void;
   resetView: () => void;
   zoomToBox: (box: THREE.Box3) => void;
+  /** Center the view on a scene point, keeping the zoom. */
+  panTo: (x: number, y: number) => void;
+  /**
+   * Draw the whole tab into a small canvas, `width` x `height` CSS pixels. Returns the area
+   * it covers in scene coordinates, or null when there is nothing to draw.
+   */
+  renderOverview: (target: HTMLCanvasElement, width: number, height: number) => WorldRect | null;
   applyLayerVisibility: (visibleLayers: Set<string>) => void;
   switchTheme: (darkTheme: boolean) => void;
   cleanup: () => void;
@@ -183,6 +195,17 @@ export function createDXFRendererController(
     }, 1000);
   };
 
+  /**
+   * Redraw after the camera was moved by hand. Goes through the "change" event, so that the
+   * rulers, measurement labels and overview map follow; controls.update() does not send it
+   * when only the zoom or the frustum has changed.
+   */
+  const notifyCameraChange = () => {
+    const controls = three.getControls();
+    if (controls) controls.dispatchEvent({ type: "change" });
+    else render();
+  };
+
   const initThreeJS = (container: HTMLDivElement, options: ThreeJSOptions = {}) => {
     three.initThreeJS(container, options);
 
@@ -227,8 +250,9 @@ export function createDXFRendererController(
     state.originOffset.copy(view.originOffset);
 
     if (camera) fitView(view, camera);
+    setters.setViewBox(view.box);
 
-    render();
+    notifyCameraChange();
   };
 
   /** Release the model and every opened sheet — they share geometry, so only together. */
@@ -241,6 +265,7 @@ export function createDXFRendererController(
     state.drawing = null;
     state.currentView = null;
     state.currentDXFGroup = null;
+    setters.setViewBox(null);
   };
 
   const displayDXF = async (
@@ -375,7 +400,7 @@ export function createDXFRendererController(
   const handleResize = (container: HTMLDivElement) => {
     handleCameraResize(container, three.getCamera(), three.getRenderer(), three.getScene(), (w, h) => {
       three.resizeComposer(w, h);
-      three.renderScene();
+      notifyCameraChange();
     });
   };
 
@@ -399,7 +424,31 @@ export function createDXFRendererController(
     const center = box.getCenter(new THREE.Vector3());
     three.setOrbitTarget(center.x, center.y, 0);
     fitCameraToBox(box, camera);
-    render();
+    notifyCameraChange();
+  };
+
+  const panTo = (x: number, y: number): void => {
+    const camera = three.getCamera();
+    if (!camera) return;
+    const controls = three.getControls();
+    controls?.target.set(x, y, controls.target.z);
+    camera.position.set(x, y, camera.position.z);
+    // Sends "change" by itself, except for the tiniest moves
+    if (!controls?.update()) notifyCameraChange();
+  };
+
+  const renderOverview = (
+    target: HTMLCanvasElement,
+    width: number,
+    height: number,
+  ): WorldRect | null => {
+    const renderer = three.getRenderer();
+    const view = state.currentView;
+    if (!renderer || !view || view.box.isEmpty()) return null;
+    const covered = drawOverview({ renderer, object: view.group, box: view.box, width, height, target });
+    // The overview was drawn over the main view
+    three.renderScene();
+    return covered;
   };
 
   const applyLayerVisibility = (visibleLayers: Set<string>) => {
@@ -410,6 +459,7 @@ export function createDXFRendererController(
         child.visible = visibleLayers.has(layerName);
       }
     });
+    setters.onLayersApplied();
     render();
   };
 
@@ -456,6 +506,8 @@ export function createDXFRendererController(
     handleResize,
     resetView,
     zoomToBox,
+    panTo,
+    renderOverview,
     applyLayerVisibility,
     switchTheme,
     cleanup,
