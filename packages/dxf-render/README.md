@@ -66,10 +66,14 @@ const renderer = new THREE.WebGLRenderer({ canvas: myCanvas });
 renderer.setSize(myCanvas.clientWidth, myCanvas.clientHeight);
 
 const { fitCameraToBox } = useCamera();
-const { initControls } = useControls();
+const { initControls, setTarget } = useControls();
 
-initControls(camera, myCanvas);
+const controls = initControls(camera, myCanvas);
+controls.addEventListener("change", () => renderer.render(scene, camera));
+
 fitCameraToBox(new THREE.Box3().setFromObject(group), camera);
+// Keep the target of the controls under the camera, or the first zoom tilts the view
+setTarget(camera.position.x, camera.position.y, 0);
 renderer.render(scene, camera);
 ```
 
@@ -304,6 +308,8 @@ function zoomTo(handles: string[]) {
   if (box) fitCameraToBox(box, camera);
 }
 ```
+
+If you use `useControls()`, call `setTarget(camera.position.x, camera.position.y, 0)` after every `fitCameraToBox()`.
 
 For "zoom to layer", use `getZoomBoxForLayer()` — same semantics, but unions every entry on the named layer. Layer names are case-sensitive by default:
 

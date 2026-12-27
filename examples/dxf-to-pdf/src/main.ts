@@ -1,4 +1,4 @@
-import { parseDxf } from "dxf-render";
+import { parseDxf, decodeDxfBuffer } from "dxf-render";
 import type { DxfData } from "dxf-render";
 import {
   renderToCanvas,
@@ -76,8 +76,9 @@ fileInput.addEventListener("change", () => {
 
   status.textContent = `Reading ${file.name}...`;
   const reader = new FileReader();
-  reader.onload = () => loadDxf(reader.result as string, file.name);
-  reader.readAsText(file);
+  // decodeDxfBuffer handles the code page of pre-2007 DXF (readAsText assumes UTF-8)
+  reader.onload = () => loadDxf(decodeDxfBuffer(reader.result as ArrayBuffer), file.name);
+  reader.readAsArrayBuffer(file);
 });
 
 // Drag and drop
@@ -100,8 +101,8 @@ container.addEventListener("drop", (e) => {
 
   status.textContent = `Reading ${file.name}...`;
   const reader = new FileReader();
-  reader.onload = () => loadDxf(reader.result as string, file.name);
-  reader.readAsText(file);
+  reader.onload = () => loadDxf(decodeDxfBuffer(reader.result as ArrayBuffer), file.name);
+  reader.readAsArrayBuffer(file);
 });
 
 // Load default sample on start

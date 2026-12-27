@@ -1,5 +1,5 @@
 import L from "leaflet";
-import { parseDxf } from "dxf-render/parser";
+import { parseDxf, decodeDxfBuffer } from "dxf-render/parser";
 import { dxfToGeoJson } from "./dxfToGeoJson";
 
 const fileInput = document.getElementById("file-input") as HTMLInputElement;
@@ -130,8 +130,9 @@ fileInput.addEventListener("change", () => {
   if (!file) return;
   status.textContent = `Reading ${file.name}...`;
   const reader = new FileReader();
-  reader.onload = () => loadDxf(reader.result as string, file.name);
-  reader.readAsText(file);
+  // decodeDxfBuffer handles the code page of pre-2007 DXF (readAsText assumes UTF-8)
+  reader.onload = () => loadDxf(decodeDxfBuffer(reader.result as ArrayBuffer), file.name);
+  reader.readAsArrayBuffer(file);
 });
 
 // Drag and drop
@@ -153,8 +154,8 @@ mapEl.addEventListener("drop", (e) => {
   if (!file || !file.name.toLowerCase().endsWith(".dxf")) return;
   status.textContent = `Reading ${file.name}...`;
   const reader = new FileReader();
-  reader.onload = () => loadDxf(reader.result as string, file.name);
-  reader.readAsText(file);
+  reader.onload = () => loadDxf(decodeDxfBuffer(reader.result as ArrayBuffer), file.name);
+  reader.readAsArrayBuffer(file);
 });
 
 // Load default sample on start
