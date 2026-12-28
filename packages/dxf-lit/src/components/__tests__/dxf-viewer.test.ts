@@ -30,7 +30,15 @@ describe("<dxf-viewer> (smoke)", () => {
 
   it("mounts and shows the empty-state placeholder when no DXF is provided", async () => {
     const el = await mount(`<dxf-viewer></dxf-viewer>`);
+    Object.assign(el, { _webGLSupported: true });
+    await el.updateComplete;
     expect(el.shadowRoot?.textContent).toContain("Select a DXF file to view");
+  });
+
+  it("without WebGL shows its message alone, not over the placeholder", async () => {
+    const el = await mount(`<dxf-viewer></dxf-viewer>`);
+    expect(el.shadowRoot?.textContent).toContain("WebGL Not Supported");
+    expect(el.shadowRoot?.textContent).not.toContain("Select a DXF file to view");
   });
 
   it("mounts and unmounts without throwing", async () => {
@@ -314,12 +322,12 @@ describe("<dxf-viewer> moved in the document", () => {
 describe("<dxf-viewer> messages", () => {
   it("replaces the given texts and follows changes", async () => {
     const el = await mount(`<dxf-viewer></dxf-viewer>`);
-    el.messages = { emptyState: "Datei wählen" };
+    el.messages = { webglNotSupported: "Kein WebGL" };
     await el.updateComplete;
-    expect(el.shadowRoot?.textContent).toContain("Datei wählen");
+    expect(el.shadowRoot?.textContent).toContain("Kein WebGL");
     el.messages = undefined;
     await el.updateComplete;
-    expect(el.shadowRoot?.textContent).toContain("Select a DXF file to view");
+    expect(el.shadowRoot?.textContent).toContain("WebGL Not Supported");
   });
 });
 

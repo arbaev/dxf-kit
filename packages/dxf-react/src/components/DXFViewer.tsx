@@ -1906,7 +1906,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
             </div>
           )}
         </div>
-      ) : !hasDXFData ? (
+      ) : !hasDXFData && renderer.webGLSupported ? (
         <div className={cx("dxfk-message-overlay", classes?.emptyStateOverlay)}>
           {renderEmptyState ? (
             renderEmptyState()

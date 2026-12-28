@@ -1340,7 +1340,10 @@ export class DxfViewerElement extends LitElement {
       ${this._hasDXFData ? this._renderMeasureLabels() : nothing}
       ${this._isLoading ? this._renderLoading() : nothing}
       ${!this._isLoading && this._errorMessage ? this._renderError() : nothing}
-      ${!this._isLoading && !this._errorMessage && !this._hasDXFData
+      ${!this._isLoading &&
+      !this._errorMessage &&
+      !this._hasDXFData &&
+      this._webGLSupported
         ? this._renderEmptyState()
         : nothing}
       ${this._isDragOver ? this._renderDropOverlay() : nothing}

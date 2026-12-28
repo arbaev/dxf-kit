@@ -281,7 +281,7 @@
     </div>
 
     <div
-      v-else-if="!hasDXFData"
+      v-else-if="!hasDXFData && webGLSupported"
       class="dxfk-message-overlay"
       :class="classes?.emptyStateOverlay"
     >
