@@ -64,18 +64,8 @@
 
       <div class="upload-area">
         <FileUploader @file-selected="handleFileSelected" />
+        <CadrillaButton :href="EXTENSION_URL" />
       </div>
-
-      <p class="extension-hint">
-        Have a DWG file? Open it with
-        <a
-          :href="EXTENSION_URL"
-          target="_blank"
-          rel="noopener"
-          @click="trackEvent('external-link', { target: 'chrome-web-store' })"
-          >CADRulle</a
-        >, our free Chrome extension. No upload either.
-      </p>
 
       <div class="sample-buttons">
         <span class="sample-label">or try built-in samples:</span>
@@ -127,7 +117,7 @@
               target="_blank"
               rel="noopener"
               @click="trackEvent('external-link', { target: 'chrome-web-store' })"
-              >CADRulle</a
+              >CADrilla</a
             >, our free Chrome extension.
           </template>
         </span>
@@ -660,7 +650,7 @@
           target="_blank"
           rel="noopener"
           @click="trackEvent('external-link', { target: 'chrome-web-store' })"
-          >CADRulle for Chrome</a
+          >CADrilla for Chrome</a
         >
         &middot;
         <a
@@ -704,6 +694,7 @@ import type {
 import "dxf-vuer/style.css";
 import type { DxfData, EntityAssociation } from "dxf-render";
 import { findEntitiesByText } from "dxf-render";
+import CadrillaButton from "./components/CadrillaButton.vue";
 import HeroSection from "./components/HeroSection.vue";
 import StatsSection from "./components/StatsSection.vue";
 import FeaturesSection from "./components/FeaturesSection.vue";
@@ -1809,22 +1800,13 @@ const resetView = () => {
   font-size: 0.8125rem;
 }
 
-.app-footer a,
-.extension-hint a {
+.app-footer a {
   color: var(--primary-color);
   text-decoration: none;
 }
 
-.app-footer a:hover,
-.extension-hint a:hover {
+.app-footer a:hover {
   text-decoration: underline;
-}
-
-.extension-hint {
-  text-align: center;
-  color: var(--text-secondary);
-  font-size: 1rem;
-  margin: 0 0 var(--spacing-md);
 }
 
 .sample-credit {
@@ -1839,6 +1821,7 @@ const resetView = () => {
 .upload-area {
   display: flex;
   justify-content: center;
+  gap: 12px;
   margin-bottom: var(--spacing-sm);
 }
 

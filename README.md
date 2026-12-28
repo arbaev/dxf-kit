@@ -7,7 +7,7 @@ Parse and render AutoCAD DXF files in the browser. Custom parser, Three.js rende
 
 Just want to look at a DXF file? Open it in the [Live Demo Viewer](https://dxf-kit.netlify.app) — no install, no upload, everything stays in your browser.
 
-Need DWG too? [CADRulle](https://chromewebstore.google.com/detail/efnofmmpmlognmleookdahjdcejdonpj) is a free Chrome extension by the author of dxf-kit. It opens DXF and DWG files in a browser tab, also without upload.
+Need DWG too? [CADrilla](https://chromewebstore.google.com/detail/efnofmmpmlognmleookdahjdcejdonpj) is a free Chrome extension by the author of dxf-kit. It opens DXF and DWG files in a browser tab, also without upload.
 
 **Try it on StackBlitz:** [Vanilla TS](https://stackblitz.com/github/arbaev/dxf-kit/tree/main/examples/vanilla-ts?file=src/main.ts&title=dxf-render+Vanilla+TS) · [React](https://stackblitz.com/github/arbaev/dxf-kit/tree/main/examples/react?file=src/App.tsx&title=dxf-render+React) · [Vue](https://stackblitz.com/github/arbaev/dxf-kit/tree/main/examples/vue?file=src/App.vue&title=dxf-vuer+Vue+3) · [Web Component](https://stackblitz.com/github/arbaev/dxf-kit/tree/main/examples/lit?file=index.html&title=dxf-lit+Web+Component) · [Leaflet + DXF](https://stackblitz.com/github/arbaev/dxf-kit/tree/main/examples/leaflet-dxf?file=src/main.ts&title=dxf-render+Leaflet) · [DXF → PDF](https://stackblitz.com/github/arbaev/dxf-kit/tree/main/examples/dxf-to-pdf?file=src/main.ts&title=dxf-render+PDF+Export) · [all examples →](https://github.com/arbaev/dxf-kit/tree/main/examples)
 
