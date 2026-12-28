@@ -147,7 +147,6 @@ export function createThreeSceneController(setters: ThreeSceneSetters): ThreeSce
     if (!checkWebGLSupport()) {
       setters.setWebGLSupported(false);
       setters.setError("WebGL is not supported in this browser");
-      container.innerHTML = "";
       return;
     }
 
