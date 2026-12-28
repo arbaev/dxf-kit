@@ -444,9 +444,12 @@ export class DxfViewerElement extends LitElement {
     this.addEventListener("dragover", this._handleDragOver);
     this.addEventListener("dragleave", this._handleDragLeave);
     this.addEventListener("drop", this._handleDrop);
+    // Moved in the document: updated() creates the scene again
+    if (this.hasUpdated) this.requestUpdate();
   }
 
-  override firstUpdated(): void {
+  /** Create the scene and all that hangs on it; `disconnectedCallback()` releases it. */
+  private _initScene(): void {
     const mount = this._canvasMount;
     if (!mount) return;
 
@@ -471,6 +474,20 @@ export class DxfViewerElement extends LitElement {
 
     const renderer = this._renderer.getRenderer();
     if (renderer && this.keyboardNavigation) this._keyboard.attach(renderer.domElement);
+
+    this._resizeObserver = new ResizeObserver(() => {
+      if (this._canvasMount) this._renderer.handleResize(this._canvasMount);
+    });
+    try {
+      // Device pixels: also fires when only the screen density changes
+      this._resizeObserver.observe(this, { box: "device-pixel-content-box" });
+    } catch {
+      this._resizeObserver.observe(this); // no such box in this browser
+    }
+  }
+
+  override firstUpdated(): void {
+    this._initScene();
 
     // Seed guards with current values so the first `updated` cycle is a no-op.
     this._urlGuard = this.url;
@@ -497,16 +514,6 @@ export class DxfViewerElement extends LitElement {
       void this.loadDXFFromUrl(this.url);
     } else if (this.dxfData && (this.dxfData.entities?.length ?? 0) > 0) {
       void this.loadDXFFromData(this.dxfData);
-    }
-
-    this._resizeObserver = new ResizeObserver(() => {
-      if (this._canvasMount) this._renderer.handleResize(this._canvasMount);
-    });
-    try {
-      // Device pixels: also fires when only the screen density changes
-      this._resizeObserver.observe(this, { box: "device-pixel-content-box" });
-    } catch {
-      this._resizeObserver.observe(this); // no such box in this browser
     }
   }
 
@@ -543,7 +550,14 @@ export class DxfViewerElement extends LitElement {
   };
 
   override updated(changed: PropertyValues): void {
-    if (!this._initialized) return;
+    if (!this._initialized) {
+      if (!this.isConnected) return;
+      // Back in the document: show the same drawing, or the one set in the meantime
+      this._initScene();
+      const isNew = this.dxfData !== this._dxfDataGuard && (this.dxfData?.entities?.length ?? 0) > 0;
+      const dxf = isNew ? this.dxfData : this._lastLoadedDxf;
+      if (dxf) void this.loadDXFFromData(dxf);
+    }
 
     if (this.url !== this._urlGuard) {
       this._urlGuard = this.url;

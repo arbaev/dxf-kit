@@ -248,6 +248,69 @@ describe("<dxf-viewer> layouts", () => {
   });
 });
 
+describe("<dxf-viewer> moved in the document", () => {
+  const drawing = () => ({ entities: [{ type: "LINE", vertices: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }] }) as unknown as DxfData;
+
+  /** jsdom has no WebGL: count the scenes and the drawings shown in them. */
+  async function mountCounted() {
+    const el = document.createElement("dxf-viewer");
+    const renderer = (el as unknown as { _renderer: Record<string, unknown> })._renderer;
+    const calls: unknown[] = [];
+    renderer.initThreeJS = () => calls.push("init");
+    renderer.cleanup = () => calls.push("cleanup");
+    renderer.displayDXF = async (dxf: DxfData) => { calls.push(dxf); return []; };
+    document.body.append(el);
+    await el.updateComplete;
+    return { el, calls };
+  }
+
+  it("creates the scene once when it is first added", async () => {
+    const { el, calls } = await mountCounted();
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(calls).toEqual(["init"]);
+  });
+
+  it("creates the scene again and shows the loaded drawing", async () => {
+    const { el, calls } = await mountCounted();
+    const dxf = drawing();
+    await el.loadDXFFromData(dxf);
+    calls.length = 0;
+
+    // Moved to another container at once
+    const other = document.createElement("div");
+    document.body.append(other);
+    other.append(el);
+    await el.updateComplete;
+    expect(calls).toEqual(["cleanup", "init", dxf]);
+
+    // Taken out, updated while away, and put back later
+    calls.length = 0;
+    el.remove();
+    el.darkTheme = true;
+    await el.updateComplete;
+    expect(calls).toEqual(["cleanup"]);
+    document.body.append(el);
+    await el.updateComplete;
+    expect(calls).toEqual(["cleanup", "init", dxf]);
+  });
+
+  it("shows only the new drawing when it was set while the element was away", async () => {
+    const { el, calls } = await mountCounted();
+    el.dxfData = drawing();
+    await el.updateComplete;
+    calls.length = 0;
+    el.remove();
+    const next = drawing();
+    el.dxfData = next;
+    await el.updateComplete;
+    document.body.append(el);
+    await el.updateComplete;
+    expect(calls).toEqual(["cleanup", "init", next]);
+    expect(calls[2]).toBe(next);
+  });
+});
+
 describe("<dxf-viewer> messages", () => {
   it("replaces the given texts and follows changes", async () => {
     const el = await mount(`<dxf-viewer></dxf-viewer>`);
