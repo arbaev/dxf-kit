@@ -28,6 +28,8 @@ import {
   type MeasurePoint,
 } from "dxf-render";
 import {
+  createThreeSceneController,
+  createDXFRendererController,
   createPickingController,
   createHighlightController,
   createSnapController,
@@ -53,6 +55,9 @@ import {
   type AreaMeasureResult,
   type AngleMeasureResult,
   type ViewerMessages,
+  type DebugInfo,
+  type DXFRendererController,
+  type ThreeSceneController,
 } from "dxf-interaction";
 import { resolveMessages } from "./utils/messages";
 import {
@@ -65,8 +70,6 @@ import {
   type KeyboardNavigationController,
 } from "./render/keyboard-navigation";
 import type { MapControls } from "three/addons/controls/MapControls.js";
-import { createThreeSceneController, type ThreeSceneController } from "./render/three-scene";
-import { createDXFRendererController, type DXFRendererController, type DebugInfo } from "./render/dxf-renderer";
 import { LayersController } from "./controllers/layers";
 import { computeViewerUnits, type ViewerUnits } from "./utils/viewer-units";
 import { viewerStyles } from "./styles";

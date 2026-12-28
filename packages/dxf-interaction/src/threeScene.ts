@@ -36,7 +36,7 @@ interface MaterialWithTextures extends THREE.Material {
   roughnessMap?: THREE.Texture | null;
 }
 
-interface ThreeSceneSetters {
+export interface ThreeSceneSetters {
   setWebGLSupported: (value: boolean) => void;
   setError: (value: string | null) => void;
 }
@@ -57,14 +57,8 @@ export interface ThreeSceneController {
 }
 
 /**
- * Plain (framework-agnostic) controller holding the Three.js scene lifecycle.
- * `webGLSupported` / `error` are surfaced through setter callbacks the host
- * (the Lit element) bridges into its reactive `@state`. All mutable state lives
- * here (created once, held on the element instance), so it survives re-renders.
- *
- * Ported verbatim from dxf-react's `createThreeSceneController` — the only
- * framework-coupled piece (the `useThreeScene` hook) is omitted; the Lit
- * element wires the setters instead.
+ * Lifecycle of the Three.js scene: renderer, camera, controls, antialiasing, disposal.
+ * What a viewer shows (`webGLSupported`, `error`) is reported through the setters.
  */
 export function createThreeSceneController(setters: ThreeSceneSetters): ThreeSceneController {
   let scene: THREE.Scene | null = null;

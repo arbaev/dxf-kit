@@ -6,6 +6,10 @@
  * own reactivity. The pure geometry math itself lives in `dxf-render`.
  */
 
+// Three.js scene lifecycle; loading, showing and switching drawings on top of it
+export * from "./threeScene";
+export * from "./dxfRenderer";
+
 // Shared pointer pipeline + projection/geometry helpers
 export * from "./pointerTool";
 

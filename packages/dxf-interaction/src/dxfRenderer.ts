@@ -15,8 +15,8 @@ import {
   SCENE_BG_COLOR_DARK,
 } from "dxf-render";
 import type { DxfData, MaterialCacheStore, PickingIndexOptions, WorldRect } from "dxf-render";
-import { moveViewOrigin } from "dxf-interaction";
-import type { ThreeJSOptions, ThreeSceneController } from "./three-scene";
+import type { ThreeJSOptions, ThreeSceneController } from "./threeScene";
+import { moveViewOrigin } from "./viewOrigin";
 
 export interface DebugInfo {
   fps: number;
@@ -63,7 +63,7 @@ interface RendererState {
   debug: DebugInfo;
 }
 
-interface DXFRendererSetters {
+export interface DXFRendererSetters {
   setDisplayProgress: (value: number) => void;
   setZoomPercent: (value: number) => void;
   setDebugInfo: (value: DebugInfo) => void;
@@ -112,13 +112,9 @@ export interface DXFRendererController {
 }
 
 /**
- * Plain controller that orchestrates DXF parsing + rendering on top of a
- * {@link ThreeSceneController}. Progress / zoom / debug values are bridged to
- * the host's reactive state via setter callbacks. `isLoading` is owned by the
- * host (the load functions live there), so it is not driven from here.
- *
- * Ported verbatim from dxf-react's `createDXFRendererController` — the
- * `useDXFRenderer` hook is omitted; the Lit element wires the setters.
+ * Parses and shows drawings on top of a {@link ThreeSceneController}. Progress, zoom and
+ * debug values are reported through the setters; the loading flag belongs to the viewer,
+ * which owns the load functions.
  */
 export function createDXFRendererController(
   three: ThreeSceneController,
@@ -141,9 +137,9 @@ export function createDXFRendererController(
 
   const { fitCameraToBox, handleResize: handleCameraResize, resetResizing } = useCamera();
 
-  // Push the debug snapshot to the host only when it actually changed —
-  // otherwise the host would re-render on every frame. zoomPercent is a
-  // primitive, so the host bails out on equality.
+  // Push the debug snapshot only when it actually changed, otherwise the viewer
+  // would re-render on every frame. zoomPercent is a primitive: frameworks skip
+  // equal values by themselves.
   let lastPushedDebug: DebugInfo | null = null;
   const pushDebug = () => {
     const d = state.debug;

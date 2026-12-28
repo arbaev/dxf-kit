@@ -5,11 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { read, parse, visit, ts } from "./lib.mjs";
 
-const RENDERERS = [
-  "packages/dxf-vuer/src/composables/useDXFRenderer.ts",
-  "packages/dxf-react/src/hooks/useDXFRenderer.ts",
-  "packages/dxf-lit/src/render/dxf-renderer.ts",
-];
+const RENDERERS = ["packages/dxf-interaction/src/dxfRenderer.ts"];
 const MOVES = /\b(fitView|keepView|moveViewOrigin|fitCameraToBox)\(|\bcamera\.(position\.(set|copy|add|sub)\w*\(|zoom\s*=|(left|right|top|bottom)\s*=)/;
 /** controls.reset(), unlike controls.update(), always sends "change". */
 const NOTIFIES = /notifyCameraChange\(\)|resetOrbitControls\(\)/;

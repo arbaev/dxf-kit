@@ -30,7 +30,7 @@ Framework-agnostic interaction controllers for DXF viewers built on
 This package holds the stateful, DOM-driven interaction logic shared by the
 official wrappers ([`dxf-vuer`](https://www.npmjs.com/package/dxf-vuer),
 [`dxf-react`](https://www.npmjs.com/package/dxf-react) and
-[`dxf-lit`](https://www.npmjs.com/package/dxf-lit)): the measurement tools
+[`dxf-lit`](https://www.npmjs.com/package/dxf-lit)): the scene and the drawing in it, the measurement tools
 (distance / area / angle), geometry snapping, picking (hover, click, context menu), precise
 highlight overlays, window/crossing rectangle selection and the overview map.
 
@@ -52,6 +52,8 @@ npm install dxf-interaction dxf-render three
 
 | Factory | Responsibility |
 | --- | --- |
+| `createThreeSceneController` | Three.js scene lifecycle: WebGL renderer, camera, controls, antialiasing, releasing memory |
+| `createDXFRendererController` | Parsing and showing a drawing in that scene: sheets, fitting or keeping the view, zoom to a box, layer visibility, theme, overview picture |
 | `createPointerTool` | Shared pointer pipeline (click-vs-pan, left-button steal, overlay lifecycle, screen↔world projection) |
 | `createMeasurementController` | Two-point linear distance |
 | `createAreaMeasurementController` | N-point polygon area + perimeter |
