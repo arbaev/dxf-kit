@@ -3,21 +3,31 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vite
 // Tracks every fake worker the module under test creates
 const created: FakeWorker[] = [];
 
+// Whether fake workers fail to load or wait for an answer from the test
+let failOnLoad = true;
+
 // Fake for a worker that fails to load the way a CSP-blocked `blob:` worker
 // does: the constructor succeeds, then an `error` event without `message`
 // arrives asynchronously, and nothing is ever answered afterwards.
 class FakeWorker extends EventTarget {
-  posted: unknown[] = [];
+  posted: { id: number }[] = [];
   terminated = false;
 
   constructor() {
     super();
     created.push(this);
-    setTimeout(() => this.dispatchEvent(new Event("error")), 0);
+    if (failOnLoad) setTimeout(() => this.dispatchEvent(new Event("error")), 0);
   }
 
-  postMessage(data: unknown): void {
+  postMessage(data: { id: number }): void {
     this.posted.push(data);
+  }
+
+  /** Answer the n-th request; like a real worker, a terminated one stays silent. */
+  answer(n: number, data: unknown): void {
+    if (this.terminated) return;
+    const { id } = this.posted[n];
+    this.dispatchEvent(new MessageEvent("message", { data: { id, success: true, data } }));
   }
 
   terminate(): void {
@@ -93,5 +103,59 @@ describe("parseDxfAsync — worker blocked asynchronously (strict CSP)", () => {
     await expect(parseDxfAsync("")).rejects.toThrow("DXF file parsing error: Empty file");
     // Already on the synchronous path
     await expect(parseDxfAsync("")).rejects.toThrow("DXF file parsing error: Empty file");
+  });
+});
+
+describe("terminateParserWorker", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    created.length = 0;
+    failOnLoad = false;
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    failOnLoad = true;
+    vi.restoreAllMocks();
+  });
+
+  it("terminates an idle worker at once", async () => {
+    const { parseDxfAsync, terminateParserWorker } = await loadModule();
+    const request = parseDxfAsync(MINIMAL_DXF);
+    created[0].answer(0, "a");
+    await request;
+    expect(created[0].terminated).toBe(false);
+
+    terminateParserWorker();
+    expect(created[0].terminated).toBe(true);
+  });
+
+  it("lets a busy worker finish every request, then terminates it", async () => {
+    const { parseDxfAsync, terminateParserWorker } = await loadModule();
+    const requests = [parseDxfAsync(MINIMAL_DXF), parseDxfAsync(MINIMAL_DXF)];
+
+    terminateParserWorker();
+    created[0].answer(0, "a");
+    expect(created[0].terminated).toBe(false);
+    created[0].answer(1, "b");
+    expect(created[0].terminated).toBe(true);
+
+    expect(await Promise.all(requests)).toEqual(["a", "b"]);
+  });
+
+  it("gives new requests a new worker, which the old one does not take down", async () => {
+    const { parseDxfAsync, terminateParserWorker } = await loadModule();
+    const before = parseDxfAsync(MINIMAL_DXF);
+    terminateParserWorker();
+    const after = parseDxfAsync(MINIMAL_DXF);
+    expect(created).toHaveLength(2);
+
+    // The old worker fails: its request falls back, the new worker goes on
+    created[0].dispatchEvent(new Event("error"));
+    expect((await before).header?.$ACADVER).toBe("AC1027");
+    expect(created.map((w) => w.terminated)).toEqual([true, false]);
+
+    created[1].answer(0, "b");
+    expect(await after).toBe("b");
   });
 });

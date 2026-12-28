@@ -122,7 +122,7 @@ import { parseDxfAsync, terminateParserWorker } from "dxf-render";
 // unavailable or blocked (e.g. a strict CSP without `blob:` in worker-src)
 const dxf = await parseDxfAsync(dxfText);
 
-// Cleanup when done
+// Cleanup when done; requests still being parsed are finished first
 terminateParserWorker();
 ```
 
@@ -207,7 +207,7 @@ The full surface is large — most apps only need `parseDxf` + `createThreeObjec
 - `parseDxf(text: string): DxfData` — synchronous DXF parser
 - `decodeDxfBuffer(bytes: ArrayBuffer | ArrayBufferView): string` — decode DXF file bytes to text: BOM, and the `$DWGCODEPAGE` code page of DXF older than R2007 (see [File encodings](#file-encodings))
 - `parseDxfAsync(text: string): Promise<DxfData>` — async parser via Web Worker
-- `terminateParserWorker(): void` — terminate the parser Web Worker
+- `terminateParserWorker(): void` — terminate the parser Web Worker, shared by the whole page; if it is still parsing, it finishes its requests first
 
 ### Renderer
 
