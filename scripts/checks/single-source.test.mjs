@@ -4,10 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parse, visit, ts, walk, read } from "./lib.mjs";
 
-/** The place of the bulge-to-circle math, and older copies that may go but not grow. */
+/** The only place of the bulge-to-circle math. */
 const BULGE_MATH = {
   "packages/dxf-render/src/render/primitives.ts": 1,
-  "packages/dxf-render/src/render/hatch.ts": 2,
 };
 
 /**
@@ -31,7 +30,7 @@ test("bulge math is not derived again", () => {
   const errors = walk("packages", [".ts", ".tsx", ".vue"])
     .filter((file) => !file.includes("__tests__") && !file.endsWith(".d.ts"))
     .filter((file) => bulgeFormulas(file, read(file)) > (BULGE_MATH[file] ?? 0))
-    .map((file) => `${file}: reuse the math of createBulgeArc in render/primitives.ts`);
+    .map((file) => `${file}: use getBulgeArc from render/primitives.ts`);
   assert.deepEqual(errors, []);
 });
 
