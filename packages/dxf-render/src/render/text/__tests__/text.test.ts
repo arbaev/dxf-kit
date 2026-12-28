@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  cleanDimensionMText,
   replaceSpecialChars,
   parseTextWithUnderline,
   parseMTextContent,
@@ -679,5 +680,66 @@ describe("getTextVAlign", () => {
 
   it("returns 'top' for valign=3", () => {
     expect(getTextVAlign(3)).toBe("top");
+  });
+});
+
+// ── cleanDimensionMText ──────────────────────────────────────────────────
+
+describe("cleanDimensionMText", () => {
+  it("returns plain text unchanged", () => {
+    expect(cleanDimensionMText("25.40")).toBe("25.40");
+  });
+
+  it("removes alignment codes (\\A1;)", () => {
+    expect(cleanDimensionMText("\\A1;25.40")).toBe("25.40");
+  });
+
+  it("removes font codes (\\fArial|b0|i0;)", () => {
+    expect(cleanDimensionMText("\\fArial|b0|i0;Hello")).toBe("Hello");
+  });
+
+  it("removes color codes (\\c1; and \\C1;)", () => {
+    expect(cleanDimensionMText("\\c1;Red")).toBe("Red");
+    expect(cleanDimensionMText("\\C5;Blue")).toBe("Blue");
+  });
+
+  it("removes height codes (\\H2.5; and \\h2.5;)", () => {
+    expect(cleanDimensionMText("\\H2.5;Text")).toBe("Text");
+    expect(cleanDimensionMText("\\h3.0;Text")).toBe("Text");
+  });
+
+  it("removes underline/overline/strikethrough toggles (\\L, \\O, \\K)", () => {
+    expect(cleanDimensionMText("\\LUnderlined\\L")).toBe("Underlined");
+    expect(cleanDimensionMText("\\OOverlined\\O")).toBe("Overlined");
+    expect(cleanDimensionMText("\\KStrikethrough\\K")).toBe("Strikethrough");
+  });
+
+  it("replaces \\P (paragraph break) with space", () => {
+    expect(cleanDimensionMText("Line1\\PLine2")).toBe("Line1 Line2");
+  });
+
+  it("removes curly braces", () => {
+    expect(cleanDimensionMText("{25.40}")).toBe("25.40");
+  });
+
+  it("converts Unicode escape sequences (\\U+XXXX)", () => {
+    // U+0041 = 'A', U+00B0 = degree sign
+    expect(cleanDimensionMText("\\U+0041")).toBe("A");
+    expect(cleanDimensionMText("45\\U+00B0")).toBe("45\u00B0");
+  });
+
+  it("converts special character codes (%%d -> deg, %%p -> plus/minus, %%c -> diameter)", () => {
+    expect(cleanDimensionMText("90%%d")).toBe("90\u00B0");
+    expect(cleanDimensionMText("%%p0.01")).toBe("\u00B10.01");
+    expect(cleanDimensionMText("%%c25")).toBe("\u230025");
+  });
+
+  it("restores escaped backslash, braces", () => {
+    expect(cleanDimensionMText("\\\\path")).toBe("\\path");
+    expect(cleanDimensionMText("\\{brace\\}")).toBe("{brace}");
+  });
+
+  it("handles combined formatting codes", () => {
+    expect(cleanDimensionMText("{\\fArial;\\H2.5;\\C1;25.40}")).toBe("25.40");
   });
 });

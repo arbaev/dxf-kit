@@ -73,6 +73,33 @@ export function importsOf(rel, text) {
   return found;
 }
 
+/** File of a relative or `@/` import; undefined when nothing matches. `src` is what `@/` stands for. */
+export function resolveImport(src, from, name) {
+  const clean = name.replace(/\?.*$/, "");
+  const base = clean.startsWith("@/")
+    ? `${src}/${clean.slice(2)}`
+    : path.posix.join(path.posix.dirname(from), clean);
+  return [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((p) => /\.\w+$/.test(p) && exists(p));
+}
+
+/** Import cycles of a `Map<file, files it imports>`: each is a chain that ends where it starts. */
+export function findCycles(graph) {
+  const cycles = [];
+  const done = new Set();
+  const chain = [];
+  const follow = (file) => {
+    const start = chain.indexOf(file);
+    if (start >= 0) return void cycles.push([...chain.slice(start), file]);
+    if (done.has(file)) return;
+    chain.push(file);
+    for (const next of graph.get(file) ?? []) follow(next);
+    chain.pop();
+    done.add(file);
+  };
+  for (const file of graph.keys()) follow(file);
+  return cycles;
+}
+
 /** `pkg/sub` -> `pkg`, `@scope/pkg/sub` -> `@scope/pkg`; null for relative and alias paths. */
 export function packageOf(specifier) {
   if (/^(\.|\/|@\/|node:)/.test(specifier)) return null;

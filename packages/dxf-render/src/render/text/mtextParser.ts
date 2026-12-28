@@ -68,6 +68,28 @@ export const replaceSpecialChars = (text: string, preserveTabs = false): string 
     .replace(/\x04/g, "^");
 
 /**
+ * Clean MTEXT formatting codes from dimension text (except \S for stacked fractions).
+ * Removes \A, \f, \c, \H, \P, {}, and processes Unicode escapes and special characters.
+ */
+export const cleanDimensionMText = (rawText: string): string => {
+  // Protect escaped backslashes and braces with placeholders before stripping formatting
+  let text = rawText.replace(/\\\\/g, "\x01").replace(/\\\{/g, "\x02").replace(/\\\}/g, "\x03");
+
+  text = text.replace(/\\[Aa]\d+;/g, "");
+  text = text.replace(/\\[fF][^;]*;/g, "");
+  text = text.replace(/\\[cC]\d+;/g, "");
+  text = text.replace(/\\[Hh][\d.]+;/g, "");
+  text = text.replace(/\\[WTQA][\d.+-]+;/gi, "");
+  text = text.replace(/\\[LOKlok]/g, "");
+  text = text.replace(/\\P/g, " ");
+  text = text.replace(/[{}]/g, "");
+  text = replaceSpecialChars(text); // also expands \U+XXXX
+  text = text.replace(/\x01/g, "\\").replace(/\x02/g, "{").replace(/\x03/g, "}");
+
+  return text;
+};
+
+/**
  * Parse TEXT entity content: replace special chars and detect %%u underline.
  * Returns cleaned text and whether the text has underline formatting.
  */

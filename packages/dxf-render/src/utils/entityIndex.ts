@@ -1,7 +1,6 @@
 import type { DxfData, DxfEntity, DxfBlock } from "@/types/dxf";
 import { isInsertEntity } from "@/types/dxf";
-import { parseMTextContent, getMTextLineText } from "@/render/text/mtextParser";
-import { cleanDimensionMText } from "@/render/dimensions";
+import { cleanDimensionMText, parseMTextContent, getMTextLineText } from "@/render/text/mtextParser";
 
 /**
  * Build a flat handle → DxfEntity map covering top-level entities,

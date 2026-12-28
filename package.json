@@ -11,8 +11,9 @@
     "preview": "pnpm --filter dxf-vuer-demo preview",
     "test": "pnpm -r --parallel run test",
     "test:watch": "pnpm -r --parallel run test -- --watch",
-    "check": "node --test scripts/checks/boundaries.test.mjs scripts/checks/language.test.mjs scripts/checks/wrapper-parity.test.mjs scripts/checks/demo-sync.test.mjs scripts/checks/camera-change.test.mjs scripts/checks/single-source.test.mjs scripts/checks/agent-docs.test.mjs",
+    "check": "node --test scripts/checks/boundaries.test.mjs scripts/checks/language.test.mjs scripts/checks/wrapper-parity.test.mjs scripts/checks/demo-sync.test.mjs scripts/checks/camera-change.test.mjs scripts/checks/single-source.test.mjs scripts/checks/agent-docs.test.mjs scripts/checks/corpus.test.mjs",
     "check:dist": "node --test scripts/checks/dist.test.mjs",
+    "corpus": "node scripts/corpus/run.mjs",
     "release:check": "node scripts/release/check-release.mjs"
   },
   "devDependencies": {

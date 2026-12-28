@@ -18,7 +18,6 @@ import {
   CIRCLE_SEGMENTS,
   MIN_ARC_SEGMENTS,
 } from "@/constants";
-import { replaceSpecialChars } from "./text/mtextParser";
 import type { GeometryCollector } from "./mergeCollectors";
 import { addDimensionTextToCollector, measureDimensionTextWidth } from "./text/vectorTextBuilder";
 import { type ArrowKind, classifyArrowBlock, isArrowShape, createArrowhead } from "./arrowheads";
@@ -834,28 +833,6 @@ export const formatArchitectural = (
     return sign + feet + "'";
   }
   return sign + feet + "'-" + (inchPart || "0\"");
-};
-
-/**
- * Clean MTEXT formatting codes from dimension text (except \S for stacked fractions).
- * Removes \A, \f, \c, \H, \P, {}, and processes Unicode escapes and special characters.
- */
-export const cleanDimensionMText = (rawText: string): string => {
-  // Protect escaped backslashes and braces with placeholders before stripping formatting
-  let text = rawText.replace(/\\\\/g, "\x01").replace(/\\\{/g, "\x02").replace(/\\\}/g, "\x03");
-
-  text = text.replace(/\\[Aa]\d+;/g, "");
-  text = text.replace(/\\[fF][^;]*;/g, "");
-  text = text.replace(/\\[cC]\d+;/g, "");
-  text = text.replace(/\\[Hh][\d.]+;/g, "");
-  text = text.replace(/\\[WTQA][\d.+-]+;/gi, "");
-  text = text.replace(/\\[LOKlok]/g, "");
-  text = text.replace(/\\P/g, " ");
-  text = text.replace(/[{}]/g, "");
-  text = replaceSpecialChars(text); // also expands \U+XXXX
-  text = text.replace(/\x01/g, "\\").replace(/\x02/g, "{").replace(/\x03/g, "}");
-
-  return text;
 };
 
 /**

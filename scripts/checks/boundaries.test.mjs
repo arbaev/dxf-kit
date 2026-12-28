@@ -2,8 +2,7 @@
 // frameworks, interaction logic is shared, wrappers never depend on each other.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
-import { walk, importsOf, packageOf, exists, readJson } from "./lib.mjs";
+import { PACKAGES, walk, importsOf, packageOf, resolveImport, findCycles, readJson } from "./lib.mjs";
 
 const FRAMEWORK = /^(vue|@vue\/.*|react|react-dom|lit|@lit\/.*|lit-html|lit-element)$/;
 const WRAPPERS = ["dxf-vuer", "dxf-react", "dxf-lit"];
@@ -36,13 +35,6 @@ test("dxf-render/parser never reaches three or opentype.js", () => {
   const src = "packages/dxf-render/src";
   const seen = new Set();
   const errors = [];
-  const resolve = (from, name) => {
-    const clean = name.replace(/\?.*$/, "");
-    const base = clean.startsWith("@/")
-      ? `${src}/${clean.slice(2)}`
-      : path.posix.join(path.posix.dirname(from), clean);
-    return [base, `${base}.ts`, `${base}/index.ts`].find((p) => /\.\w+$/.test(p) && exists(p));
-  };
   const follow = (file) => {
     if (seen.has(file)) return;
     seen.add(file);
@@ -51,7 +43,7 @@ test("dxf-render/parser never reaches three or opentype.js", () => {
       const dep = packageOf(name);
       if (dep) errors.push(`${file} imports ${dep}`);
       else {
-        const target = resolve(file, name);
+        const target = resolveImport(src, file, name);
         assert.ok(target, `${file}: cannot resolve ${name}`);
         if (target.endsWith(".ts")) follow(target);
       }
@@ -61,6 +53,24 @@ test("dxf-render/parser never reaches three or opentype.js", () => {
   assert.ok(seen.size > 20, "the walk covers the parser");
   assert.deepEqual(errors, []);
 });
+
+// Type-only imports are erased, so they may point back.
+for (const pkg of PACKAGES) {
+  test(`${pkg} has no import cycles`, () => {
+    const src = `packages/${pkg}/src`;
+    const graph = new Map();
+    for (const file of walk(src, [".ts", ".tsx", ".vue"])) {
+      const local = importsOf(file).filter(({ name, typeOnly }) => !typeOnly && !packageOf(name));
+      graph.set(file, local.map(({ name }) => {
+        const target = resolveImport(src, file, name);
+        assert.ok(target, `${file}: cannot resolve ${name}`);
+        return target;
+      }));
+    }
+    const cycles = findCycles(graph).map((cycle) => cycle.join(" -> "));
+    assert.deepEqual(cycles, [], "move what both files need into a third one, below them");
+  });
+}
 
 test("manifests: engine and frameworks are peers, dxf-interaction is a dependency", () => {
   for (const pkg of WRAPPERS) {
@@ -78,4 +88,7 @@ test("the check itself catches a violation", () => {
   assert.equal(boundaryErrors("dxf-render", "x.ts", 'import { ref } from "vue";').length, 1);
   assert.equal(boundaryErrors("dxf-render", "x.ts", 'type A = import("dxf-vuer").B;').length, 1);
   assert.equal(boundaryErrors("dxf-lit", "x.ts", 'export * from "dxf-render";').length, 0);
+  const shared = [["a", ["b", "c"]], ["b", ["c"]], ["c", []]];
+  assert.deepEqual(findCycles(new Map(shared)), []);
+  assert.deepEqual(findCycles(new Map([...shared, ["c", ["b"]]])), [["b", "c", "b"]]);
 });

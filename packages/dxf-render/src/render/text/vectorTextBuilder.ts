@@ -1,7 +1,6 @@
 import type { Font, Glyph } from "opentype.js";
 import { getTriangulatedGlyph, type GlyphData } from "./glyphCache";
-import type { MTextLine, MTextRun } from "./mtextParser";
-import { cleanDimensionMText } from "../dimensions";
+import { cleanDimensionMText, type MTextLine, type MTextRun } from "./mtextParser";
 import { classifyFont } from "./fontClassifier";
 
 /** DXF TEXT horizontal alignment (code 72) */
