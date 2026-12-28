@@ -197,7 +197,7 @@ The canvas follows the screen density (`devicePixelRatio`, capped at 2), also wh
 | `reset-view`           | —                      | Emitted when view is reset to fit                                                    |
 | `file-dropped`         | `string`               | File name when a file is dropped                                                     |
 | `entity-hover`         | `PickingEvent \| null` | Hover changed (only when `pickingEnabled`). `null` when the cursor leaves the entity |
-| `entity-click`         | `PickingEvent`         | Tap on an entity. Mousedown→up that moves more than 4px is treated as pan, not click |
+| `entity-click`         | `PickingEvent`         | Tap or left click on an entity. Mousedown→up that moves more than 4px is treated as pan, not click |
 | `entities-select`      | `PickingEvent[]`       | Final result of a rectangle drag (only when `rectangleSelection`). Empty array if the rect didn't cover anything |
 | `selection-start`      | `"window" \| "crossing"` | Fired when a rectangle drag passes the 4px threshold. Payload is the resolved mode |
 | `selection-end`        | —                      | Fired after `entities-select` or when the drag is cancelled (Esc) |

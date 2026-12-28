@@ -77,9 +77,9 @@ describe("createPickingController", () => {
       addEventListener: (type: string, fn: (e: unknown) => void) => listeners.set(type, fn),
       removeEventListener: (type: string) => listeners.delete(type),
       getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 100 }),
-      click(x: number, y: number) {
-        listeners.get("pointerdown")!({ clientX: x, clientY: y });
-        listeners.get("pointerup")!({ clientX: x, clientY: y });
+      click(x: number, y: number, button = 0) {
+        listeners.get("pointerdown")!({ clientX: x, clientY: y, button });
+        listeners.get("pointerup")!({ clientX: x, clientY: y, button });
       },
       move: (x: number, y: number) => listeners.get("pointermove")!({ clientX: x, clientY: y }),
       leave: () => listeners.get("pointerleave")!({}),
@@ -105,6 +105,9 @@ describe("createPickingController", () => {
       canvas.click(100, 53); // 3 px below the line
       expect(clicks.map((e) => e.handle)).toEqual(["1"]);
       canvas.click(100, 56); // 6 px below: outside the 8 px aperture
+      expect(clicks).toHaveLength(1);
+      canvas.click(100, 53, 1); // the middle and the right button do not select
+      canvas.click(100, 53, 2);
       expect(clicks).toHaveLength(1);
     }
   });

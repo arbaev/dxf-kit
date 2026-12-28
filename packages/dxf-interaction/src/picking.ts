@@ -172,7 +172,8 @@ export function createPickingController(): PickingController {
   };
 
   const handlePointerUp = (e: PointerEvent) => {
-    if (!enabled || !onClickCb) return;
+    // The other buttons pan the drawing and open the context menu
+    if (!enabled || !onClickCb || e.button !== 0) return;
     const dx = e.clientX - mouseDownX;
     const dy = e.clientY - mouseDownY;
     if (Math.hypot(dx, dy) > CLICK_DISTANCE_THRESHOLD_PX) return;

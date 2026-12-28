@@ -111,8 +111,8 @@ export function getEntitySnapPoints(
  * Iterates the picking index, culls entities by their world-space bbox
  * (expanded by `tolerance`, tested in 2D), resolves each surviving entity via
  * `entityIndex` and computes its snap points with the entry's `worldMatrix`.
- * Polylines with arc segments are also found by the centers of their arcs, which
- * may lie far outside the bbox.
+ * Arcs and polylines with arc segments are also found by the centers of the arcs,
+ * which may lie far outside the bbox.
  * The winner is the highest-priority candidate inside the tolerance, nearest
  * first on priority ties. Returns `null` when nothing is in range.
  *
@@ -144,7 +144,7 @@ export function findSnapPoint(
     if (visibleLayers && !visibleLayers.has(entry.layer)) continue;
 
     if (!isNear(worldPos, entry.bbox, tolerance)) {
-      const snapBox = getPolylineSnapBox(entry, entityIndex);
+      const snapBox = getArcSnapBox(entry, entityIndex);
       if (!snapBox || !isNear(worldPos, snapBox, tolerance)) continue;
     }
 
@@ -184,31 +184,31 @@ const isNear = (p: MeasurePoint, box: THREE.Box3, tolerance: number): boolean =>
   p.y <= box.max.y + tolerance;
 
 /** Snap boxes by entry: `findSnapPoint` runs over the whole drawing on every pointer move. */
-const polylineSnapBoxes = new WeakMap<PickingEntry, THREE.Box3 | null>();
+const arcSnapBoxes = new WeakMap<PickingEntry, THREE.Box3 | null>();
 
 /**
- * World box of all snap points of a polyline with arc segments. The centers of shallow
- * arcs are outside `entry.bbox`, which covers only what is drawn. Null for other entries.
+ * World box of all snap points of an ARC or a polyline with arc segments. The centers of
+ * shallow arcs are outside `entry.bbox`, which covers only what is drawn. Null for others.
  */
-function getPolylineSnapBox(
+function getArcSnapBox(
   entry: PickingEntry,
   entityIndex: Map<string, DxfEntity>,
 ): THREE.Box3 | null {
-  if (entry.type !== "LWPOLYLINE" && entry.type !== "POLYLINE") return null;
-  const cached = polylineSnapBoxes.get(entry);
+  if (entry.type !== "ARC" && entry.type !== "LWPOLYLINE" && entry.type !== "POLYLINE") return null;
+  const cached = arcSnapBoxes.get(entry);
   if (cached !== undefined) return cached;
 
   const entity = entityIndex.get(entry.handle);
-  if (!entity || !isPolylineEntity(entity)) return null;
+  if (!entity) return null;
   let box: THREE.Box3 | null = null;
-  if (entity.vertices.some((v) => v.bulge)) {
+  if (isArcEntity(entity) || (isPolylineEntity(entity) && entity.vertices.some((v) => v.bulge))) {
     box = new THREE.Box3();
     const p = new THREE.Vector3();
     for (const { point } of getEntitySnapPoints(entity, entry.worldMatrix ?? null)) {
       box.expandByPoint(p.set(point.x, point.y, point.z ?? 0));
     }
   }
-  polylineSnapBoxes.set(entry, box);
+  arcSnapBoxes.set(entry, box);
   return box;
 }
 

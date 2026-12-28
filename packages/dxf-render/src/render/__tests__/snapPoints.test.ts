@@ -433,6 +433,24 @@ describe("findSnapPoint", () => {
     });
   });
 
+  it("finds the center of a shallow ARC, far from the drawn line, inside blocks too", () => {
+    const rad = Math.PI / 180;
+    const arc = {
+      type: "ARC", handle: "ARC", layer: "0",
+      center: { x: 0, y: 0 }, radius: 100, startAngle: 80 * rad, endAngle: 100 * rad,
+    } as DxfArcEntity;
+    const find = (d: DxfData, x: number, y: number) =>
+      findSnapPoint(buildPickingIndex(d), buildEntityIndex(d), { x, y }, 0.5);
+    expect(find({ entities: [arc] }, 0.1, 0.1)).toMatchObject({ type: "center", handle: "ARC" });
+    expect(find({ entities: [arc] }, 0, 50)).toBeNull();
+
+    const d = {
+      entities: [{ type: "INSERT", handle: "I", layer: "0", name: "B", position: { x: 500, y: 0 }, xScale: -2, yScale: 2 }],
+      blocks: { B: { name: "B", entities: [arc] } },
+    } as unknown as DxfData;
+    expect(find(d, 500, 0)).toMatchObject({ type: "center", handle: "ARC" });
+  });
+
   it("ignores zero/negative tolerance", () => {
     expect(findSnapPoint(pickingIndex, entityIndex, { x: 0, y: 0 }, 0)).toBeNull();
     expect(findSnapPoint(pickingIndex, entityIndex, { x: 0, y: 0 }, -1)).toBeNull();
