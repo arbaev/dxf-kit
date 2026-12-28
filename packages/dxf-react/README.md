@@ -90,6 +90,8 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
   `showFileName`, `showCoordinates`, `showZoomLevel`, `showDebugInfo`, `showRulers`,
   `showLayerPanel`, `showPropertiesPanel`, `showMeasureButton` / `…AreaButton` / `…AngleButton`
 - **Behavior:** `autoFit`, `allowDrop`, `darkTheme`, `keyboardNavigation`, `antialiasing`.
+  `autoFit={false}` keeps the current view when the next drawing is loaded, e.g. a new version
+  of the same file; the first drawing is always fitted.
   The canvas follows the screen density (`devicePixelRatio`, capped at 2)
 - **Interaction:** `pickingEnabled`, `highlightOnHover`, `highlightAssociated`, `highlightColor`,
   `selectionColor` (outline of the entity shown in the properties panel),

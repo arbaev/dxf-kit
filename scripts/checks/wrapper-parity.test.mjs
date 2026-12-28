@@ -11,16 +11,12 @@ const LIT = "packages/dxf-lit/src/dxf-viewer.ts";
 const ONLY_SOME = {
   props: {
     classes: "dxf-lit is styled through ::part()",
-    autoFit: "declared in dxf-vuer and dxf-react but never read, see UNUSED_PROPS",
   },
   methods: {
     toggleFullscreen: "dxf-lit has no toolbar slot scope",
     retry: "dxf-lit has no error slot scope",
   },
 };
-
-/** Known dead props: documented, but no code reads them. Remove from here once they work. */
-const UNUSED_PROPS = new Set(["autoFit"]);
 
 const literal = (node) => {
   if (!node) return undefined;
@@ -152,7 +148,7 @@ test("the same methods in every wrapper", () => {
 
 test("the same defaults in every wrapper", () => {
   // dxf-lit reflects the mode to an attribute, so it always has a value
-  const allowed = new Set(["measureMode", "classes", ...UNUSED_PROPS]);
+  const allowed = new Set(["measureMode", "classes"]);
   const unset = new Set([undefined, "null", '""']);
   const errors = [];
   for (const [name, value] of apis.vue.props) {
@@ -178,7 +174,7 @@ test("every declared prop is read somewhere", () => {
       .replace(/^export interface DXFViewerProps [\s\S]*?^}/m, "")
       .replace(/^\s*@property\(.*$/gm, "");
     for (const name of props.keys()) {
-      if (!UNUSED_PROPS.has(name) && !new RegExp(`\\b${name}\\b`).test(text)) errors.push(`${file}: ${name}`);
+      if (!new RegExp(`\\b${name}\\b`).test(text)) errors.push(`${file}: ${name}`);
     }
   }
   assert.deepEqual(errors, []);

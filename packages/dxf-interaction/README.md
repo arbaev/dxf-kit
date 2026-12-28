@@ -62,7 +62,7 @@ npm install dxf-interaction dxf-render three
 | `createRectangleSelectionController` | Window/crossing drag selection |
 | `createMinimapController` | Overview map: when to take the picture, the frame of the current view, click and drag |
 
-Pure helpers (`screenToWorldPoint`, `worldPerPixel`, `resolveSelectionMode`,
+Pure helpers (`screenToWorldPoint`, `worldPerPixel`, `moveViewOrigin`, `resolveSelectionMode`,
 `formatMeasureValue`, …) and all related types are re-exported too.
 
 ## License

@@ -164,6 +164,8 @@ Read-only state getters: `loadingPhase`, `loadingProgress`, `errorMessage`,
 `show-measure-area-button`, `show-measure-angle-button`, `picking-enabled`,
 `rectangle-selection`, `measure-mode`, `ruler-units`, `layout`, `show-layout-tabs`, `show-minimap`, `minimap-auto-hide`, `allow-drop`,
 `keyboard-navigation`, `highlight-color`,
+`auto-fit` (on by default; `"false"` keeps the current view when the next drawing is loaded, e.g. a
+new version of the same file, while the first one is always fitted),
 `selection-color` (outline of the entity shown in the properties panel),
 `highlight-width` (width of all outlines in CSS pixels, default 3), `measure-color`, and `*-position`
 overlay placement attributes.

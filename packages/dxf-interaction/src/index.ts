@@ -27,5 +27,8 @@ export * from "./highlight";
 // Overview map: view frame + click/drag navigation
 export * from "./minimap";
 
+// Keeping the view when a new version of the drawing is loaded
+export * from "./viewOrigin";
+
 // Shared display-unit types
 export * from "./types";

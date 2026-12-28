@@ -15,6 +15,7 @@ import {
   SCENE_BG_COLOR_DARK,
 } from "dxf-render";
 import type { DxfData, MaterialCacheStore, PickingIndexOptions, WorldRect } from "dxf-render";
+import { moveViewOrigin } from "dxf-interaction";
 import type { ThreeJSOptions, ThreeSceneController } from "./three-scene";
 
 export interface DebugInfo {
@@ -50,6 +51,8 @@ interface RendererState {
   drawing: LoadedDrawing | null;
   /** The tab on screen: what "reset view" fits the camera to. */
   currentView: DrawingView | null;
+  /** The camera shows a place in the model: the next drawing may keep it. */
+  modelInView: boolean;
   currentMaterials: MaterialCacheStore | null;
   originOffset: THREE.Vector3;
   abortController: AbortController | null;
@@ -74,7 +77,16 @@ export interface DXFRendererController {
   initThreeJS: (container: HTMLDivElement, options?: ThreeJSOptions) => void;
   parseDXF: (dxfText: string) => DxfData;
   parseDXFAsync: (dxfText: string) => Promise<DxfData>;
-  displayDXF: (dxf: DxfData, darkTheme?: boolean, fontUrl?: string) => Promise<string[] | undefined>;
+  /**
+   * Show a drawing instead of the current one. With `autoFit` false the camera stays where it
+   * was, in drawing coordinates; the first drawing and one opened after a sheet are fitted.
+   */
+  displayDXF: (
+    dxf: DxfData,
+    darkTheme?: boolean,
+    fontUrl?: string,
+    autoFit?: boolean,
+  ) => Promise<string[] | undefined>;
   displayLayout: (layoutName: string, fontUrl?: string) => Promise<boolean>;
   handleResize: (container: HTMLDivElement) => void;
   resetView: () => void;
@@ -116,6 +128,7 @@ export function createDXFRendererController(
     currentDXFGroup: null,
     drawing: null,
     currentView: null,
+    modelInView: false,
     currentMaterials: null,
     originOffset: new THREE.Vector3(),
     abortController: null,
@@ -238,8 +251,17 @@ export function createDXFRendererController(
     three.saveOrbitState();
   };
 
-  /** Put a tab into the scene instead of the current one and fit the camera to it. */
-  const showView = (view: DrawingView) => {
+  /** Leave the camera where it was in the previous drawing, `from` being its origin offset. */
+  const keepView = (view: DrawingView, camera: THREE.OrthographicCamera, from: THREE.Vector3) => {
+    moveViewOrigin(camera, three.getControls()?.target, from, view.originOffset);
+    // 100% is still the zoom that fits the whole drawing; render() counts the percentage
+    const fitted = camera.clone();
+    fitCameraToBox(view.box, fitted);
+    state.baseZoom = fitted.zoom;
+  };
+
+  /** Put a tab into the scene instead of the current one; the camera is fitted to it or kept. */
+  const showView = (view: DrawingView, fit = true) => {
     const scene = three.getScene();
     const camera = three.getCamera();
     if (!scene) return;
@@ -247,9 +269,14 @@ export function createDXFRendererController(
     scene.add(view.group);
     state.currentDXFGroup = view.group;
     state.currentView = view;
+    const previousOffset = state.originOffset.clone();
     state.originOffset.copy(view.originOffset);
 
-    if (camera) fitView(view, camera);
+    if (camera) {
+      if (fit || !state.modelInView) fitView(view, camera);
+      else keepView(view, camera, previousOffset);
+    }
+    state.modelInView = view === state.drawing?.modelView;
     setters.setViewBox(view.box);
 
     notifyCameraChange();
@@ -272,6 +299,7 @@ export function createDXFRendererController(
     dxf: DxfData,
     darkTheme?: boolean,
     fontUrl?: string,
+    autoFit = true,
   ): Promise<string[] | undefined> => {
     const scene = three.getScene();
     const renderer = three.getRenderer();
@@ -342,7 +370,7 @@ export function createDXFRendererController(
 
     const modelView: DrawingView = { group: result.group, originOffset, box };
     state.drawing = { dxf, model: result, modelView, sheets: new Map(), font };
-    showView(modelView);
+    showView(modelView, autoFit);
 
     if (result.warnings) {
       console.warn("Warnings during DXF processing:", result.warnings);
@@ -488,6 +516,7 @@ export function createDXFRendererController(
     three.cleanup(null);
     // Reset all mutable state
     state.currentMaterials = null;
+    state.modelInView = false;
     state.originOffset = new THREE.Vector3();
     state.abortController = null;
     if (state.fpsIdleTimer) {

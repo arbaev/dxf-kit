@@ -188,6 +188,8 @@ export class DxfViewerElement extends LitElement {
   @property({ converter: booleanConverter, attribute: "show-layer-panel" }) showLayerPanel = true;
 
   // --- Behavior ------------------------------------------------------------
+  /** Fit the camera to every loaded drawing; when false, the next one keeps the current view. */
+  @property({ converter: booleanConverter, attribute: "auto-fit" }) autoFit = true;
   @property({ converter: booleanConverter, attribute: "allow-drop" }) allowDrop = false;
   @property({ converter: booleanConverter, attribute: "keyboard-navigation" }) keyboardNavigation = true;
 
@@ -721,6 +723,7 @@ export class DxfViewerElement extends LitElement {
         dxf,
         this.darkTheme,
         this.fontUrl || undefined,
+        this.autoFit,
       );
       await this._finishLoading(dxf, unsupported);
     } catch (error) {
@@ -746,6 +749,7 @@ export class DxfViewerElement extends LitElement {
         data,
         this.darkTheme,
         this.fontUrl || undefined,
+        this.autoFit,
       );
       await this._finishLoading(data, unsupported);
     } catch (error) {

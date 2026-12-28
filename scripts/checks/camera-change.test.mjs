@@ -10,11 +10,11 @@ const RENDERERS = [
   "packages/dxf-react/src/hooks/useDXFRenderer.ts",
   "packages/dxf-lit/src/render/dxf-renderer.ts",
 ];
-const MOVES = /\bfitView\(|\bfitCameraToBox\(|\bcamera\.(position\.(set|copy|add|sub)\w*\(|zoom\s*=|(left|right|top|bottom)\s*=)/;
+const MOVES = /\b(fitView|keepView|moveViewOrigin|fitCameraToBox)\(|\bcamera\.(position\.(set|copy|add|sub)\w*\(|zoom\s*=|(left|right|top|bottom)\s*=)/;
 /** controls.reset(), unlike controls.update(), always sends "change". */
 const NOTIFIES = /notifyCameraChange\(\)|resetOrbitControls\(\)/;
-/** Moves the camera for its callers, which notify themselves. */
-const HELPERS = new Set(["fitView"]);
+/** Move the camera for their callers, which notify themselves. */
+const HELPERS = new Set(["fitView", "keepView"]);
 
 export function silentMoves(file, text = read(file)) {
   const errors = [];

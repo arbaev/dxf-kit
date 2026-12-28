@@ -140,7 +140,10 @@ export interface DXFViewerProps {
   url?: string;
   /** Custom font URL for text rendering. */
   fontUrl?: string;
-  /** Fit the drawing to the viewport after load (default true). */
+  /**
+   * Fit the camera to every loaded drawing (default true). When false, the next drawing keeps
+   * the current view; the first one is always fitted.
+   */
   autoFit?: boolean;
   /** Dark theme (default false). */
   darkTheme?: boolean;
@@ -1172,6 +1175,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
           dxf,
           propsRef.current.darkTheme,
           propsRef.current.fontUrl || undefined,
+          propsRef.current.autoFit ?? true,
         );
         await finishLoading(dxf, unsupported);
       } catch (error) {
@@ -1206,6 +1210,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
           data,
           propsRef.current.darkTheme,
           propsRef.current.fontUrl || undefined,
+          propsRef.current.autoFit ?? true,
         );
         await finishLoading(data, unsupported);
       } catch (error) {

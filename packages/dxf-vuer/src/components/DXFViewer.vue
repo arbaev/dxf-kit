@@ -1308,7 +1308,7 @@ const loadDXFFromText = async (dxfText: string) => {
     loadedDxfRef.value = dxf;
 
     loadingPhase.value = "rendering";
-    const unsupportedEntities = await displayDXF(dxf, props.darkTheme, props.fontUrl);
+    const unsupportedEntities = await displayDXF(dxf, props.darkTheme, props.fontUrl, props.autoFit);
     await finishLoading(dxf, unsupportedEntities);
   } catch (error) {
     handleLoadError(error, texts.value.loadFailed);
@@ -1327,7 +1327,7 @@ const loadDXFFromData = async (dxfData: DxfData) => {
   loadingPhase.value = "rendering";
   loadedDxfRef.value = dxfData;
   try {
-    const unsupportedEntities = await displayDXF(dxfData, props.darkTheme, props.fontUrl);
+    const unsupportedEntities = await displayDXF(dxfData, props.darkTheme, props.fontUrl, props.autoFit);
     await finishLoading(dxfData, unsupportedEntities);
   } catch (error) {
     handleLoadError(error, texts.value.displayFailed);
