@@ -798,12 +798,12 @@ While a measurement tool is active and `snapToGeometry` is `true` (the default),
 | Snap | Marker | Where |
 | ---- | ------ | ----- |
 | endpoint | □ square | ends of lines, arcs, polyline/MLINE/leader segments, SOLID/3DFACE corners, spline ends |
-| midpoint | △ triangle | midpoint of straight segments and arcs |
-| center | ○ circle | center of circles, arcs, ellipses |
-| quadrant | ◇ diamond | the 0/90/180/270° points of circles, arcs, ellipses |
+| midpoint | △ triangle | midpoint of straight segments and arcs, polyline arc segments included |
+| center | ○ circle | center of circles, arcs, polyline arc segments, ellipses |
+| quadrant | ◇ diamond | the 0/90/180/270° points of circles, arcs, polyline arc segments, ellipses |
 | node | ✕ cross | `POINT` entities |
 
-Snapping engages only during measurement, so it never interferes with picking or panning. It reuses the picking index when `pickingEnabled` is on, otherwise it builds a lightweight index lazily the first time you enter a measurement mode — so it works even without picking. Set `:snap-to-geometry="false"` to place points exactly under the cursor. The marker is tinted with `measureColor`. (Entity-intersection snaps and polyline bulge-arc midpoints are not yet supported.)
+Snapping engages only during measurement, so it never interferes with picking or panning. It reuses the picking index when `pickingEnabled` is on, otherwise it builds a lightweight index lazily the first time you enter a measurement mode — so it works even without picking. Set `:snap-to-geometry="false"` to place points exactly under the cursor. The marker is tinted with `measureColor`. (Entity-intersection snaps are not yet supported.)
 
 ### Interaction with pan / zoom
 

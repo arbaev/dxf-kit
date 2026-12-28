@@ -193,26 +193,32 @@ export const createLine = (
   return new THREE.Line(geometry, material);
 };
 
+export interface BulgeArc {
+  centerX: number;
+  centerY: number;
+  radius: number;
+  startAngle: number;
+  /** Signed: positive is counter-clockwise, negative is clockwise. */
+  sweepAngle: number;
+}
+
 /**
- * Create an arc from two points with a bulge coefficient.
+ * The circular arc of a polyline segment with a bulge coefficient.
  * bulge = tan(angle/4), where angle is the central arc angle.
+ * Null when the segment is drawn straight: no bulge or coinciding ends.
  */
-export const createBulgeArc = (
-  p1: THREE.Vector3,
-  p2: THREE.Vector3,
+export const getBulgeArc = (
+  p1: { x: number; y: number },
+  p2: { x: number; y: number },
   bulge: number,
-): THREE.Vector3[] => {
-  if (Math.abs(bulge) < EPSILON) {
-    return [p1, p2];
-  }
+): BulgeArc | null => {
+  if (Math.abs(bulge) < EPSILON) return null;
 
   const dx = p2.x - p1.x;
   const dy = p2.y - p1.y;
   const chordLength = Math.sqrt(dx * dx + dy * dy);
 
-  if (chordLength < EPSILON) {
-    return [p1, p2];
-  }
+  if (chordLength < EPSILON) return null;
 
   // Central angle: bulge = tan(theta/4) => theta = 4 * atan(bulge)
   const theta = 4 * Math.atan(bulge);
@@ -255,6 +261,19 @@ export const createBulgeArc = (
     sweepAngle -= 2 * Math.PI;
   }
 
+  return { centerX, centerY, radius: Math.abs(radius), startAngle, sweepAngle };
+};
+
+/** Create the points of an arc from two points with a bulge coefficient. */
+export const createBulgeArc = (
+  p1: THREE.Vector3,
+  p2: THREE.Vector3,
+  bulge: number,
+): THREE.Vector3[] => {
+  const arc = getBulgeArc(p1, p2, bulge);
+  if (!arc) return [p1, p2];
+  const { centerX, centerY, radius, startAngle, sweepAngle } = arc;
+
   const segments = Math.max(
     MIN_ARC_SEGMENTS,
     Math.floor((Math.abs(sweepAngle) * CIRCLE_SEGMENTS) / (2 * Math.PI)),
@@ -265,8 +284,8 @@ export const createBulgeArc = (
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
     const currentAngle = startAngle + sweepAngle * t;
-    const x = centerX + Math.abs(radius) * Math.cos(currentAngle);
-    const y = centerY + Math.abs(radius) * Math.sin(currentAngle);
+    const x = centerX + radius * Math.cos(currentAngle);
+    const y = centerY + radius * Math.sin(currentAngle);
     points.push(new THREE.Vector3(x, y, 0));
   }
 

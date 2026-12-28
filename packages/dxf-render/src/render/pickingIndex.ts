@@ -32,7 +32,7 @@ import {
 import { getVisibleViewports } from "@/utils/layouts";
 import { getFrozenLayerNames, getViewportMatrix, getViewportRect } from "./viewportTransform";
 import { buildOcsMatrix } from "@/utils/ocsTransform";
-import { degreesToRadians, type TextLayoutContext } from "./primitives";
+import { degreesToRadians, getBulgeArc, type TextLayoutContext } from "./primitives";
 import { createTextContext, measureTextEntity, type TextCorners } from "./text/textBounds";
 
 const MAX_RECURSION_DEPTH = 10;
@@ -410,7 +410,7 @@ function computeLocalBBox(entity: DxfEntity): THREE.Box3 | null {
   }
 
   if (isPolylineEntity(entity)) {
-    return boxFromVertices(entity.vertices);
+    return polylineBBox(entity.vertices, entity.shape === true);
   }
 
   if (isSplineEntity(entity)) {
@@ -483,6 +483,27 @@ function boxFromVertices(vertices: ReadonlyArray<DxfVertex>): THREE.Box3 | null 
   const box = new THREE.Box3();
   for (const v of vertices) {
     box.expandByPoint(new THREE.Vector3(v.x, v.y, v.z ?? 0));
+  }
+  return box;
+}
+
+/** Box of the drawn polyline: its vertices and the arcs that bulge out between them. */
+function polylineBBox(vertices: ReadonlyArray<DxfVertex>, closed: boolean): THREE.Box3 | null {
+  const box = boxFromVertices(vertices);
+  if (!box) return null;
+  const segmentCount = closed ? vertices.length : vertices.length - 1;
+  for (let i = 0; i < segmentCount; i++) {
+    const a = vertices[i];
+    const arc = a.bulge ? getBulgeArc(a, vertices[(i + 1) % vertices.length], a.bulge) : null;
+    if (!arc) continue;
+    const { centerX, centerY, radius, startAngle } = arc;
+    const endAngle = startAngle + arc.sweepAngle;
+    box.union(arcBBox(
+      { x: centerX, y: centerY, z: a.z },
+      radius,
+      Math.min(startAngle, endAngle),
+      Math.max(startAngle, endAngle),
+    ));
   }
   return box;
 }

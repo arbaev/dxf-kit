@@ -117,7 +117,7 @@ describe("getEntitySnapPoints", () => {
     expect(hasPoint(pts, "quadrant", 0, -2)).toBe(true); // minor −
   });
 
-  it("POLYLINE → vertex endpoints + straight-segment midpoints; bulge segment has no midpoint", () => {
+  it("POLYLINE → vertex endpoints, straight-segment midpoints and arc-segment snaps", () => {
     const pl: DxfPolylineEntity = {
       type: "LWPOLYLINE",
       vertices: [
@@ -132,9 +132,69 @@ describe("getEntitySnapPoints", () => {
     expect(hasPoint(pts, "endpoint", 10, 10)).toBe(true);
     // straight segment 0→1 midpoint
     expect(hasPoint(pts, "midpoint", 5, 0)).toBe(true);
-    // bulge segment 1→2 contributes no midpoint
-    expect(hasPoint(pts, "midpoint", 10, 5)).toBe(false);
-    expect(pts.filter((p) => p.type === "midpoint")).toHaveLength(1);
+    // bulge segment 1→2 is a half circle to the right of the chord
+    expect(hasPoint(pts, "midpoint", 15, 5)).toBe(true);
+    expect(hasPoint(pts, "center", 10, 5)).toBe(true);
+    expect(hasPoint(pts, "quadrant", 15, 5)).toBe(true);
+    // the arc ends at the 90° and 270° points: those are endpoints only
+    expect(pts).toHaveLength(7);
+  });
+
+  describe("polyline arc segments", () => {
+    const segment = (bulge: number, extra: object = {}): DxfPolylineEntity => ({
+      type: "LWPOLYLINE",
+      vertices: [{ x: 10, y: 0, bulge }, { x: 0, y: 10 }],
+      ...extra,
+    });
+    const tan = (degrees: number) => Math.tan((degrees * Math.PI) / 180 / 4);
+    const xy = (pts: ReturnType<typeof getEntitySnapPoints>) =>
+      pts
+        .map((p) => `${p.type} ${(p.point.x + 0).toFixed(6)} ${(p.point.y + 0).toFixed(6)}`)
+        .map((s) => s.replace(/-(0\.0+)(?=\s|$)/g, "$1"))
+        .sort();
+
+    it.each([
+      ["counter-clockwise quarter", 90, { x: 0, y: 0 }, 0, Math.PI / 2],
+      ["clockwise quarter", -90, { x: 10, y: 10 }, Math.PI, (3 * Math.PI) / 2],
+      ["counter-clockwise, over a half", 270, { x: 10, y: 10 }, (3 * Math.PI) / 2, Math.PI],
+      ["clockwise, over a half", -270, { x: 0, y: 0 }, Math.PI / 2, 0],
+    ])("gives the same points as an ARC: %s", (_, degrees, center, startAngle, endAngle) => {
+      const arc: DxfArcEntity = { type: "ARC", center, radius: 10, startAngle, endAngle };
+      const expected = xy(getEntitySnapPoints(arc, null));
+      expect(xy(getEntitySnapPoints(segment(tan(degrees)), null))).toEqual(expected);
+      expect(xy(getEntitySnapPoints(segment(tan(degrees), { type: "POLYLINE" }), null))).toEqual(expected);
+    });
+
+    it("finds the arc of the closing segment, and only when closed", () => {
+      const vertices = [{ x: 0, y: 0 }, { x: 10, y: 0, bulge: 1 }];
+      const open = getEntitySnapPoints({ type: "LWPOLYLINE", vertices } as DxfPolylineEntity, null);
+      expect(open.some((p) => p.type === "center")).toBe(false);
+      const closed = getEntitySnapPoints(
+        { type: "LWPOLYLINE", vertices, shape: true } as DxfPolylineEntity,
+        null,
+      );
+      expect(hasPoint(closed, "midpoint", 5, 5)).toBe(true);
+      expect(hasPoint(closed, "center", 5, 0)).toBe(true);
+    });
+
+    it("keeps the elevation", () => {
+      const pl = {
+        type: "POLYLINE",
+        vertices: [{ x: 0, y: 0, z: 7, bulge: 1 }, { x: 10, y: 0, z: 7 }],
+      } as DxfPolylineEntity;
+      expect(getEntitySnapPoints(pl, null).every((p) => p.point.z === 7)).toBe(true);
+    });
+
+    it("treats segments that are drawn straight as straight", () => {
+      const flat = getEntitySnapPoints(segment(1e-6), null);
+      expect(hasPoint(flat, "midpoint", 5, 5)).toBe(true);
+      expect(flat).toHaveLength(3);
+      const degenerate = getEntitySnapPoints(
+        { type: "LWPOLYLINE", vertices: [{ x: 1, y: 1, bulge: 1 }, { x: 1, y: 1 }] } as DxfPolylineEntity,
+        null,
+      );
+      expect(degenerate.every((p) => p.point.x === 1 && p.point.y === 1)).toBe(true);
+    });
   });
 
   it("POLYLINE closed → adds closing-segment midpoint", () => {
@@ -315,6 +375,62 @@ describe("findSnapPoint", () => {
     expect(r).not.toBeNull();
     expect(r!.type).toBe("endpoint");
     expect(r!.point.x).toBeCloseTo(104);
+  });
+
+  describe("polyline arc segments", () => {
+    const find = (d: DxfData, x: number, y: number) =>
+      findSnapPoint(buildPickingIndex(d), buildEntityIndex(d), { x, y }, 0.5);
+    const polyline = (bulge: number, extra: object = {}) =>
+      ({
+        type: "LWPOLYLINE",
+        handle: "P",
+        layer: "0",
+        vertices: [{ x: 0, y: 0, bulge }, { x: 10, y: 0 }],
+        ...extra,
+      }) as DxfPolylineEntity;
+
+    it("finds the middle of an arc that bulges out of the vertices' box", () => {
+      const r = find({ entities: [polyline(1)] }, 5.1, -5.1);
+      expect(r).toMatchObject({ type: "midpoint", handle: "P" });
+      expect(r!.point.x).toBeCloseTo(5);
+      expect(r!.point.y).toBeCloseTo(-5);
+    });
+
+    it("finds a quadrant away from the middle", () => {
+      // A 270° arc from (0, 0) to (10, 0): center (5, -5), radius 5√2
+      const r = find({ entities: [polyline(Math.tan((270 * Math.PI) / 180 / 4))] }, 5 + 5 * Math.SQRT2, -5);
+      expect(r).toMatchObject({ type: "quadrant" });
+    });
+
+    it("finds the center of a shallow arc, far from the drawn line", () => {
+      const d: DxfData = { entities: [polyline(0.1)] };
+      // h = chord / 2 · (1 − b²) / 2b
+      const r = find(d, 5, 24.75);
+      expect(r).toMatchObject({ type: "center" });
+      expect(r!.point.y).toBeCloseTo(24.75);
+      expect(find(d, 5, 12)).toBeNull();
+    });
+
+    it("finds them inside rotated, scaled and mirrored blocks", () => {
+      const d = {
+        entities: [
+          { type: "INSERT", handle: "I1", layer: "0", name: "B", position: { x: 100, y: 0 }, rotation: 90, xScale: 2, yScale: 2 },
+          { type: "INSERT", handle: "I2", layer: "0", name: "B", position: { x: 300, y: 0 }, xScale: -1 },
+        ],
+        blocks: { B: { name: "B", entities: [polyline(0.1)] } },
+      } as unknown as DxfData;
+      // (x, y) → (100 − 2y, 2x); the arc middle is at y = −0.5
+      expect(find(d, 101, 10)).toMatchObject({ type: "midpoint", handle: "P" });
+      expect(find(d, 50.5, 10)).toMatchObject({ type: "center", handle: "P" });
+      expect(find(d, 295, -0.5)).toMatchObject({ type: "midpoint", handle: "P" });
+      expect(find(d, 295, 24.75)).toMatchObject({ type: "center", handle: "P" });
+    });
+
+    it("honors the extrusion direction", () => {
+      const d: DxfData = { entities: [polyline(1, { extrusionDirection: { x: 0, y: 0, z: -1 } })] };
+      expect(find(d, -5, -5)).toMatchObject({ type: "midpoint" });
+      expect(find(d, -5, 0)).toMatchObject({ type: "center" });
+    });
   });
 
   it("ignores zero/negative tolerance", () => {

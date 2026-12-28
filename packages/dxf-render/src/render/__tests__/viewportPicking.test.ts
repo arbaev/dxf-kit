@@ -90,6 +90,22 @@ describe("picking the model through viewports", () => {
     expect(findSnapPoint(index, entities, { x: 200, y: 50, z: 0 }, 0.5)).toBeNull();
   });
 
+  it("snaps to a polyline arc when the viewport shows nothing else of the polyline", () => {
+    // Ends at x = 0 and 400 in the model, middle at (200, -200): only the middle is in view
+    const arc = {
+      type: "LWPOLYLINE",
+      handle: "ARC",
+      layer: "0",
+      vertices: [{ x: 0, y: 0, bulge: 1 }, { x: 400, y: 0 }],
+    };
+    const sheet = getLayoutData(
+      { entities: [arc, viewport("A", 100, { viewCenter: { x: 200, y: -200 } })] } as unknown as DxfData,
+      "Layout1",
+    )!;
+    const snap = findSnapPoint(buildPickingIndex(sheet), buildEntityIndex(sheet), { x: 100.1, y: 50, z: 0 }, 0.5);
+    expect(snap).toMatchObject({ handle: "ARC", type: "midpoint" });
+  });
+
   it("does not add the model to the model tab itself", () => {
     const index = buildPickingIndex({ entities: [line("M1", "0", 0, 0, 1, 1)] } as unknown as DxfData);
     expect(index.entries.map((e) => e.id)).toEqual(["M1"]);

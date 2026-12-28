@@ -63,7 +63,8 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "node ../../scripts/release/guard-publish.mjs"
   },
   "peerDependencies": {
     "three": ">=0.160.0"

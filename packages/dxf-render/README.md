@@ -18,7 +18,7 @@ Framework-agnostic **AutoCAD DXF parser and Three.js/WebGL renderer** for the br
 - **Accurate rendering** — linetype patterns, OCS transforms, hatch patterns, proper color resolution
 - **Picking & associations** — bbox-based raycast index plus DXF-driven entity links (LEADER↔TEXT, INSERT+ATTRIB, MLEADER, DIMENSION, ACAD_GROUP)
 - **Two entry points** — full renderer or parser-only (zero deps, works in Node.js)
-- **Battle-tested** — 1509 tests covering parser, renderer, and utilities
+- **Battle-tested** — 1546 tests covering parser, renderer, and utilities
 - **Modern stack** — TypeScript native, ES modules, tree-shakeable, Vite-built
 - **Framework-agnostic** — works with React, Svelte, Angular, vanilla JS, or any framework
 
@@ -177,7 +177,7 @@ Names are matched case-insensitively, with an optional leading underscore. Unkno
 | Geometry merging          | ✅                          | ✅           | —          | ❌        |
 | Dark theme                | ✅ instant switch           | bg only      | —          | ❌        |
 | TypeScript                | ✅ native                   | .d.ts        | ✅         | ❌        |
-| Tests                     | 1509 tests                  | 0            | ✅         | 0         |
+| Tests                     | 1546 tests                  | 0            | ✅         | 0         |
 | Web Worker parsing        | ✅                          | ✅           | ❌         | ❌        |
 | Parser-only entry         | ✅ zero deps                | ❌           | ✅         | ❌        |
 | Framework                 | agnostic                    | agnostic     | —          | agnostic  |
@@ -402,7 +402,7 @@ if (snap) {
 }
 ```
 
-`findSnapPoint` bbox-culls `pickingIndex.entries` (2D, expanded by `tolerance`), resolves each surviving entity through `entityIndex`, computes its snap points with the entry's `worldMatrix`, and returns the best candidate within tolerance. INSERT aggregate entries are skipped (their children are separate entries), so block instances snap through their own transform.
+`findSnapPoint` bbox-culls `pickingIndex.entries` (2D, expanded by `tolerance`), resolves each surviving entity through `entityIndex`, computes its snap points with the entry's `worldMatrix`, and returns the best candidate within tolerance. A polyline with arc segments is also considered away from its bbox, near the centers of its arcs. INSERT aggregate entries are skipped (their children are separate entries), so block instances snap through their own transform.
 
 When several candidates fall inside the aperture, priority decides (matching AutoCAD running-osnap), and the nearest breaks ties:
 
@@ -415,9 +415,9 @@ Per-entity coverage of `getEntitySnapPoints`:
 | Snap       | Entities                                                                                                                                                |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `endpoint` | LINE, POLYLINE/LWPOLYLINE & MLINE & LEADER & MULTILEADER vertices, ARC/ELLIPSE arc ends, SOLID/3DFACE corners, SPLINE first/last fit (or control) point |
-| `midpoint` | LINE, straight POLYLINE/MLINE/LEADER/MULTILEADER segments, ARC arc-midpoint                                                                             |
-| `center`   | CIRCLE, ARC, ELLIPSE                                                                                                                                    |
-| `quadrant` | CIRCLE (0/90/180/270°), ARC (only cardinals within the sweep), ELLIPSE (axis tips within the sweep)                                                     |
+| `midpoint` | LINE, straight POLYLINE/MLINE/LEADER/MULTILEADER segments, middle of ARC and POLYLINE arc (bulge) segments                                              |
+| `center`   | CIRCLE, ARC, ELLIPSE, POLYLINE arc segments                                                                                                             |
+| `quadrant` | CIRCLE (0/90/180/270°), ARC and POLYLINE arc segments (only cardinals within the sweep), ELLIPSE (axis tips within the sweep)                           |
 | `node`     | POINT                                                                                                                                                   |
 
 Notes:
@@ -426,7 +426,7 @@ Notes:
 - Proximity is measured in the **XY plane** (the cursor's unprojected world point carries no meaningful z), so entities drawn at a non-zero z still snap; the returned `point` keeps the geometry's true z.
 - `tolerance` is in world units. Consumers driven by a screen cursor should convert a pixel aperture to world units (constant for an orthographic camera) — `dxf-vuer`'s `useSnap` does this and also draws the marker glyph.
 - `findSnapPoint` returns `null` for a non-positive / non-finite `tolerance`.
-- **Not yet handled:** polyline bulge-segment midpoints and entity-intersection snaps (crossings between two entities).
+- **Not yet handled:** entity-intersection snaps (crossings between two entities).
 
 ### Rectangle selection
 

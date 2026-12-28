@@ -15,15 +15,16 @@ import {
   isMLeaderEntity,
 } from "@/types/dxf";
 import type { MeasurePoint } from "@/utils/measurements";
-import type { PickingIndex } from "./pickingIndex";
+import type { PickingEntry, PickingIndex } from "./pickingIndex";
+import { getBulgeArc } from "./primitives";
 
 /**
  * Object-snap point kinds, mirroring the classic CAD "object snap" set.
  *
  * - `endpoint` — segment / arc / polyline endpoints, corner vertices
  * - `midpoint` — midpoint of a straight segment or an arc
- * - `center`   — center of a circle / arc / ellipse
- * - `quadrant` — the 0/90/180/270° points of a circle/arc/ellipse
+ * - `center`   — center of a circle / arc / ellipse / polyline arc segment
+ * - `quadrant` — the 0/90/180/270° points of a circle/arc/ellipse/polyline arc segment
  * - `node`     — a POINT entity
  *
  * `intersection` (crossings between two entities) is intentionally not part of
@@ -110,6 +111,8 @@ export function getEntitySnapPoints(
  * Iterates the picking index, culls entities by their world-space bbox
  * (expanded by `tolerance`, tested in 2D), resolves each surviving entity via
  * `entityIndex` and computes its snap points with the entry's `worldMatrix`.
+ * Polylines with arc segments are also found by the centers of their arcs, which
+ * may lie far outside the bbox.
  * The winner is the highest-priority candidate inside the tolerance, nearest
  * first on priority ties. Returns `null` when nothing is in range.
  *
@@ -140,9 +143,10 @@ export function findSnapPoint(
     // Honor layer visibility: entries on hidden/frozen layers don't snap.
     if (visibleLayers && !visibleLayers.has(entry.layer)) continue;
 
-    const b = entry.bbox;
-    if (worldPos.x < b.min.x - tolerance || worldPos.x > b.max.x + tolerance) continue;
-    if (worldPos.y < b.min.y - tolerance || worldPos.y > b.max.y + tolerance) continue;
+    if (!isNear(worldPos, entry.bbox, tolerance)) {
+      const snapBox = getPolylineSnapBox(entry, entityIndex);
+      if (!snapBox || !isNear(worldPos, snapBox, tolerance)) continue;
+    }
 
     const entity = entityIndex.get(entry.handle);
     if (!entity) continue;
@@ -171,6 +175,41 @@ export function findSnapPoint(
   }
 
   return best;
+}
+
+const isNear = (p: MeasurePoint, box: THREE.Box3, tolerance: number): boolean =>
+  p.x >= box.min.x - tolerance &&
+  p.x <= box.max.x + tolerance &&
+  p.y >= box.min.y - tolerance &&
+  p.y <= box.max.y + tolerance;
+
+/** Snap boxes by entry: `findSnapPoint` runs over the whole drawing on every pointer move. */
+const polylineSnapBoxes = new WeakMap<PickingEntry, THREE.Box3 | null>();
+
+/**
+ * World box of all snap points of a polyline with arc segments. The centers of shallow
+ * arcs are outside `entry.bbox`, which covers only what is drawn. Null for other entries.
+ */
+function getPolylineSnapBox(
+  entry: PickingEntry,
+  entityIndex: Map<string, DxfEntity>,
+): THREE.Box3 | null {
+  if (entry.type !== "LWPOLYLINE" && entry.type !== "POLYLINE") return null;
+  const cached = polylineSnapBoxes.get(entry);
+  if (cached !== undefined) return cached;
+
+  const entity = entityIndex.get(entry.handle);
+  if (!entity || !isPolylineEntity(entity)) return null;
+  let box: THREE.Box3 | null = null;
+  if (entity.vertices.some((v) => v.bulge)) {
+    box = new THREE.Box3();
+    const p = new THREE.Vector3();
+    for (const { point } of getEntitySnapPoints(entity, entry.worldMatrix ?? null)) {
+      box.expandByPoint(p.set(point.x, point.y, point.z ?? 0));
+    }
+  }
+  polylineSnapBoxes.set(entry, box);
+  return box;
 }
 
 const isInside = (p: DxfVertex, box: THREE.Box3): boolean =>
@@ -275,12 +314,11 @@ function midpoint(a: DxfVertex, b: DxfVertex): SnapPoint {
 }
 
 /**
- * Endpoint snaps for every vertex plus midpoint snaps for every *straight*
- * segment. Bulge (arc) segments contribute their endpoints but no midpoint in
- * this version — the true arc midpoint needs bulge math and is deferred.
+ * Endpoint snaps for every vertex plus, per segment, the midpoint of a straight one
+ * or the center, midpoint and crossed quadrants of an arc (bulge) one.
  */
 function polylineSnapPoints(
-  vertices: ReadonlyArray<DxfVertex & { bulge?: number }>,
+  vertices: ReadonlyArray<DxfVertex>,
   closed: boolean,
 ): SnapPoint[] {
   const n = vertices.length;
@@ -292,8 +330,17 @@ function polylineSnapPoints(
   for (let i = 0; i < lastSeg; i++) {
     const a = vertices[i];
     const b = vertices[(i + 1) % n];
-    const bulge = a.bulge ?? 0;
-    if (bulge === 0) out.push(midpoint(a, b));
+    const arc = a.bulge ? getBulgeArc(a, b, a.bulge) : null;
+    if (!arc) {
+      out.push(midpoint(a, b));
+      continue;
+    }
+    const c = { x: arc.centerX, y: arc.centerY, z: a.z };
+    const start = normalizeRad(Math.min(arc.startAngle, arc.startAngle + arc.sweepAngle));
+    out.push(
+      center(c),
+      ...arcInnerPoints(c, arc.radius, start, Math.abs(arc.sweepAngle), BULGE_ANGLE_TOLERANCE),
+    );
   }
   return out;
 }
@@ -310,6 +357,12 @@ function circleQuadrants(c: DxfVertex, r: number): SnapPoint[] {
 
 const TAU = Math.PI * 2;
 
+/**
+ * Angles of a bulge arc are computed from its ends, so an arc that ends exactly at a
+ * quadrant may seem to cross it by a rounding error. Radians.
+ */
+const BULGE_ANGLE_TOLERANCE = 1e-6;
+
 function arcSnapPoints(
   c: DxfVertex,
   r: number,
@@ -321,16 +374,33 @@ function arcSnapPoints(
   const end = normalizeRad(endRad);
   const sweep = start === end ? TAU : (end - start + TAU) % TAU;
 
-  const out: SnapPoint[] = [center(c)];
-  // Endpoints of the arc.
-  out.push(endpoint(pointOnCircle(c, r, start, z)));
-  out.push(endpoint(pointOnCircle(c, r, end, z)));
-  // Midpoint along the arc.
-  out.push({ type: "midpoint", point: ptOnCircle(c, r, start + sweep / 2, z) });
+  return [
+    center(c),
+    endpoint(pointOnCircle(c, r, start, z)),
+    endpoint(pointOnCircle(c, r, end, z)),
+    ...arcInnerPoints(c, r, start, sweep),
+  ];
+}
+
+/**
+ * Midpoint and crossed quadrants of a counter-clockwise arc. `start` is in [0, 2π);
+ * quadrants within `angleTolerance` of an end are left out.
+ */
+function arcInnerPoints(
+  c: DxfVertex,
+  r: number,
+  start: number,
+  sweep: number,
+  angleTolerance = 0,
+): SnapPoint[] {
+  const z = c.z ?? 0;
+  const out: SnapPoint[] = [
+    { type: "midpoint", point: ptOnCircle(c, r, start + sweep / 2, z) },
+  ];
   // Cardinal points that the arc actually crosses become quadrant snaps.
   for (const cardinal of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
     const offset = (cardinal - start + TAU) % TAU;
-    if (offset > 0 && offset < sweep) {
+    if (offset > angleTolerance && offset < sweep - angleTolerance) {
       out.push({ type: "quadrant", point: ptOnCircle(c, r, cardinal, z) });
     }
   }

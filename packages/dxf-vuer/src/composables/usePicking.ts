@@ -18,7 +18,7 @@ export function usePicking() {
 
   const attach: PickingController["attach"] = (canvasEl, cameraRef, callbacks) =>
     controller.attach(canvasEl, cameraRef, {
-      onClick: callbacks.onClick,
+      ...callbacks,
       onHover: (e) => {
         hovered.value = e;
         callbacks.onHover?.(e);

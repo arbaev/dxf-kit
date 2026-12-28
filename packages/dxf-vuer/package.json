@@ -62,7 +62,8 @@
   ],
   "scripts": {
     "build": "vue-tsc -p tsconfig.build.json && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "node ../../scripts/release/guard-publish.mjs"
   },
   "dependencies": {
     "dxf-interaction": "workspace:^"
