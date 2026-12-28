@@ -52,8 +52,9 @@ import {
   type MeasureResult,
   type AreaMeasureResult,
   type AngleMeasureResult,
+  type ViewerMessages,
 } from "dxf-interaction";
-import { resolveMessages, type ViewerMessages } from "./utils/messages";
+import { resolveMessages } from "./utils/messages";
 import {
   computeMeasureLabel,
   computeAreaLabel,

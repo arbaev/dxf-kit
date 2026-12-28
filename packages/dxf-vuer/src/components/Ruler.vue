@@ -12,7 +12,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, watch, toRaw } from "vue";
 import type * as THREE from "three";
-import { niceTickStep, formatTickLabel } from "../utils/niceTickStep";
+import { niceTickStep, formatTickLabel } from "dxf-interaction";
 
 interface ControlsLike {
   addEventListener: (type: string, listener: () => void) => void;

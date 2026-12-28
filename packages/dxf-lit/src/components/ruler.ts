@@ -1,7 +1,7 @@
 import { LitElement, html, css, type PropertyValues } from "lit";
 import { property, query } from "lit/decorators.js";
 import type * as THREE from "three";
-import { niceTickStep, formatTickLabel } from "../utils/niceTickStep";
+import { niceTickStep, formatTickLabel } from "dxf-interaction";
 
 interface ControlsLike {
   addEventListener: (type: string, listener: () => void) => void;

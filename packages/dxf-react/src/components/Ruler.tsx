@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type * as THREE from "three";
-import { niceTickStep, formatTickLabel } from "../utils/niceTickStep";
+import { niceTickStep, formatTickLabel } from "dxf-interaction";
 import { cx } from "../utils/classNames";
 import "./Ruler.css";
 

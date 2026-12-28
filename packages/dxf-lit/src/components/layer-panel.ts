@@ -5,7 +5,8 @@ import { styleMap } from "lit/directives/style-map.js";
 import { groupLayersByPrefix } from "dxf-render";
 import type { GroupLayersByPrefixOptions, LayerGroup } from "dxf-render";
 import type { LayerState } from "../controllers/layers";
-import { formatMessage, resolveMessages, type ViewerMessages } from "../utils/messages";
+import { formatMessage, type ViewerMessages } from "dxf-interaction";
+import { resolveMessages } from "../utils/messages";
 
 const eyeIcon = svg`
   <svg class="dxfk-layer-icon-eye" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

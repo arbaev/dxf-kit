@@ -2,9 +2,8 @@ import { LitElement, html, css, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
-import type { PickingEvent } from "dxf-interaction";
-import { getEntityProperties } from "../utils/entityProperties";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
+import { getEntityProperties, type PickingEvent, type ViewerMessages } from "dxf-interaction";
+import { resolveMessages } from "../utils/messages";
 
 /**
  * `<dxf-properties-panel>` — read-only entity property listing. Internal

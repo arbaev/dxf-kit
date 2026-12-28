@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "../utils/classNames";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
+import { resolveMessages, type ViewerMessages } from "dxf-interaction";
 import "./ViewerToolbar.css";
 
 export interface ViewerToolbarProps {

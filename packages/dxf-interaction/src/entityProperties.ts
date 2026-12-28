@@ -1,10 +1,8 @@
 /**
- * Pure entity → property-section model for the PropertiesPanel UI component.
+ * Pure entity → property-section model for the properties panel of the viewers.
  *
- * Lives in dxf-vuer because it's a presentation concern (the same DxfEntity
- * shapes can be rendered very differently in a panel vs. a tooltip vs. an
- * export). Keeping it out of dxf-render avoids inflating the framework-agnostic
- * core with view-specific formatting logic.
+ * A presentation concern (the same DxfEntity can be shown very differently in a
+ * panel, a tooltip or an export), so it stays out of dxf-render.
  *
  * Read-only: this module does NOT mutate or extend the entity in any way.
  */

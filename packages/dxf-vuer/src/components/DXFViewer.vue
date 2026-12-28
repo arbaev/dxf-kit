@@ -433,7 +433,7 @@ import { useMeasureLabels } from "../composables/useMeasureLabels";
 import { useCursorCoordinates } from "../composables/useCursorCoordinates";
 import { useDragAndDrop } from "../composables/useDragAndDrop";
 import { useFullscreen } from "../composables/useFullscreen";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
+import { resolveMessages, type ViewerMessages } from "dxf-interaction";
 import type {
   OverlayPosition,
   ViewerClasses,

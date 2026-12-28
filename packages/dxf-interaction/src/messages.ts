@@ -143,11 +143,14 @@ export const DEFAULT_MESSAGES: Readonly<ViewerMessages> = {
   propertyLabels: {},
 };
 
-/** Fill the gaps of a partial translation with the English defaults. */
-export function resolveMessages(messages?: Partial<ViewerMessages> | null): ViewerMessages {
-  if (!messages) return DEFAULT_MESSAGES;
+/** Fill the gaps of a partial translation with the English defaults, or with a viewer's own ones. */
+export function resolveMessages(
+  messages?: Partial<ViewerMessages> | null,
+  defaults: Readonly<ViewerMessages> = DEFAULT_MESSAGES,
+): ViewerMessages {
+  if (!messages) return defaults;
   const given = Object.entries(messages).filter(([, text]) => text != null);
-  return { ...DEFAULT_MESSAGES, ...Object.fromEntries(given) };
+  return { ...defaults, ...Object.fromEntries(given) };
 }
 
 /** Put values into the `{placeholders}` of a message. */

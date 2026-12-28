@@ -3,7 +3,7 @@ import { groupLayersByPrefix } from "dxf-render";
 import type { GroupLayersByPrefixOptions, LayerGroup } from "dxf-render";
 import type { LayerState } from "../hooks/useLayers";
 import { cx } from "../utils/classNames";
-import { formatMessage, resolveMessages, type ViewerMessages } from "../utils/messages";
+import { formatMessage, resolveMessages, type ViewerMessages } from "dxf-interaction";
 import "./LayerPanel.css";
 
 export interface LayerPanelProps {

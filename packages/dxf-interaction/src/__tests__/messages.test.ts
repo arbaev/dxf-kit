@@ -13,6 +13,12 @@ describe("resolveMessages", () => {
     const texts = resolveMessages({ layers: "Ebenen", showAll: undefined });
     expect(texts).toEqual({ ...DEFAULT_MESSAGES, layers: "Ebenen" });
   });
+
+  it("takes the defaults of a viewer", () => {
+    const own = { ...DEFAULT_MESSAGES, dropFile: "Drop it" };
+    expect(resolveMessages(null, own)).toBe(own);
+    expect(resolveMessages({ layers: "Ebenen" }, own)).toEqual({ ...own, layers: "Ebenen" });
+  });
 });
 
 describe("formatMessage", () => {

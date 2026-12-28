@@ -30,5 +30,11 @@ export * from "./minimap";
 // Keeping the view when a new version of the drawing is loaded
 export * from "./viewOrigin";
 
+// Texts of the built-in UI, the listing of the properties panel, ruler ticks, tab strips
+export * from "./messages";
+export * from "./entityProperties";
+export * from "./niceTickStep";
+export * from "./tabStrip";
+
 // Shared display-unit types
 export * from "./types";

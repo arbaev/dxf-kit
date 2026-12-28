@@ -1,8 +1,8 @@
-// dxf-vuer, dxf-react and dxf-lit are 1:1 ports. Props, defaults, events, methods and the
-// copied utilities must match; every deliberate difference is listed here with its reason.
+// dxf-vuer, dxf-react and dxf-lit are 1:1 ports. Props, defaults, events and methods must match,
+// every deliberate difference is listed here with its reason; whole files are not copied.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { read, parse, visit, ts } from "./lib.mjs";
+import { read, parse, visit, ts, walk } from "./lib.mjs";
 
 const VUE = "packages/dxf-vuer/src/components/DXFViewer.vue";
 const REACT = "packages/dxf-react/src/components/DXFViewer.tsx";
@@ -213,25 +213,22 @@ test("the viewers listen to the same picking callbacks", () => {
   assert.deepEqual(pickingCallbacks(LIT), vue);
 });
 
-const COPIES = {
-  "utils/messages.ts": ["vuer", "react", "lit"],
-  "utils/tabStrip.ts": ["vuer", "react", "lit"],
-  "utils/niceTickStep.ts": ["vuer", "react", "lit"],
-  "utils/entityProperties.ts": ["vuer", "react", "lit"],
-};
-
-/** Copies differ in the package name only; dxf-lit also has two default texts of its own. */
-export const normalizeCopy = (text) =>
-  text
-    .replace(/dxf-(vuer|react|lit)\b/g, "dxf-wrapper")
-    .replace(/^( {2}(?:dropFile|notAvailable): )".*",$/gm, '$1"…",');
-
-for (const [file, wrappers] of Object.entries(COPIES)) {
-  test(`${file} is the same in every wrapper`, () => {
-    const [first, ...rest] = wrappers.map((w) => normalizeCopy(read(`packages/dxf-${w}/src/${file}`)));
-    for (const other of rest) assert.equal(other, first);
-  });
+/** Files that several wrappers have with the same text, package names aside. */
+export function copiedFiles(files, readFile = read) {
+  const seen = new Map();
+  for (const file of files) {
+    const text = readFile(file).replace(/dxf-(vuer|react|lit)\b/g, "dxf-wrapper").trim();
+    seen.set(text, [...(seen.get(text) ?? []), file]);
+  }
+  return [...seen.values()].filter((same) => same.length > 1).map((same) => same.join(" = "));
 }
+
+test("no file is copied between wrappers", () => {
+  const files = ["vuer", "react", "lit"]
+    .flatMap((w) => walk(`packages/dxf-${w}/src`, [".ts", ".tsx", ".vue", ".css"]))
+    .filter((file) => !file.endsWith(".d.ts"));
+  assert.deepEqual(copiedFiles(files), [], "code without a framework belongs to dxf-interaction");
+});
 
 test("the check itself catches a violation", () => {
   assert.equal(eventKey("update:hiddenLayers"), eventKey("onHiddenLayersChange"));
@@ -244,4 +241,5 @@ test("the check itself catches a violation", () => {
     ),
     ["lost", "onLost"],
   );
+  assert.deepEqual(copiedFiles(["a", "b", "c"], (f) => ({ a: "// dxf-vuer", b: "// dxf-lit", c: "" })[f]), ["a = b"]);
 });

@@ -67,11 +67,11 @@ export {
   getEntityProperties,
   type PropertyRow,
   type PropertySection,
-} from "./utils/entityProperties";
+} from "dxf-interaction";
 export {
   DEFAULT_MESSAGES,
   type ViewerMessages,
-} from "./utils/messages";
+} from "dxf-interaction";
 
 // Re-export everything from dxf-render (backward compatibility)
 export * from "dxf-render";

@@ -3,12 +3,13 @@ import type * as THREE from "three";
 import {
   createMinimapController,
   getMinimapSize,
+  resolveMessages,
   type MinimapController,
   type MinimapOptions,
   type MinimapState,
+  type ViewerMessages,
 } from "dxf-interaction";
 import { cx } from "../utils/classNames";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
 import "./MiniMap.css";
 
 export interface MiniMapProps {

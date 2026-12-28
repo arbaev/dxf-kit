@@ -62,6 +62,15 @@ npm install dxf-interaction dxf-render three
 | `createRectangleSelectionController` | Window/crossing drag selection |
 | `createMinimapController` | Overview map: when to take the picture, the frame of the current view, click and drag |
 
+What the built-in UI of every viewer needs is here as well, without markup or state:
+
+| Export | Responsibility |
+| --- | --- |
+| `DEFAULT_MESSAGES`, `resolveMessages`, `formatMessage` | English texts of the UI (`ViewerMessages`), filling the gaps of a translation, placeholders |
+| `getEntityProperties` | Sections and rows of the properties panel for an entity |
+| `niceTickStep`, `formatTickLabel` | Step and labels of ruler ticks |
+| `scrollStripByWheel`, `revealTab` | Horizontal scrolling of the sheet tabs |
+
 Pure helpers (`screenToWorldPoint`, `worldPerPixel`, `moveViewOrigin`, `resolveSelectionMode`,
 `formatMeasureValue`, …) and all related types are re-exported too.
 

@@ -19,11 +19,9 @@ export {
   getEntityProperties,
   type PropertyRow,
   type PropertySection,
-} from "./utils/entityProperties";
-export {
-  DEFAULT_MESSAGES,
   type ViewerMessages,
-} from "./utils/messages";
+} from "dxf-interaction";
+export { DEFAULT_MESSAGES } from "./utils/messages";
 export type {
   OverlayPosition,
   MeasureMode,

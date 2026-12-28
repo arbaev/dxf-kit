@@ -1,8 +1,7 @@
 /**
  * "Nice" tick-step calculation and tick-label formatting for rulers.
  *
- * Pure UI math — lives in dxf-react because rulers are a viewer-layer concern,
- * not a DXF-parsing or scene-rendering concern.
+ * Pure UI math of the viewers: neither DXF parsing nor scene rendering, so not in dxf-render.
  */
 
 /**

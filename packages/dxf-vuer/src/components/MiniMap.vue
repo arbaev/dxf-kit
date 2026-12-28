@@ -33,10 +33,11 @@ import type { WorldRect } from "dxf-render";
 import {
   createMinimapController,
   getMinimapSize,
+  resolveMessages,
   type MinimapOptions,
   type MinimapState,
+  type ViewerMessages,
 } from "dxf-interaction";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
 
 const props = defineProps<{
   camera: THREE.OrthographicCamera;

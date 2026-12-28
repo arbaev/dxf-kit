@@ -69,7 +69,7 @@ import type {
   AngleUnits,
 } from "../types";
 import { cx } from "../utils/classNames";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
+import { resolveMessages, type ViewerMessages } from "dxf-interaction";
 import "./DXFViewer.css";
 
 type LoadingPhase = "" | "fetching" | "parsing" | "rendering";
