@@ -31,19 +31,8 @@ test("declarations have no relative imports", () => {
   assert.deepEqual(errors, []);
 });
 
-test("a nodenext consumer gets real types from every entry", () => {
-  const files = new Map(
-    ENTRIES.map(({ pkg, name }, i) => {
-      const sample = SAMPLE[name];
-      assert.ok(sample, `add a sample export for ${name}`);
-      // `0 extends 1 & T` is true only for `any`
-      return [
-        abs(`packages/${pkg}/__consumer${i}.mts`),
-        `import { ${sample} as sample } from "${name}";\n` +
-          "export const isAny: 0 extends 1 & typeof sample ? true : false = false;\n",
-      ];
-    }),
-  );
+/** Type errors of a nodenext consumer; `files` maps absolute paths to sources that are not on disk. */
+function consumerErrors(files) {
   const options = {
     module: ts.ModuleKind.NodeNext,
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
@@ -65,7 +54,32 @@ test("a nodenext consumer gets real types from every entry", () => {
     const source = program.getSourceFile(f);
     return [...program.getSyntacticDiagnostics(source), ...program.getSemanticDiagnostics(source)];
   });
-  assert.deepEqual(errors.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")), []);
+  return errors.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
+}
+
+test("a nodenext consumer gets real types from every entry", () => {
+  const files = new Map(
+    ENTRIES.map(({ pkg, name }, i) => {
+      const sample = SAMPLE[name];
+      assert.ok(sample, `add a sample export for ${name}`);
+      // `0 extends 1 & T` is true only for `any`
+      return [
+        abs(`packages/${pkg}/__consumer${i}.mts`),
+        `import { ${sample} as sample } from "${name}";\n` +
+          "export const isAny: 0 extends 1 & typeof sample ? true : false = false;\n",
+      ];
+    }),
+  );
+  assert.deepEqual(consumerErrors(files), []);
+});
+
+test("dxf-lit types its tags for querySelector", () => {
+  const source =
+    'import type { DxfViewerElement } from "dxf-lit";\n' +
+    'const viewer = document.querySelector("dxf-viewer");\n' +
+    "type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;\n" +
+    "export const isTyped: Same<typeof viewer, DxfViewerElement | null> = true;\n";
+  assert.deepEqual(consumerErrors(new Map([[abs("packages/dxf-lit/__consumer.mts"), source]])), []);
 });
 
 test("the parser entry of the build does not load three", () => {
