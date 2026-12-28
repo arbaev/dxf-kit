@@ -35,6 +35,21 @@ export interface PickingEvent {
   association?: EntityAssociation;
 }
 
+/** The entity whose context menu was asked for, and the pointer position to open the menu at. */
+export interface EntityContextMenuEvent extends PickingEvent {
+  /** As in a DOM `MouseEvent`: CSS pixels from the left edge of the browser window */
+  clientX: number;
+  /** As in a DOM `MouseEvent`: CSS pixels from the top edge of the browser window */
+  clientY: number;
+}
+
+export interface PickingCallbacks {
+  onHover?: (e: PickingEvent | null) => void;
+  onClick?: (e: PickingEvent) => void;
+  /** A right click, not a right-button drag, whenever the system sends `contextmenu` */
+  onContextMenu?: (e: EntityContextMenuEvent) => void;
+}
+
 /** Hover throttle: at most one raycast per frame */
 const HOVER_THROTTLE_MS = 16;
 
@@ -50,7 +65,7 @@ export interface PickingController {
   attach: (
     canvasEl: HTMLCanvasElement,
     cameraRef: THREE.Camera,
-    callbacks: { onHover?: (e: PickingEvent | null) => void; onClick?: (e: PickingEvent) => void },
+    callbacks: PickingCallbacks,
   ) => void;
   detach: () => void;
   setEnabled: (value: boolean) => void;
@@ -83,6 +98,7 @@ export function createPickingController(): PickingController {
   let camera: THREE.Camera | null = null;
   let onHoverCb: ((e: PickingEvent | null) => void) | null = null;
   let onClickCb: ((e: PickingEvent) => void) | null = null;
+  let onContextMenuCb: ((e: EntityContextMenuEvent) => void) | null = null;
   // Set of layer names currently visible. `null` = no filtering (pick anything).
   let visibleLayers: Set<string> | null = null;
 
@@ -92,6 +108,10 @@ export function createPickingController(): PickingController {
   let hoverTimer: ReturnType<typeof setTimeout> | null = null;
   let mouseDownX = 0;
   let mouseDownY = 0;
+  let dragged = false;
+  // The menu opens on the later of two events: the release and `contextmenu`. Windows sends
+  // `contextmenu` after the release, macOS and Linux on the press, before a drag can be told.
+  let menuWaitsFor: "both" | "release" | "contextmenu" = "both";
   let enabled = false;
 
   const installPickingData = (
@@ -143,7 +163,12 @@ export function createPickingController(): PickingController {
     hoverTimer = null;
   };
 
+  const isDrag = (e: MouseEvent): boolean =>
+    Math.hypot(e.clientX - mouseDownX, e.clientY - mouseDownY) > CLICK_DISTANCE_THRESHOLD_PX;
+
   const handlePointerMove = (e: PointerEvent) => {
+    // Remembered: a drag may end where it began
+    if (isDrag(e)) dragged = true;
     cancelPendingHover();
     if (!enabled) return;
     const { clientX, clientY } = e;
@@ -169,16 +194,33 @@ export function createPickingController(): PickingController {
     if (!enabled) return;
     mouseDownX = e.clientX;
     mouseDownY = e.clientY;
+    dragged = false;
+    menuWaitsFor = "both";
   };
 
   const handlePointerUp = (e: PointerEvent) => {
+    if (!enabled) return;
+    // Any button: Ctrl+click on macOS is a press of the left one
+    if (menuWaitsFor === "release") return openContextMenu(e);
+    if (e.button === 2) menuWaitsFor = "contextmenu";
     // The other buttons pan the drawing and open the context menu
-    if (!enabled || !onClickCb || e.button !== 0) return;
-    const dx = e.clientX - mouseDownX;
-    const dy = e.clientY - mouseDownY;
-    if (Math.hypot(dx, dy) > CLICK_DISTANCE_THRESHOLD_PX) return;
+    if (!onClickCb || e.button !== 0 || isDrag(e)) return;
     const event = pickAtClientXY(e.clientX, e.clientY);
     if (event) onClickCb(event);
+  };
+
+  const handleContextMenu = (e: MouseEvent) => {
+    if (!enabled) return;
+    if (menuWaitsFor === "contextmenu") openContextMenu(e);
+    else menuWaitsFor = "release";
+  };
+
+  const openContextMenu = (e: MouseEvent): void => {
+    menuWaitsFor = "both";
+    if (!onContextMenuCb || dragged || isDrag(e)) return;
+    const { clientX, clientY } = e;
+    const event = pickAtClientXY(clientX, clientY);
+    if (event) onContextMenuCb({ ...event, clientX, clientY });
   };
 
   const handlePointerLeave = () => {
@@ -206,20 +248,19 @@ export function createPickingController(): PickingController {
   const attach = (
     canvasEl: HTMLCanvasElement,
     cameraRef: THREE.Camera,
-    callbacks: {
-      onHover?: (e: PickingEvent | null) => void;
-      onClick?: (e: PickingEvent) => void;
-    },
+    callbacks: PickingCallbacks,
   ) => {
     canvas = canvasEl;
     camera = cameraRef;
     onHoverCb = callbacks.onHover ?? null;
     onClickCb = callbacks.onClick ?? null;
+    onContextMenuCb = callbacks.onContextMenu ?? null;
     enabled = true;
     canvas.addEventListener("pointermove", handlePointerMove);
     canvas.addEventListener("pointerdown", handlePointerDown);
     canvas.addEventListener("pointerup", handlePointerUp);
     canvas.addEventListener("pointerleave", handlePointerLeave);
+    canvas.addEventListener("contextmenu", handleContextMenu);
   };
 
   const detach = () => {
@@ -230,11 +271,13 @@ export function createPickingController(): PickingController {
       canvas.removeEventListener("pointerdown", handlePointerDown);
       canvas.removeEventListener("pointerup", handlePointerUp);
       canvas.removeEventListener("pointerleave", handlePointerLeave);
+      canvas.removeEventListener("contextmenu", handleContextMenu);
     }
     canvas = null;
     camera = null;
     onHoverCb = null;
     onClickCb = null;
+    onContextMenuCb = null;
   };
 
   const setEnabled = (value: boolean) => {

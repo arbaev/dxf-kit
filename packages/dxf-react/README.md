@@ -116,10 +116,34 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
 ### Events (callback props)
 
 `onDxfLoaded`, `onDxfData`, `onError`, `onUnsupportedEntities`, `onResetView`,
-`onFileDropped`, `onEntityHover`, `onEntityClick`, `onEntitiesSelect`,
+`onFileDropped`, `onEntityHover`, `onEntityClick`, `onEntityContextMenu`, `onEntitiesSelect`,
 `onSelectionStart`, `onSelectionEnd`, `onLayerHover`, `onHiddenLayersChange`,
 `onMeasureModeChange`, `onMeasure`, `onMeasureArea`, `onMeasureAngle`, `onMeasureCancel`,
 `onLayoutsLoaded` (`DxfLayoutInfo[]`, the model first), `onLayoutChange`.
+
+`onEntityContextMenu` is for a menu of your own: it tells which entity was right-clicked and where
+(`EntityContextMenuEvent`: the fields of `PickingEvent` plus `clientX` / `clientY`, the pointer position in
+the browser window). Needs `pickingEnabled`.
+
+```tsx
+const [menu, setMenu] = useState<EntityContextMenuEvent | null>(null);
+
+<div
+  style={{ display: "flex", flexDirection: "column", height: 600 }}
+  onPointerDown={() => setMenu(null)}
+>
+  <DXFViewer dxfData={dxfData} pickingEnabled onEntityContextMenu={setMenu} />
+</div>
+{menu && (
+  <div style={{ position: "fixed", left: menu.clientX, top: menu.clientY }}>
+    <button onClick={() => hideLayer(menu.layer)}>Hide layer {menu.layer}</button>
+  </div>
+)}
+```
+
+It comes when the button is released, on every system, and only if the pointer has not moved more than 4px in
+between: the right button also pans the drawing. Ctrl+click on macOS counts as a right click and does not fire
+`onEntityClick`. A right click neither selects the entity nor fires over an empty place.
 
 ### Render-props (custom UI)
 

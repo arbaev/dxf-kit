@@ -1,11 +1,12 @@
 import { shallowRef } from "vue";
 import {
   createPickingController,
+  type EntityContextMenuEvent,
   type PickingController,
   type PickingEvent,
 } from "dxf-interaction";
 
-export type { PickingEvent };
+export type { EntityContextMenuEvent, PickingEvent };
 
 /**
  * Vue binding for the picking controller. The raycasting lives in

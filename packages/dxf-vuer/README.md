@@ -198,6 +198,7 @@ The canvas follows the screen density (`devicePixelRatio`, capped at 2), also wh
 | `file-dropped`         | `string`               | File name when a file is dropped                                                     |
 | `entity-hover`         | `PickingEvent \| null` | Hover changed (only when `pickingEnabled`). `null` when the cursor leaves the entity |
 | `entity-click`         | `PickingEvent`         | Tap or left click on an entity. Mousedown→up that moves more than 4px is treated as pan, not click |
+| `entity-contextmenu`   | `EntityContextMenuEvent` | Right click on an entity (only when `pickingEnabled`), not a right-button drag. `PickingEvent` plus `clientX` / `clientY`, see [Context menu](#context-menu) |
 | `entities-select`      | `PickingEvent[]`       | Final result of a rectangle drag (only when `rectangleSelection`). Empty array if the rect didn't cover anything |
 | `selection-start`      | `"window" \| "crossing"` | Fired when a rectangle drag passes the 4px threshold. Payload is the resolved mode |
 | `selection-end`        | —                      | Fired after `entities-select` or when the drag is cancelled (Esc) |
@@ -282,6 +283,42 @@ interface PickingEvent {
   association?: EntityAssociation; // see below
 }
 ```
+
+### Context menu
+
+The viewer has no menu of its own. `entity-contextmenu` tells which entity was right-clicked and where to open yours: it carries the fields of `PickingEvent` plus `clientX` / `clientY`, the pointer position in the browser window.
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue";
+import { DXFViewer, type DxfData, type EntityContextMenuEvent } from "dxf-vuer";
+
+defineProps<{ dxfData: DxfData }>();
+const menu = ref<EntityContextMenuEvent | null>(null);
+const hiddenLayers = ref<string[]>([]);
+
+function hideLayer(layer: string) {
+  hiddenLayers.value = [...hiddenLayers.value, layer];
+  menu.value = null;
+}
+</script>
+
+<template>
+  <div style="display: flex; flex-direction: column; height: 600px" @pointerdown="menu = null">
+    <DXFViewer
+      v-model:hidden-layers="hiddenLayers"
+      :dxf-data="dxfData"
+      picking-enabled
+      @entity-contextmenu="menu = $event"
+    />
+  </div>
+  <div v-if="menu" :style="{ position: 'fixed', left: `${menu.clientX}px`, top: `${menu.clientY}px` }">
+    <button @click="hideLayer(menu.layer)">Hide layer {{ menu.layer }}</button>
+  </div>
+</template>
+```
+
+The event comes when the button is released, on every system, and only if the pointer has not moved more than 4px in between: the right button also pans the drawing. Ctrl+click on macOS counts as a right click and does not fire `entity-click`. A right click neither selects the entity nor fires over an empty place.
 
 ### How highlighting works
 

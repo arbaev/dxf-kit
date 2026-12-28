@@ -395,7 +395,7 @@ import * as THREE from "three";
 import { useDXFRenderer } from "../composables/useDXFRenderer";
 import { useLayers } from "../composables/useLayers";
 import { useLoadError } from "../composables/useLoadError";
-import { usePicking, type PickingEvent } from "../composables/usePicking";
+import { usePicking, type EntityContextMenuEvent, type PickingEvent } from "../composables/usePicking";
 import { useHighlight } from "../composables/useHighlight";
 import {
   useRectangleSelection,
@@ -608,6 +608,7 @@ interface Emits {
   (e: "file-dropped", fileName: string): void;
   (e: "entity-hover", event: PickingEvent | null): void;
   (e: "entity-click", event: PickingEvent): void;
+  (e: "entity-contextmenu", event: EntityContextMenuEvent): void;
   (e: "layer-hover", layerName: string | null): void;
   (e: "entities-select", events: PickingEvent[]): void;
   (e: "selection-start", mode: RectSelectionResolvedMode): void;
@@ -787,6 +788,10 @@ const collectHighlightEntries = (event: PickingEvent): PickingEntry[] => {
 const handleEntityClick = (event: PickingEvent): void => {
   selectedEntity.value = event;
   emit("entity-click", event);
+};
+
+const handleEntityContextMenu = (event: EntityContextMenuEvent): void => {
+  emit("entity-contextmenu", event);
 };
 
 /** Outline the entity whose properties the panel shows. */
@@ -1560,6 +1565,7 @@ const attachPickingIfReady = (): void => {
   picking.attach(renderer.domElement, camera, {
     onHover: handleEntityHover,
     onClick: handleEntityClick,
+    onContextMenu: handleEntityContextMenu,
   });
 };
 

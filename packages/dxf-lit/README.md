@@ -79,7 +79,7 @@ viewer.addEventListener("dxf-loaded", (e) => console.log(e.detail)); // boolean
 ```
 
 Other events: `dxf-data`, `error`, `unsupported-entities`, `entity-hover`,
-`layer-hover`, `selection-start`, `selection-end`, `measure-area`, `measure-angle`,
+`entity-contextmenu`, `layer-hover`, `selection-start`, `selection-end`, `measure-area`, `measure-angle`,
 `measure-cancel`, `reset-view`, `file-dropped`, `layouts-loaded`, `layout-change`.
 
 In TypeScript the payload types are re-exported from `dxf-lit`, so handlers can be
@@ -94,7 +94,22 @@ viewer.addEventListener("entity-click", (e) => {
 });
 ```
 
-(`AreaMeasureResult`, `AngleMeasureResult`, `RectSelectionResolvedMode` are exported too.)
+(`EntityContextMenuEvent`, `AreaMeasureResult`, `AngleMeasureResult`, `RectSelectionResolvedMode` are exported too.)
+
+`entity-contextmenu` is for a menu of your own: it tells which entity was right-clicked and where. `detail` is an
+`EntityContextMenuEvent`: the fields of `PickingEvent` plus `clientX` / `clientY`, the pointer position in the browser
+window. Needs `picking-enabled`.
+
+```js
+viewer.addEventListener("entity-contextmenu", (e) => {
+  const { layer, clientX, clientY } = e.detail;
+  openMenu({ layer, left: clientX, top: clientY }); // your menu, position: fixed
+});
+```
+
+It comes when the button is released, on every system, and only if the pointer has not moved more than 4px in
+between: the right button also pans the drawing. Ctrl+click on macOS counts as a right click and does not fire
+`entity-click`. A right click neither selects the entity nor fires over an empty place.
 
 ### Layouts (paper space)
 

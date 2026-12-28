@@ -22,7 +22,12 @@ export { ViewerToolbar, type ViewerToolbarProps } from "./components/ViewerToolb
 export { useThreeScene } from "./hooks/useThreeScene";
 export { useDXFRenderer } from "./hooks/useDXFRenderer";
 export { useLayers, type LayerState, type UseLayersOptions } from "./hooks/useLayers";
-export { usePicking, type PickingEvent, type PickingController } from "./hooks/usePicking";
+export {
+  usePicking,
+  type EntityContextMenuEvent,
+  type PickingEvent,
+  type PickingController,
+} from "./hooks/usePicking";
 export { useHighlight, type HighlightController } from "./hooks/useHighlight";
 export { useSnap, type SnapController } from "./hooks/useSnap";
 export {

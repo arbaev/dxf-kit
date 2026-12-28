@@ -14,7 +14,7 @@ export { default as LayoutTabs } from "./components/LayoutTabs.vue";
 export { useDXFRenderer } from "./composables/useDXFRenderer";
 export { useThreeScene } from "./composables/useThreeScene";
 export { useLayers } from "./composables/useLayers";
-export { usePicking, type PickingEvent } from "./composables/usePicking";
+export { usePicking, type EntityContextMenuEvent, type PickingEvent } from "./composables/usePicking";
 export { useHighlight } from "./composables/useHighlight";
 export { useSnap } from "./composables/useSnap";
 export {

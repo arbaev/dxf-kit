@@ -82,6 +82,8 @@ describe("createPickingController", () => {
         listeners.get("pointerup")!({ clientX: x, clientY: y, button });
       },
       move: (x: number, y: number) => listeners.get("pointermove")!({ clientX: x, clientY: y }),
+      send: (type: string, x: number, y: number, button: number) =>
+        listeners.get(type)!({ clientX: x, clientY: y, button }),
       leave: () => listeners.get("pointerleave")!({}),
     };
   };
@@ -110,6 +112,67 @@ describe("createPickingController", () => {
       canvas.click(100, 53, 2);
       expect(clicks).toHaveLength(1);
     }
+  });
+
+  describe("context menu", () => {
+    type Step = [type: string, x: number, y: number, button?: number];
+
+    // A line across the middle of the canvas, y = 50
+    const run = (...steps: Step[]) => {
+      const dxf = {
+        entities: [{ type: "LINE", handle: "1", layer: "0", vertices: [{ x: -50, y: 0 }, { x: 50, y: 0 }] }],
+      } as unknown as DxfData;
+      const camera = new THREE.OrthographicCamera(-100, 100, 50, -50, -2000, 2000);
+      camera.updateMatrixWorld(true);
+      const canvas = makeCanvas();
+      const fired: string[] = [];
+      const picking = createPickingController();
+      picking.installPickingData(dxf, new THREE.Scene(), { x: 0, y: 0, z: 0 });
+      picking.attach(canvas as unknown as HTMLCanvasElement, camera, {
+        onClick: (e) => fired.push(`click ${e.handle}`),
+        onContextMenu: (e) => fired.push(`menu ${e.handle} at ${e.clientX},${e.clientY}`),
+      });
+      const firedAfter = steps.map(([type, x, y, button = 2]) => {
+        canvas.send(type, x, y, button);
+        return fired.length;
+      });
+      return { fired, firedAfter };
+    };
+
+    it("opens after the release and `contextmenu`, whichever comes last", () => {
+      const windows = run(["pointerdown", 100, 50], ["pointerup", 101, 50], ["contextmenu", 101, 50]);
+      expect(windows).toEqual({ fired: ["menu 1 at 101,50"], firedAfter: [0, 0, 1] });
+      const linux = run(["pointerdown", 100, 50], ["contextmenu", 100, 50], ["pointerup", 101, 50]);
+      expect(linux).toEqual({ fired: ["menu 1 at 101,50"], firedAfter: [0, 0, 1] });
+    });
+
+    it("does not open after a drag, even one that returns to its start", () => {
+      const drag: Step[] = [["pointermove", 130, 50], ["pointermove", 100, 50]];
+      expect(run(["pointerdown", 100, 50], ...drag, ["pointerup", 100, 50], ["contextmenu", 100, 50]).fired).toEqual([]);
+      expect(run(["pointerdown", 100, 50], ["contextmenu", 100, 50], ...drag, ["pointerup", 100, 50]).fired).toEqual([]);
+      // No move in between: only the release tells it
+      expect(run(["pointerdown", 100, 50], ["contextmenu", 100, 50], ["pointerup", 130, 50]).fired).toEqual([]);
+    });
+
+    it("does not open over an empty place", () => {
+      expect(run(["pointerdown", 100, 20], ["contextmenu", 100, 20], ["pointerup", 100, 20]).fired).toEqual([]);
+    });
+
+    it("opens instead of a click for Ctrl+click on macOS", () => {
+      expect(run(["pointerdown", 100, 50, 0], ["contextmenu", 100, 50, 0], ["pointerup", 100, 50, 0]).fired).toEqual([
+        "menu 1 at 100,50",
+      ]);
+    });
+
+    it("leaves the next left click alone", () => {
+      const left: Step[] = [["pointerdown", 100, 50, 0], ["pointerup", 100, 50, 0]];
+      // The menu key of the keyboard: `contextmenu` without a press
+      expect(run(["contextmenu", 100, 50], ...left).fired).toEqual(["click 1"]);
+      expect(run(["pointerdown", 100, 50], ["contextmenu", 100, 50], ["pointerup", 100, 50], ...left).fired).toEqual([
+        "menu 1 at 100,50",
+        "click 1",
+      ]);
+    });
   });
 
   describe("hover throttle", () => {

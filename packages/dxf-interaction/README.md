@@ -31,7 +31,7 @@ This package holds the stateful, DOM-driven interaction logic shared by the
 official wrappers ([`dxf-vuer`](https://www.npmjs.com/package/dxf-vuer),
 [`dxf-react`](https://www.npmjs.com/package/dxf-react) and
 [`dxf-lit`](https://www.npmjs.com/package/dxf-lit)): the measurement tools
-(distance / area / angle), geometry snapping, picking (hover/click), precise
+(distance / area / angle), geometry snapping, picking (hover, click, context menu), precise
 highlight overlays, window/crossing rectangle selection and the overview map.
 
 Each controller is a plain factory (`createX(...)`) with no framework binding.
@@ -57,7 +57,7 @@ npm install dxf-interaction dxf-render three
 | `createAreaMeasurementController` | N-point polygon area + perimeter |
 | `createAngleMeasurementController` | Three-point directed angle |
 | `createSnapController` | Endpoint/midpoint/center/quadrant/node snapping + marker glyph |
-| `createPickingController` | Raycast hover/click against the picking index |
+| `createPickingController` | Hover, click and context menu of the entity under the pointer, found in the picking index |
 | `createHighlightController` | Precise geometry (or bbox) highlight overlay |
 | `createRectangleSelectionController` | Window/crossing drag selection |
 | `createMinimapController` | Overview map: when to take the picture, the frame of the current view, click and drag |

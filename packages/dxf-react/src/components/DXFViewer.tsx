@@ -36,7 +36,7 @@ import {
 import { useDXFRenderer } from "../hooks/useDXFRenderer";
 import { useLoadError } from "../hooks/useLoadError";
 import { useLayers } from "../hooks/useLayers";
-import { usePicking, type PickingEvent } from "../hooks/usePicking";
+import { usePicking, type EntityContextMenuEvent, type PickingEvent } from "../hooks/usePicking";
 import { useHighlight } from "../hooks/useHighlight";
 import { useMeasurement, type MeasureResult } from "../hooks/useMeasurement";
 import { useAreaMeasurement, type AreaMeasureResult } from "../hooks/useAreaMeasurement";
@@ -286,6 +286,8 @@ export interface DXFViewerProps {
   onEntityHover?: (event: PickingEvent | null) => void;
   /** Fired when an entity is clicked (not on pan). */
   onEntityClick?: (event: PickingEvent) => void;
+  /** Fired when an entity is right-clicked (not on pan): open your menu at `clientX` / `clientY`. */
+  onEntityContextMenu?: (event: EntityContextMenuEvent) => void;
   /** Fired after a rectangle drag completes, with the selected entities. */
   onEntitiesSelect?: (events: PickingEvent[]) => void;
   /** Fired when a rectangle drag exceeds the threshold (resolved mode). */
@@ -770,6 +772,10 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     propsRef.current.onEntityClick?.(event);
   }, []);
 
+  const handleEntityContextMenu = useCallback((event: EntityContextMenuEvent): void => {
+    propsRef.current.onEntityContextMenu?.(event);
+  }, []);
+
   /** Outline the entity whose properties the panel shows. */
   const drawSelection = useCallback((): void => {
     const pickId = showPropertiesPanel ? selectedEntity?.pickId : undefined;
@@ -788,8 +794,9 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     picking.attach(renderer.domElement, camera, {
       onHover: handleEntityHover,
       onClick: handleEntityClick,
+      onContextMenu: handleEntityContextMenu,
     });
-  }, [picking, rendererCtrl, handleEntityHover, handleEntityClick]);
+  }, [picking, rendererCtrl, handleEntityHover, handleEntityClick, handleEntityContextMenu]);
 
   const highlight = useCallback(
     (handles: string[]): void => {

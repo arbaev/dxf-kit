@@ -35,6 +35,7 @@ import {
   createMeasurementController,
   createAreaMeasurementController,
   createAngleMeasurementController,
+  type EntityContextMenuEvent,
   type PickingEvent,
   type PickingController,
   type HighlightController,
@@ -968,6 +969,7 @@ export class DxfViewerElement extends LitElement {
     this._picking.attach(renderer.domElement, camera, {
       onHover: this._handleEntityHover,
       onClick: this._handleEntityClick,
+      onContextMenu: this._handleEntityContextMenu,
     });
   }
 
@@ -1019,6 +1021,10 @@ export class DxfViewerElement extends LitElement {
   private _handleEntityClick = (event: PickingEvent): void => {
     this._selectedEntity = event;
     this._emit("entity-click", event);
+  };
+
+  private _handleEntityContextMenu = (event: EntityContextMenuEvent): void => {
+    this._emit("entity-contextmenu", event);
   };
 
   /** Outline the entity whose properties the panel shows. */

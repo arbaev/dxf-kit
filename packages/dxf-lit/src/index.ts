@@ -34,10 +34,11 @@ export type {
 } from "./types";
 
 // Interaction event / result types surfaced through Custom Events (entity-hover,
-// entity-click, entities-select, measure, measure-area, measure-angle,
+// entity-click, entity-contextmenu, entities-select, measure, measure-area, measure-angle,
 // selection-start). Re-exported so consumers can type their event handlers —
 // parity with the dxf-vuer / dxf-react wrappers.
 export type {
+  EntityContextMenuEvent,
   PickingEvent,
   MeasureResult,
   AreaMeasureResult,
