@@ -267,32 +267,26 @@
         </button>
       </div>
 
-      <section class="settings-panel" aria-label="Viewer settings">
-        <header
-          class="settings-header"
-          :class="{ 'settings-header--closed': !settingsBodyVisible }"
-        >
-          <h3 class="settings-title">Settings</h3>
-          <!-- Scenario presets, centered in the header: guided one-click path;
-               manual tweaks → "Custom". Drops to its own row on mobile. -->
-          <div class="settings-presets" role="radiogroup" aria-label="Setting scenarios">
+      <section class="settings" aria-label="Viewer settings">
+        <!-- Laid out like the row of samples: that one changes the drawing, this one the viewer -->
+        <h3 class="settings-title">Settings Presets</h3>
+        <div class="sample-list">
+          <div class="settings-presets" role="radiogroup" aria-label="Settings presets">
             <button
               v-for="preset in presetList"
               :key="preset.id"
-              class="preset-btn"
+              class="sample-btn"
               type="button"
               role="radio"
               :aria-checked="activePreset === preset.id"
               :class="{ active: activePreset === preset.id }"
-              :title="preset.hint"
               @click="choosePreset(preset.id)"
             >
               {{ preset.label }}
             </button>
-            <span v-if="activePreset === null" class="preset-custom">Custom</span>
           </div>
           <button
-            class="settings-reset settings-customize"
+            class="settings-customize"
             type="button"
             aria-controls="settings-body"
             :aria-expanded="settingsOpen"
@@ -313,15 +307,8 @@
               <polyline points="6 9 12 15 18 9" />
             </svg>
           </button>
-          <button
-            class="settings-reset"
-            type="button"
-            @click="resetSettings"
-            title="Reset all viewer settings to defaults"
-          >
-            Reset
-          </button>
-        </header>
+        </div>
+        <p class="settings-note" aria-live="polite">{{ presetNote }}</p>
 
         <div
           v-show="settingsBodyVisible"
@@ -601,7 +588,10 @@
                   >
                     <span class="association-kind-tag">{{ a.kind }}</span>
                     <code class="association-primary">#{{ a.primary }}</code>
-                    <span class="association-members">{{ a.members.length }} members</span>
+                    <span class="association-members"
+                      >{{ a.members.length }}
+                      {{ a.members.length === 1 ? "member" : "members" }}</span
+                    >
                     <span v-if="a.text" class="association-text">{{ a.text }}</span>
                   </button>
                 </div>
@@ -962,10 +952,6 @@ const clearAssociationHighlight = () => {
 };
 
 // Reset = re-apply the "default" scenario (see PRESETS below).
-const resetSettings = () => {
-  applyPreset("default");
-};
-
 // Display option toggles (mirror DXFViewer prop defaults the demo overrides)
 const showFileName = ref(true);
 const showCoordinates = ref(true);
@@ -1227,15 +1213,27 @@ const PRESETS: Record<PresetId, SettingsState> = {
   },
 };
 
-const presetList: { id: PresetId; label: string; hint: string }[] = [
-  { id: "default", label: "Default", hint: "Recommended starting point — all viewer features on" },
-  { id: "minimal", label: "Minimal", hint: "Clean canvas: just the drawing and a toolbar" },
-  { id: "inspect", label: "Inspect", hint: "Picking, properties and associations in focus" },
-  { id: "measure", label: "Measure", hint: "Distance tool + snapping + rulers" },
+const presetList: { id: PresetId; label: string; note: string }[] = [
+  {
+    id: "default",
+    label: "Default",
+    note: "Everyday tools: layers, entity properties, rulers and an overview map",
+  },
+  { id: "minimal", label: "Minimal", note: "Just the drawing and a toolbar" },
+  {
+    id: "inspect",
+    label: "Inspect",
+    note: "Click an entity for its properties, find linked entities in the list below",
+  },
+  {
+    id: "measure",
+    label: "Measure",
+    note: "The distance tool is on: click two points, they snap to the geometry",
+  },
   {
     id: "maximum",
     label: "Maximum",
-    hint: "Everything, including debug info and the v-model layer demo",
+    note: "Everything at once, with render statistics and developer options",
   },
 ];
 
@@ -1314,6 +1312,12 @@ const activePreset = computed<PresetId | null>(() => {
   }
   return null;
 });
+
+const presetNote = computed(
+  () =>
+    presetList.find(({ id }) => id === activePreset.value)?.note ??
+    "Your own settings. Pick a preset to go back",
+);
 
 // ── Inspector state ──────────────────────────────────────────────────────────
 // No rectangle selection yet → show the "drag to select" hint. (Single-entity
@@ -1535,7 +1539,7 @@ const resetView = () => {
   align-items: center;
   gap: 10px;
   /* Centered, ~half width, prominent pill so it clearly reads as search.
-     Sits just below the canvas; settings-panel's top margin spaces it below. */
+     Sits just below the canvas; the presets' top margin spaces it below. */
   align-self: center;
   width: 50%;
   min-width: 340px;
@@ -1635,56 +1639,47 @@ const resetView = () => {
   background: rgba(255, 255, 255, 0.08);
 }
 
-.settings-panel {
-  margin-top: var(--spacing-md);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  background: white;
-  overflow: hidden;
-}
-
-.settings-header {
+.settings {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--border-color);
-  background: rgba(0, 0, 0, 0.02);
-}
-
-.settings-header--closed {
-  border-bottom: none;
+  gap: 8px;
+  margin-top: var(--spacing-lg);
 }
 
 .settings-title {
   margin: 0;
-  flex-shrink: 0;
   font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text-color);
 }
 
-.settings-reset {
-  flex-shrink: 0;
-  padding: 4px 12px;
-  font-size: 0.75rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  background: white;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all 0.15s;
+/* The buttons wrap together with "Customize" */
+.settings-presets {
+  display: contents;
 }
 
-.settings-reset:hover {
-  border-color: var(--primary-color);
-  color: var(--primary-color);
+.settings-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--text-secondary);
 }
 
 .settings-customize {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding: 6px 8px;
+  border: none;
+  background: none;
+  color: var(--primary-color);
+  cursor: pointer;
+}
+
+.settings-customize:hover {
+  text-decoration: underline;
 }
 
 .settings-customize svg {
@@ -1695,50 +1690,17 @@ const resetView = () => {
   transform: rotate(180deg);
 }
 
-/* Scenario presets — guided one-click path, centered in the header */
-.settings-presets {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.preset-btn {
-  padding: 5px 14px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-color);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.preset-btn:hover:not(.active) {
-  border-color: var(--primary-color);
-  color: var(--primary-color);
-}
-
-.preset-btn.active {
-  background: var(--primary-color);
-  border-color: var(--primary-color);
-  color: white;
-}
-
-.preset-custom {
-  font-size: 0.7rem;
-  font-style: italic;
-  color: var(--text-secondary);
-}
-
 /* Body: controls (input) on the left, inspector (output) on the right */
 .settings-body {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  width: 100%;
+  max-width: 960px;
+  margin-top: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+  background: white;
+  overflow: hidden;
 }
 
 .settings-body--inspector-only {
@@ -1917,20 +1879,6 @@ const resetView = () => {
 }
 
 @media (max-width: 768px) {
-  /* Header wraps: title + buttons stay on row 1, scenarios drop to a full-width
-     row 2 (left-aligned) so they don't overflow narrow screens. */
-  .settings-header {
-    flex-wrap: wrap;
-  }
-  .settings-title {
-    flex: 1;
-  }
-  .settings-presets {
-    order: 1;
-    flex-basis: 100%;
-    justify-content: flex-start;
-  }
-
   /* Inspector drops below the controls — swap its divider from left to top. */
   .settings-body {
     grid-template-columns: 1fr;
@@ -2331,7 +2279,7 @@ const resetView = () => {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  max-height: 180px;
+  max-height: 460px;
   overflow-y: auto;
   padding-top: 4px;
 }
@@ -2507,25 +2455,9 @@ const resetView = () => {
   border-color: var(--primary-color);
 }
 
-.app.dark .settings-panel {
+.app.dark .settings-body {
   background: #1e1e1e;
   border-color: #444;
-}
-
-.app.dark .settings-header {
-  background: rgba(255, 255, 255, 0.04);
-  border-bottom-color: #444;
-}
-
-.app.dark .settings-reset {
-  background: transparent;
-  border-color: #444;
-  color: #aaa;
-}
-
-.app.dark .preset-btn {
-  border-color: #444;
-  color: #ddd;
 }
 
 .app.dark .settings-inspector {
@@ -2629,7 +2561,8 @@ const resetView = () => {
 
 /* Focus visible */
 .top-action-btn:focus-visible,
-.sample-btn:focus-visible {
+.sample-btn:focus-visible,
+.settings-customize:focus-visible {
   outline: 2px solid var(--primary-color);
   outline-offset: 2px;
 }
