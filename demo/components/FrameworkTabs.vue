@@ -256,7 +256,7 @@ async function copyInstall() {
 
 .stack-action {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 1rem;
   color: var(--primary-color);
   text-decoration: none;
 }

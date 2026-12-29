@@ -2380,7 +2380,7 @@ const resetView = () => {
   color: #ccc;
   padding: 4px 8px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-family: "SF Mono", "Fira Code", "Cascadia Code", monospace;
   pointer-events: none;
 }
@@ -2515,7 +2515,7 @@ const resetView = () => {
   color: #721c24;
   border: 1px solid #f5c6cb;
   border-radius: var(--border-radius);
-  font-size: 14px;
+  font-size: 0.875rem;
   flex-shrink: 0;
 }
 

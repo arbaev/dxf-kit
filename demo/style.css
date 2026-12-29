@@ -60,7 +60,7 @@ body {
   margin: 0;
   min-height: 100vh;
   color: var(--text-color);
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.5;
 }
 
@@ -73,7 +73,7 @@ body {
 
 button {
   font-family: inherit;
-  font-size: 14px;
+  font-size: 0.875rem;
   padding: 10px 20px;
   border: none;
   border-radius: var(--border-radius);
@@ -103,6 +103,6 @@ button:disabled {
   }
 
   body {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 }

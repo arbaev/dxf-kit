@@ -228,7 +228,7 @@ const { isDark } = useDarkTheme();
   align-items: center;
   gap: 6px;
   margin-top: var(--spacing-lg);
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--primary-color);
   text-decoration: none;

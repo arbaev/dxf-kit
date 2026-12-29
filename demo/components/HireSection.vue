@@ -102,6 +102,7 @@ import { trackEvent } from "../analytics";
 }
 
 .hire-part text {
+  /* Units of the drawing, not of the page */
   font-size: 12px;
   text-anchor: middle;
 }

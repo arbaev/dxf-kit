@@ -172,7 +172,7 @@ async function copyInstallCommand() {
 
 .hero-stack-link {
   margin-top: var(--spacing-sm);
-  font-size: 0.9rem;
+  font-size: 1rem;
 }
 
 .hero-stack-link a {
