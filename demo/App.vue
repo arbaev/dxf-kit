@@ -94,6 +94,7 @@
 
       <p class="controls-hint">
         {{ isTouchDevice ? "Pinch to zoom · Drag to pan" : "Scroll to zoom · Drag to pan" }}
+        <template v-if="hasMouse && pickingEnabled">· Right-click an entity for a menu</template>
       </p>
 
       <div v-if="error" class="error-message">
@@ -179,6 +180,7 @@
           @file-dropped="handleFileDropped"
           @entity-hover="handleEntityHover"
           @entity-click="handleEntityClick"
+          @entity-contextmenu="contextMenu = $event"
           @update:layout="entityPicked = false"
           @entities-select="handleEntitiesSelect"
           @measure="handleMeasureResult"
@@ -192,6 +194,13 @@
               <code class="hover-handle">#{{ hoveredEntity.handle }}</code>
               <span v-if="hoveredEntity.text" class="hover-text">{{ hoveredEntity.text }}</span>
             </div>
+            <EntityContextMenu
+              v-if="contextMenu"
+              :event="contextMenu"
+              @zoom="dxfViewerRef?.zoomToEntity([contextMenu.handle])"
+              @hide-layer="hiddenLayers = [...hiddenLayers, contextMenu.layer]"
+              @close="contextMenu = null"
+            />
           </template>
         </DXFViewer>
       </div>
@@ -355,8 +364,8 @@
                 </label>
               </div>
               <p v-if="hasMouse" class="settings-cell-hint">
-                Hover for live data, click to see the properties on the canvas. Shift-drag selects:
-                left&rarr;right = window, right&rarr;left = crossing.
+                Hover for live data, click to see the properties on the canvas, right-click for a
+                menu. Shift-drag selects: left&rarr;right = window, right&rarr;left = crossing.
               </p>
 
               <!-- Measurement settings (Maximum only) — redundant with the canvas
@@ -694,6 +703,7 @@ import { FileUploader, UnsupportedEntities, DXFViewer } from "dxf-vuer";
 import type {
   AntialiasingMode,
   OverlayPosition,
+  EntityContextMenuEvent,
   PickingEvent,
   MeasureResult,
   MeasureMode,
@@ -704,6 +714,7 @@ import "dxf-vuer/style.css";
 import type { DxfData, EntityAssociation } from "dxf-render";
 import { findEntitiesByText } from "dxf-render";
 import CadrillaButton from "./components/CadrillaButton.vue";
+import EntityContextMenu from "./components/EntityContextMenu.vue";
 import HeroSection from "./components/HeroSection.vue";
 import StatsSection from "./components/StatsSection.vue";
 import FeaturesSection from "./components/FeaturesSection.vue";
@@ -775,6 +786,7 @@ const lastAreaResult = ref<AreaMeasureResult | null>(null);
 const lastAngleResult = ref<AngleMeasureResult | null>(null);
 const hiddenLayers = ref<string[]>([]);
 const hoveredEntity = ref<PickingEvent | null>(null);
+const contextMenu = ref<EntityContextMenuEvent | null>(null);
 // On a narrow screen the properties panel shows up once there is something in it
 const entityPicked = ref(false);
 const associations = ref<EntityAssociation[]>([]);

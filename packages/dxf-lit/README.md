@@ -100,12 +100,39 @@ viewer.addEventListener("entity-click", (e) => {
 `EntityContextMenuEvent`: the fields of `PickingEvent` plus `clientX` / `clientY`, the pointer position in the browser
 window. Needs `picking-enabled`.
 
-```js
-viewer.addEventListener("entity-contextmenu", (e) => {
-  const { layer, clientX, clientY } = e.detail;
-  openMenu({ layer, left: clientX, top: clientY }); // your menu, position: fixed
-});
+```html
+<dxf-viewer picking-enabled>
+  <div id="menu" slot="overlay" popover="manual" style="inset: auto; margin: 0; pointer-events: auto">
+    <button id="hide-layer"></button>
+  </div>
+</dxf-viewer>
+
+<script type="module">
+  import "dxf-lit";
+  const viewer = document.querySelector("dxf-viewer");
+  const menu = document.getElementById("menu");
+  const hideLayer = document.getElementById("hide-layer");
+
+  viewer.addEventListener("entity-contextmenu", (e) => {
+    const { layer, clientX, clientY } = e.detail;
+    hideLayer.textContent = `Hide layer ${layer}`;
+    hideLayer.onclick = () => {
+      viewer.hiddenLayers = [...(viewer.hiddenLayers ?? []), layer];
+      menu.hidePopover();
+    };
+    menu.style.left = `${clientX}px`;
+    menu.style.top = `${clientY}px`;
+    menu.showPopover();
+  });
+  viewer.addEventListener("pointerdown", (e) => {
+    if (!menu.contains(e.target)) menu.hidePopover();
+  });
+</script>
 ```
+
+The menu sits in the `overlay` slot so that it also works in fullscreen, where the browser shows only what is inside
+the viewer. `popover` puts it above everything else and keeps the viewer from clipping it; the overlay lets clicks
+through to the drawing, hence `pointer-events: auto`.
 
 It comes when the button is released, on every system, and only if the pointer has not moved more than 4px in
 between: the right button also pans the drawing. Ctrl+click on macOS counts as a right click and does not fire

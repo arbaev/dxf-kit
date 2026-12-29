@@ -290,11 +290,13 @@ The viewer has no menu of its own. `entity-contextmenu` tells which entity was r
 
 ```vue
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, watchPostEffect } from "vue";
 import { DXFViewer, type DxfData, type EntityContextMenuEvent } from "dxf-vuer";
 
 defineProps<{ dxfData: DxfData }>();
 const menu = ref<EntityContextMenuEvent | null>(null);
+const menuEl = ref<HTMLElement | null>(null);
+watchPostEffect(() => menuEl.value?.showPopover());
 const hiddenLayers = ref<string[]>([]);
 
 function hideLayer(layer: string) {
@@ -310,13 +312,24 @@ function hideLayer(layer: string) {
       :dxf-data="dxfData"
       picking-enabled
       @entity-contextmenu="menu = $event"
-    />
-  </div>
-  <div v-if="menu" :style="{ position: 'fixed', left: `${menu.clientX}px`, top: `${menu.clientY}px` }">
-    <button @click="hideLayer(menu.layer)">Hide layer {{ menu.layer }}</button>
+    >
+      <template #overlay>
+        <div
+          v-if="menu"
+          ref="menuEl"
+          popover="manual"
+          :style="{ inset: 'auto', margin: 0, left: `${menu.clientX}px`, top: `${menu.clientY}px`, pointerEvents: 'auto' }"
+          @pointerdown.stop
+        >
+          <button @click="hideLayer(menu.layer)">Hide layer {{ menu.layer }}</button>
+        </div>
+      </template>
+    </DXFViewer>
   </div>
 </template>
 ```
+
+The menu sits in the `#overlay` slot so that it also works in fullscreen, where the browser shows only what is inside the viewer. `popover` puts it above everything else and keeps the viewer from clipping it; the slot lets clicks through to the drawing, hence `pointerEvents: 'auto'`.
 
 The event comes when the button is released, on every system, and only if the pointer has not moved more than 4px in between: the right button also pans the drawing. Ctrl+click on macOS counts as a right click and does not fire `entity-click`. A right click neither selects the entity nor fires over an empty place.
 

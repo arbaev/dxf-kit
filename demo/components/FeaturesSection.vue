@@ -48,7 +48,7 @@ const features = [
   {
     title: "Picking & Associations",
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7 18 2-8 8-2z"/><line x1="13" y1="13" x2="21" y2="21"/></svg>',
-    body: "Hover and click individual entities with raycasting. Built-in highlight overlay plus <code>entity-hover</code> / <code>entity-click</code> events for external UI sync (AG Grid, side panels). Highlight a whole semantic group automatically — MLEADER, LEADER&rarr;TEXT (DXF code 340), INSERT+ATTRIB, DIMENSION, ACAD_GROUP — through the pure-data <code>buildAssociations()</code> API.",
+    body: "Hover and click individual entities with raycasting. Built-in highlight overlay plus <code>entity-hover</code> / <code>entity-click</code> / <code>entity-contextmenu</code> events for external UI (AG Grid, side panels, a menu of your own). Highlight a whole semantic group automatically — MLEADER, LEADER&rarr;TEXT (DXF code 340), INSERT+ATTRIB, DIMENSION, ACAD_GROUP — through the pure-data <code>buildAssociations()</code> API.",
   },
   {
     title: "Measure & Interact",

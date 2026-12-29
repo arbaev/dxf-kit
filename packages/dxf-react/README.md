@@ -127,19 +127,39 @@ the browser window). Needs `pickingEnabled`.
 
 ```tsx
 const [menu, setMenu] = useState<EntityContextMenuEvent | null>(null);
+const menuEl = useRef<HTMLDivElement>(null);
+useEffect(() => {
+  if (!menu || !menuEl.current) return;
+  menuEl.current.popover = "manual"; // as an attribute it is typed only in React 19
+  menuEl.current.showPopover();
+}, [menu]);
 
 <div
   style={{ display: "flex", flexDirection: "column", height: 600 }}
   onPointerDown={() => setMenu(null)}
 >
-  <DXFViewer dxfData={dxfData} pickingEnabled onEntityContextMenu={setMenu} />
+  <DXFViewer
+    dxfData={dxfData}
+    pickingEnabled
+    onEntityContextMenu={setMenu}
+    renderOverlay={() =>
+      menu && (
+        <div
+          ref={menuEl}
+          style={{ inset: "auto", margin: 0, left: menu.clientX, top: menu.clientY, pointerEvents: "auto" }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <button onClick={() => hideLayer(menu.layer)}>Hide layer {menu.layer}</button>
+        </div>
+      )
+    }
+  />
 </div>
-{menu && (
-  <div style={{ position: "fixed", left: menu.clientX, top: menu.clientY }}>
-    <button onClick={() => hideLayer(menu.layer)}>Hide layer {menu.layer}</button>
-  </div>
-)}
 ```
+
+The menu is rendered by `renderOverlay` so that it also works in fullscreen, where the browser shows only what is
+inside the viewer. `popover` puts it above everything else and keeps the viewer from clipping it; the overlay lets
+clicks through to the drawing, hence `pointerEvents: "auto"`.
 
 It comes when the button is released, on every system, and only if the pointer has not moved more than 4px in
 between: the right button also pans the drawing. Ctrl+click on macOS counts as a right click and does not fire
