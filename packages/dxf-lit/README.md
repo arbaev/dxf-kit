@@ -31,7 +31,7 @@ framework at all.
 npm install dxf-lit dxf-render three
 ```
 
-Peer dependencies: `lit >= 3`, `three >= 0.160`, `dxf-render >= 1.8.3`.
+Peer dependencies: `lit >= 3`, `three >= 0.160`, `dxf-render >= 1.9.0`.
 
 ## Usage
 
@@ -79,7 +79,7 @@ viewer.addEventListener("dxf-loaded", (e) => console.log(e.detail)); // boolean
 ```
 
 Other events: `dxf-data`, `error`, `unsupported-entities`, `entity-hover`,
-`layer-hover`, `selection-start`, `selection-end`, `measure-area`, `measure-angle`,
+`entity-contextmenu`, `layer-hover`, `selection-start`, `selection-end`, `measure-area`, `measure-angle`,
 `measure-cancel`, `reset-view`, `file-dropped`, `layouts-loaded`, `layout-change`.
 
 In TypeScript the payload types are re-exported from `dxf-lit`, so handlers can be
@@ -94,7 +94,49 @@ viewer.addEventListener("entity-click", (e) => {
 });
 ```
 
-(`AreaMeasureResult`, `AngleMeasureResult`, `RectSelectionResolvedMode` are exported too.)
+(`EntityContextMenuEvent`, `AreaMeasureResult`, `AngleMeasureResult`, `RectSelectionResolvedMode` are exported too.)
+
+`entity-contextmenu` is for a menu of your own: it tells which entity was right-clicked and where. `detail` is an
+`EntityContextMenuEvent`: the fields of `PickingEvent` plus `clientX` / `clientY`, the pointer position in the browser
+window. Needs `picking-enabled`.
+
+```html
+<dxf-viewer picking-enabled>
+  <div id="menu" slot="overlay" popover="manual" style="inset: auto; margin: 0; pointer-events: auto">
+    <button id="hide-layer"></button>
+  </div>
+</dxf-viewer>
+
+<script type="module">
+  import "dxf-lit";
+  const viewer = document.querySelector("dxf-viewer");
+  const menu = document.getElementById("menu");
+  const hideLayer = document.getElementById("hide-layer");
+
+  viewer.addEventListener("entity-contextmenu", (e) => {
+    const { layer, clientX, clientY } = e.detail;
+    hideLayer.textContent = `Hide layer ${layer}`;
+    hideLayer.onclick = () => {
+      viewer.hiddenLayers = [...(viewer.hiddenLayers ?? []), layer];
+      menu.hidePopover();
+    };
+    menu.style.left = `${clientX}px`;
+    menu.style.top = `${clientY}px`;
+    menu.showPopover();
+  });
+  viewer.addEventListener("pointerdown", (e) => {
+    if (!menu.contains(e.target)) menu.hidePopover();
+  });
+</script>
+```
+
+The menu sits in the `overlay` slot so that it also works in fullscreen, where the browser shows only what is inside
+the viewer. `popover` puts it above everything else and keeps the viewer from clipping it; the overlay lets clicks
+through to the drawing, hence `pointer-events: auto`.
+
+It comes when the button is released, on every system, and only if the pointer has not moved more than 4px in
+between: the right button also pans the drawing. Ctrl+click on macOS counts as a right click and does not fire
+`entity-click`. A right click neither selects the entity nor fires over an empty place.
 
 ### Layouts (paper space)
 
@@ -117,6 +159,20 @@ On a sheet, picking works both on the sheet's own entities and on the model seen
 its viewports. Distances and areas measured inside one viewport are those of the model; elsewhere
 they are in sheet units.
 
+### Overview map
+
+`show-minimap` adds a small picture of the whole drawing with a frame around the part on
+screen. Click the map to move the view there, or drag the frame:
+
+```html
+<dxf-viewer url="/drawing.dxf" show-minimap minimap-position="bottom-center"></dxf-viewer>
+```
+
+The map hides while the whole drawing is in view; `minimap-auto-hide="false"` keeps it on
+screen. In a viewer narrower than about 480px it is always hidden. `minimap-position` is
+`bottom-left` by default. Colors: `--dxfk-minimap-bg`, `--dxfk-minimap-border`,
+`--dxfk-minimap-frame`.
+
 ### Methods
 
 ```js
@@ -127,6 +183,10 @@ viewer.zoomToLayer("WALLS");
 viewer.setMeasureMode("distance"); // "none" | "distance" | "area" | "angle"
 viewer.clearMeasure();
 viewer.resetView();
+// The point in the center of the screen, in drawing units (on a sheet, in those of the sheet), and
+// the percentage of the zoom level overlay: 100 is the whole drawing. Any of the three may be left out
+viewer.setView({ x: 500, y: 7250, zoom: 220 });
+viewer.getView(); // the same three values, or null while there is no drawing
 viewer.exportToPNG(); // in device pixels; the canvas follows devicePixelRatio, capped at 2
 await viewer.loadDXFFromUrl("/other.dxf");
 await viewer.loadDXFFromText(dxfString);
@@ -145,11 +205,15 @@ Read-only state getters: `loadingPhase`, `loadingProgress`, `errorMessage`,
 
 `url`, `file-name`, `font-url`, `dark-theme`, `show-rulers`, `show-layer-panel`,
 `layer-panel-collapsed` (open with the panel collapsed),
-`show-properties-panel`, `show-coordinates`, `show-zoom-level`, `show-reset-button`,
+`show-properties-panel`, `show-coordinates`, `show-zoom-level`,
+`coordinates-inline` (coordinates and zoom in one line instead of three, e.g. with
+`coordinates-position="bottom-center"`), `show-reset-button`,
 `show-fullscreen-button`, `show-export-button`, `show-measure-button`,
 `show-measure-area-button`, `show-measure-angle-button`, `picking-enabled`,
-`rectangle-selection`, `measure-mode`, `ruler-units`, `layout`, `show-layout-tabs`, `allow-drop`,
+`rectangle-selection`, `measure-mode`, `ruler-units`, `layout`, `show-layout-tabs`, `show-minimap`, `minimap-auto-hide`, `allow-drop`,
 `keyboard-navigation`, `highlight-color`,
+`auto-fit` (on by default; `"false"` keeps the current view when the next drawing is loaded, e.g. a
+new version of the same file, while the first one is always fitted),
 `selection-color` (outline of the entity shown in the properties panel),
 `highlight-width` (width of all outlines in CSS pixels, default 3), `measure-color`, and `*-position`
 overlay placement attributes.
@@ -222,7 +286,7 @@ Parts: `canvas`, `toolbar`, `file-name`, `coordinates`, `debug`, `layer-panel`,
 `properties-panel`, `ruler-horizontal`, `ruler-vertical`, `ruler-corner`,
 `selection-rect`, `measure-label`, `measure-area-label`, `measure-angle-label`,
 `layout-tabs`, `layout-tab`, `layout-tab-active`, `layout-menu`,
-`loading-overlay`, `error-overlay`, `empty-state-overlay`, `drop-overlay`.
+`minimap`, `minimap-frame`, `loading-overlay`, `error-overlay`, `empty-state-overlay`, `drop-overlay`.
 
 ## License
 

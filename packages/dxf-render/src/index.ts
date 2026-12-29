@@ -80,6 +80,12 @@ export type {
 export { useCamera } from "./scene/useCamera";
 export { useControls, useOrbitControls } from "./scene/useControls";
 export {
+  getVisibleRect,
+  getOverviewSize,
+  renderOverview,
+  type RenderOverviewOptions,
+} from "./scene/overview";
+export {
   createRenderer,
   createComposer,
   isReducedMotionPreferred,

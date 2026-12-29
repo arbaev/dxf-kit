@@ -24,7 +24,7 @@
 npm install dxf-react dxf-render three
 ```
 
-Peer dependencies: `react >= 18`, `react-dom >= 18`, `three >= 0.160`, `dxf-render >= 1.8.3`.
+Peer dependencies: `react >= 18`, `react-dom >= 18`, `three >= 0.160`, `dxf-render >= 1.9.0`.
 
 ## Quick Start
 
@@ -72,7 +72,7 @@ const dxfData = parseDxf(text);
 
 | Component             | Description                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------ |
-| `DXFViewer`           | Main viewer: Three.js scene, layer panel, toolbar, rulers, measurement, drag-and-drop, dark theme, render-props |
+| `DXFViewer`           | Main viewer: Three.js scene, layer panel, toolbar, rulers, overview map, measurement, drag-and-drop, dark theme, render-props |
 | `ViewerToolbar`       | Toolbar with export, fit-to-view, fullscreen + measurement buttons. Accepts an `extra` slot |
 | `FileUploader`        | `.dxf` file input button. Fires `onFileSelected(file)`                               |
 | `LayerPanel`          | Collapsible layer-visibility panel with color swatches + prefix grouping             |
@@ -90,6 +90,8 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
   `showFileName`, `showCoordinates`, `showZoomLevel`, `showDebugInfo`, `showRulers`,
   `showLayerPanel`, `showPropertiesPanel`, `showMeasureButton` / `…AreaButton` / `…AngleButton`
 - **Behavior:** `autoFit`, `allowDrop`, `darkTheme`, `keyboardNavigation`, `antialiasing`.
+  `autoFit={false}` keeps the current view when the next drawing is loaded, e.g. a new version
+  of the same file; the first drawing is always fitted.
   The canvas follows the screen density (`devicePixelRatio`, capped at 2)
 - **Interaction:** `pickingEnabled`, `highlightOnHover`, `highlightAssociated`, `highlightColor`,
   `selectionColor` (outline of the entity shown in the properties panel),
@@ -104,16 +106,66 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
   sheet name) + `onLayoutChange`. Undefined `layout` — the tabs switch on their own. When the tabs do
   not fit, a ☰ button with the list of all layouts appears
 - **Rulers:** `rulerUnits`
+- **Overview map:** `showMinimap` — the whole drawing with a frame around the part on screen; click or
+  drag to move the view. `minimapPosition` (default `"bottom-left"`), `minimapAutoHide` (default `true`;
+  `false` keeps the map on screen while the whole drawing is in view). Always hidden in viewers narrower
+  than about 480px. Colors: `--dxfk-minimap-bg`, `--dxfk-minimap-border`, `--dxfk-minimap-frame`
 - **Translation:** `messages` — see [Translating the UI](#translating-the-ui)
+- **Coordinates and zoom:** `coordinatesPosition` (default `"bottom-left"`), `coordinatesInline` (one line
+  instead of three; fits the bottom center, which leaves the bottom left corner to the overview map)
 - **Styling:** `classes` (a `ViewerClasses` map of `.dxfk-*` hook classes), `*Position` overlay placement
 
 ### Events (callback props)
 
 `onDxfLoaded`, `onDxfData`, `onError`, `onUnsupportedEntities`, `onResetView`,
-`onFileDropped`, `onEntityHover`, `onEntityClick`, `onEntitiesSelect`,
+`onFileDropped`, `onEntityHover`, `onEntityClick`, `onEntityContextMenu`, `onEntitiesSelect`,
 `onSelectionStart`, `onSelectionEnd`, `onLayerHover`, `onHiddenLayersChange`,
 `onMeasureModeChange`, `onMeasure`, `onMeasureArea`, `onMeasureAngle`, `onMeasureCancel`,
 `onLayoutsLoaded` (`DxfLayoutInfo[]`, the model first), `onLayoutChange`.
+
+`onEntityContextMenu` is for a menu of your own: it tells which entity was right-clicked and where
+(`EntityContextMenuEvent`: the fields of `PickingEvent` plus `clientX` / `clientY`, the pointer position in
+the browser window). Needs `pickingEnabled`.
+
+```tsx
+const [menu, setMenu] = useState<EntityContextMenuEvent | null>(null);
+const menuEl = useRef<HTMLDivElement>(null);
+useEffect(() => {
+  if (!menu || !menuEl.current) return;
+  menuEl.current.popover = "manual"; // as an attribute it is typed only in React 19
+  menuEl.current.showPopover();
+}, [menu]);
+
+<div
+  style={{ display: "flex", flexDirection: "column", height: 600 }}
+  onPointerDown={() => setMenu(null)}
+>
+  <DXFViewer
+    dxfData={dxfData}
+    pickingEnabled
+    onEntityContextMenu={setMenu}
+    renderOverlay={() =>
+      menu && (
+        <div
+          ref={menuEl}
+          style={{ inset: "auto", margin: 0, left: menu.clientX, top: menu.clientY, pointerEvents: "auto" }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <button onClick={() => hideLayer(menu.layer)}>Hide layer {menu.layer}</button>
+        </div>
+      )
+    }
+  />
+</div>
+```
+
+The menu is rendered by `renderOverlay` so that it also works in fullscreen, where the browser shows only what is
+inside the viewer. `popover` puts it above everything else and keeps the viewer from clipping it; the overlay lets
+clicks through to the drawing, hence `pointerEvents: "auto"`.
+
+It comes when the button is released, on every system, and only if the pointer has not moved more than 4px in
+between: the right button also pans the drawing. Ctrl+click on macOS counts as a right click and does not fire
+`onEntityClick`. A right click neither selects the entity nor fires over an empty place.
 
 ### Render-props (custom UI)
 
@@ -124,10 +176,22 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
 
 ```tsx
 const viewer = useRef<DXFViewerHandle>(null);
-// loadDXFFromText / Data / Url / Buffer / Blob, resetView, resize, exportToPNG,
-// getRenderer, highlight, clearHighlight, clearSelection, zoomToEntity, zoomToLayer,
+// loadDXFFromText / Data / Url / Buffer / Blob, resetView, setView, getView, resize,
+// exportToPNG, getRenderer, highlight, clearHighlight, clearSelection, zoomToEntity, zoomToLayer,
 // getAssociations, findAssociationsByHandle, getPickingIndex, clearMeasure, setMeasureMode
 ```
+
+`setView()` opens the drawing at a place of your choice, `getView()` tells where the view is now:
+
+```tsx
+<DXFViewer
+  ref={viewer}
+  url="/drawing.dxf"
+  onDxfLoaded={() => viewer.current?.setView({ x: 500, y: 7250, zoom: 220 })}
+/>
+```
+
+`x`, `y` is the point in the center of the screen, in drawing units; `zoom` is the percentage of the zoom level overlay, where 100 is the whole drawing. What is left out stays as it is. On a sheet the coordinates are those of the sheet. `getView()` returns the same three values (`ViewPosition`), or `null` while there is no drawing.
 
 ## Translating the UI
 

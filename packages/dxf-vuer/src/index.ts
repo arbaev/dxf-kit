@@ -14,7 +14,7 @@ export { default as LayoutTabs } from "./components/LayoutTabs.vue";
 export { useDXFRenderer } from "./composables/useDXFRenderer";
 export { useThreeScene } from "./composables/useThreeScene";
 export { useLayers } from "./composables/useLayers";
-export { usePicking, type PickingEvent } from "./composables/usePicking";
+export { usePicking, type EntityContextMenuEvent, type PickingEvent } from "./composables/usePicking";
 export { useHighlight } from "./composables/useHighlight";
 export { useSnap } from "./composables/useSnap";
 export {
@@ -67,11 +67,12 @@ export {
   getEntityProperties,
   type PropertyRow,
   type PropertySection,
-} from "./utils/entityProperties";
+} from "dxf-interaction";
 export {
   DEFAULT_MESSAGES,
   type ViewerMessages,
-} from "./utils/messages";
+  type ViewPosition,
+} from "dxf-interaction";
 
 // Re-export everything from dxf-render (backward compatibility)
 export * from "dxf-render";

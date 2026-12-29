@@ -1,6 +1,6 @@
 {
   "name": "dxf-vuer",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "Vue 3 DXF file viewer — render AutoCAD DXF drawings in the browser with Three.js. Built-in parser, vector text rendering, TypeScript support.",
   "type": "module",
   "license": "MIT",
@@ -62,13 +62,14 @@
   ],
   "scripts": {
     "build": "vue-tsc -p tsconfig.build.json && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "node ../../scripts/release/guard-publish.mjs"
   },
   "dependencies": {
     "dxf-interaction": "workspace:^"
   },
   "peerDependencies": {
-    "dxf-render": "^1.8.3",
+    "dxf-render": "^1.9.0",
     "three": ">=0.160.0",
     "vue": "^3.4.0"
   },

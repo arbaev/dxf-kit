@@ -172,7 +172,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
+import { resolveMessages, type ViewerMessages } from "dxf-interaction";
 
 interface Props {
   showExportButton?: boolean;

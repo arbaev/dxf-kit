@@ -39,8 +39,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { DxfLayoutInfo } from "dxf-render";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
-import { revealTab, scrollStripByWheel } from "../utils/tabStrip";
+import {
+  resolveMessages,
+  revealTab,
+  scrollStripByWheel,
+  type ViewerMessages,
+} from "dxf-interaction";
 
 const props = defineProps<{
   layouts: DxfLayoutInfo[];

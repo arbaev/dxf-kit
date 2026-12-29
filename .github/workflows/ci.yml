@@ -29,8 +29,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check repository rules
+        run: pnpm check
+
       - name: Build packages
         run: pnpm build
+
+      - name: Check published types
+        run: pnpm check:dist
 
       - name: Run tests
         run: pnpm test

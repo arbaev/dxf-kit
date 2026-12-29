@@ -66,8 +66,12 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import type { PickingEvent } from "../composables/usePicking";
-import { getEntityProperties, type PropertySection } from "../utils/entityProperties";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
+import {
+  getEntityProperties,
+  resolveMessages,
+  type PropertySection,
+  type ViewerMessages,
+} from "dxf-interaction";
 
 interface Props {
   /** Picking event of the currently selected entity, or null when nothing is selected. */

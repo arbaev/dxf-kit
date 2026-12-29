@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0
+
+### Features
+
+- **Scene and drawing controllers.** `createThreeSceneController()` and `createDXFRendererController()` run the scene and the drawing in it: loading, sheets, fitting or keeping the view, layers, theme. The viewers used to carry copies.
+- **`setView()` and `getView()`** of `createDXFRendererController()` set and read the place on screen (`ViewPosition`): the center in drawing coordinates and the zoom percentage.
+- **Overview map.** `createMinimapController()` takes its picture when the drawing changes, places the frame of the current view and moves the view on click and drag. Pure helpers: `getMinimapSize()`, `getMinimapFrame()`, `sceneToMinimap()`, `minimapToScene()`, `isRectInside()`.
+- **Right click on an entity.** `createPickingController()` takes `onContextMenu`, called with the entity and the pointer position (`EntityContextMenuEvent`). It tells a click from a drag and evens out the systems: Windows sends `contextmenu` after the release, macOS and Linux on the press.
+- **`moveViewOrigin()`** keeps the same part of a drawing on screen when its scene gets another origin offset.
+- **What the built-in UI of the viewers shares:** `DEFAULT_MESSAGES`, `resolveMessages()` and `formatMessage()`, `getEntityProperties()`, `niceTickStep()` and `formatTickLabel()`, `scrollStripByWheel()` and `revealTab()`.
+
+### Bug Fixes
+
+- **`createPickingController()` calls `onClick` for the left button only.**
+- **`dispose()` of the measurement controllers** removes their overlay from the scene and frees it, so the same controller can be attached to a new scene.
+
+### Dependencies
+
+- `dxf-render` peer range raised to `^1.9.0`: the overview map uses its `renderOverview()`.
+
 ## 0.3.0
 
 ### Features

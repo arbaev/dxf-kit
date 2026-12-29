@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import * as THREE from "three";
 import {
   screenToWorldPoint,
@@ -7,6 +7,9 @@ import {
   ensurePositionCapacity,
   isPanGesture,
 } from "../pointerTool";
+import { createMeasurementController } from "../measurement";
+import { createAreaMeasurementController } from "../areaMeasurement";
+import { createAngleMeasurementController } from "../angleMeasurement";
 
 /** Symmetric orthographic frustum, matching `useCamera` defaults. */
 function makeCamera(): THREE.OrthographicCamera {
@@ -128,5 +131,31 @@ describe("isPanGesture", () => {
     expect(isPanGesture(4, 0)).toBe(true);
     expect(isPanGesture(0, 4)).toBe(true);
     expect(isPanGesture(3, 3)).toBe(true); // hypot ≈ 4.24
+  });
+});
+
+describe("measurement tools after dispose()", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["distance", createMeasurementController],
+    ["area", createAreaMeasurementController],
+    ["angle", createAngleMeasurementController],
+  ])("%s: leaves the old scene and draws in the next one", (_name, create) => {
+    vi.stubGlobal("window", new EventTarget());
+    const tool = create(() => {});
+    const attach = () => {
+      const scene = new THREE.Scene();
+      const canvas = Object.assign(new EventTarget(), { style: {} }) as unknown as HTMLCanvasElement;
+      tool.attach(canvas, scene, makeCamera(), null, () => ({ x: 0, y: 0, z: 0 }), () => {});
+      tool.setEnabled(true);
+      return scene;
+    };
+
+    const first = attach();
+    expect(first.children).toHaveLength(1);
+    tool.dispose();
+    expect(first.children).toHaveLength(0);
+    expect(attach().children).toHaveLength(1);
   });
 });

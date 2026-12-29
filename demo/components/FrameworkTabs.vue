@@ -2,7 +2,8 @@
   <section class="stack" id="stack" aria-labelledby="stack-heading">
     <h2 id="stack-heading">Works with your stack</h2>
     <p class="stack-subtitle">
-      Same engine, your framework — pick one, only the integration code changes.
+      Same engine, your framework — pick one, only the integration code changes. Svelte, Angular and
+      others use the Web Component or dxf-render directly.
     </p>
 
     <div class="stack-tabs" role="tablist" aria-label="Framework wrappers">
@@ -119,7 +120,9 @@ async function copyInstall() {
 
 <style scoped>
 .stack {
-  max-width: var(--content-max-width);
+  /* Auto margins stop a flex item from stretching, so without the 100% cap
+     the longest line of code sets the width and pushes the page sideways. */
+  max-width: min(100%, var(--content-max-width));
   margin: var(--spacing-xl) auto 0;
   text-align: center;
 }
@@ -133,7 +136,9 @@ async function copyInstall() {
 
 .stack-subtitle {
   color: var(--text-secondary);
-  margin-bottom: var(--spacing-md);
+  max-width: 660px;
+  margin: 0 auto var(--spacing-md);
+  text-wrap: balance;
 }
 
 .stack-tabs {
@@ -251,7 +256,7 @@ async function copyInstall() {
 
 .stack-action {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 1rem;
   color: var(--primary-color);
   text-decoration: none;
 }

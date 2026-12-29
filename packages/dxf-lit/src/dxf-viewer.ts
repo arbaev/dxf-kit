@@ -3,7 +3,7 @@ import { property, state, query } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { Vector3 } from "three";
-import type { WebGLRenderer } from "three";
+import type { Box3, WebGLRenderer } from "three";
 import type {
   DxfData,
   AntialiasingMode,
@@ -28,6 +28,8 @@ import {
   type MeasurePoint,
 } from "dxf-render";
 import {
+  createThreeSceneController,
+  createDXFRendererController,
   createPickingController,
   createHighlightController,
   createSnapController,
@@ -35,6 +37,7 @@ import {
   createMeasurementController,
   createAreaMeasurementController,
   createAngleMeasurementController,
+  type EntityContextMenuEvent,
   type PickingEvent,
   type PickingController,
   type HighlightController,
@@ -51,8 +54,13 @@ import {
   type MeasureResult,
   type AreaMeasureResult,
   type AngleMeasureResult,
+  type ViewerMessages,
+  type ViewPosition,
+  type DebugInfo,
+  type DXFRendererController,
+  type ThreeSceneController,
 } from "dxf-interaction";
-import { resolveMessages, type ViewerMessages } from "./utils/messages";
+import { resolveMessages } from "./utils/messages";
 import {
   computeMeasureLabel,
   computeAreaLabel,
@@ -63,11 +71,10 @@ import {
   type KeyboardNavigationController,
 } from "./render/keyboard-navigation";
 import type { MapControls } from "three/addons/controls/MapControls.js";
-import { createThreeSceneController, type ThreeSceneController } from "./render/three-scene";
-import { createDXFRendererController, type DXFRendererController, type DebugInfo } from "./render/dxf-renderer";
 import { LayersController } from "./controllers/layers";
 import { computeViewerUnits, type ViewerUnits } from "./utils/viewer-units";
 import { viewerStyles } from "./styles";
+import type { DxfMinimapElement } from "./components/minimap";
 import type { DxfRulerElement } from "./components/ruler";
 import type {
   OverlayPosition,
@@ -187,12 +194,16 @@ export class DxfViewerElement extends LitElement {
   @property({ converter: booleanConverter, attribute: "show-layer-panel" }) showLayerPanel = true;
 
   // --- Behavior ------------------------------------------------------------
+  /** Fit the camera to every loaded drawing; when false, the next one keeps the current view. */
+  @property({ converter: booleanConverter, attribute: "auto-fit" }) autoFit = true;
   @property({ converter: booleanConverter, attribute: "allow-drop" }) allowDrop = false;
   @property({ converter: booleanConverter, attribute: "keyboard-navigation" }) keyboardNavigation = true;
 
   // --- Overlay positions ---------------------------------------------------
   @property({ type: String, attribute: "file-name-position" }) fileNamePosition: OverlayPosition = "top-left";
   @property({ type: String, attribute: "coordinates-position" }) coordinatesPosition: OverlayPosition = "bottom-left";
+  /** Coordinates and zoom in one line, e.g. for the bottom center. */
+  @property({ converter: booleanConverter, attribute: "coordinates-inline" }) coordinatesInline = false;
   @property({ type: String, attribute: "debug-position" }) debugPosition: OverlayPosition = "bottom-center";
   @property({ type: String, attribute: "toolbar-position" }) toolbarPosition: OverlayPosition = "top-right";
   @property({ type: String, attribute: "properties-panel-position" }) propertiesPanelPosition: OverlayPosition = "top-left";
@@ -242,12 +253,25 @@ export class DxfViewerElement extends LitElement {
   /** Show the Model / sheet tabs along the bottom edge when the drawing has sheets. */
   @property({ converter: booleanConverter, attribute: "show-layout-tabs" }) showLayoutTabs = false;
 
+  // --- Overview map --------------------------------------------------------
+  /**
+   * Show the whole drawing with a frame around the part on screen. Click or drag to move the
+   * view. Hidden in viewers narrower than about 480px.
+   */
+  @property({ converter: booleanConverter, attribute: "show-minimap" }) showMinimap = false;
+  @property({ type: String, attribute: "minimap-position" }) minimapPosition: OverlayPosition = "bottom-left";
+  /** Hide the overview map while the whole drawing is in view. */
+  @property({ converter: booleanConverter, attribute: "minimap-auto-hide" }) minimapAutoHide = true;
+
   // --- Internal reactive state --------------------------------------------
   @state() private _isLoading = false;
   @state() private _loadingPhase: LoadingPhase = "";
   @state() private _displayProgress = 0;
   @state() private _zoomPercent = 100;
   @state() private _debugInfo: DebugInfo = { fps: 0, drawCalls: 0, triangles: 0, lines: 0 };
+  /** Scene-space box of the tab on screen; null while there is none. */
+  @state() private _viewBox: Box3 | null = null;
+  @state() private _layersVersion = 0;
   @state() private _errorMessage: string | null = null;
   @state() private _webGLSupported = true;
   @state() private _webGLError: string | null = null;
@@ -283,6 +307,8 @@ export class DxfViewerElement extends LitElement {
     setDisplayProgress: (v) => { this._displayProgress = v; },
     setZoomPercent: (v) => { this._zoomPercent = v; },
     setDebugInfo: (v) => { this._debugInfo = v; },
+    setViewBox: (v) => { this._viewBox = v; },
+    onLayersApplied: () => { this._layersVersion++; },
   });
   private _layers = new LayersController(this, {
     getStorageKey: () => (this.persistLayersKey ? `${this.persistLayersKey}:${this.fileName || "default"}` : null),
@@ -317,7 +343,6 @@ export class DxfViewerElement extends LitElement {
     getCamera: () => this._renderer.getCamera(),
     getControls: () => this._renderer.getControls() as unknown as MapControls | null,
     resetView: () => this.resetView(),
-    render: () => this._renderer.render(),
   });
 
   private _resizeObserver: ResizeObserver | null = null;
@@ -422,9 +447,12 @@ export class DxfViewerElement extends LitElement {
     this.addEventListener("dragover", this._handleDragOver);
     this.addEventListener("dragleave", this._handleDragLeave);
     this.addEventListener("drop", this._handleDrop);
+    // Moved in the document: updated() creates the scene again
+    if (this.hasUpdated) this.requestUpdate();
   }
 
-  override firstUpdated(): void {
+  /** Create the scene and all that hangs on it; `disconnectedCallback()` releases it. */
+  private _initScene(): void {
     const mount = this._canvasMount;
     if (!mount) return;
 
@@ -449,6 +477,20 @@ export class DxfViewerElement extends LitElement {
 
     const renderer = this._renderer.getRenderer();
     if (renderer && this.keyboardNavigation) this._keyboard.attach(renderer.domElement);
+
+    this._resizeObserver = new ResizeObserver(() => {
+      if (this._canvasMount) this._renderer.handleResize(this._canvasMount);
+    });
+    try {
+      // Device pixels: also fires when only the screen density changes
+      this._resizeObserver.observe(this, { box: "device-pixel-content-box" });
+    } catch {
+      this._resizeObserver.observe(this); // no such box in this browser
+    }
+  }
+
+  override firstUpdated(): void {
+    this._initScene();
 
     // Seed guards with current values so the first `updated` cycle is a no-op.
     this._urlGuard = this.url;
@@ -475,16 +517,6 @@ export class DxfViewerElement extends LitElement {
       void this.loadDXFFromUrl(this.url);
     } else if (this.dxfData && (this.dxfData.entities?.length ?? 0) > 0) {
       void this.loadDXFFromData(this.dxfData);
-    }
-
-    this._resizeObserver = new ResizeObserver(() => {
-      if (this._canvasMount) this._renderer.handleResize(this._canvasMount);
-    });
-    try {
-      // Device pixels: also fires when only the screen density changes
-      this._resizeObserver.observe(this, { box: "device-pixel-content-box" });
-    } catch {
-      this._resizeObserver.observe(this); // no such box in this browser
     }
   }
 
@@ -521,7 +553,14 @@ export class DxfViewerElement extends LitElement {
   };
 
   override updated(changed: PropertyValues): void {
-    if (!this._initialized) return;
+    if (!this._initialized) {
+      if (!this.isConnected) return;
+      // Back in the document: show the same drawing, or the one set in the meantime
+      this._initScene();
+      const isNew = this.dxfData !== this._dxfDataGuard && (this.dxfData?.entities?.length ?? 0) > 0;
+      const dxf = isNew ? this.dxfData : this._lastLoadedDxf;
+      if (dxf) void this.loadDXFFromData(dxf);
+    }
 
     if (this.url !== this._urlGuard) {
       this._urlGuard = this.url;
@@ -706,6 +745,7 @@ export class DxfViewerElement extends LitElement {
         dxf,
         this.darkTheme,
         this.fontUrl || undefined,
+        this.autoFit,
       );
       await this._finishLoading(dxf, unsupported);
     } catch (error) {
@@ -731,6 +771,7 @@ export class DxfViewerElement extends LitElement {
         data,
         this.darkTheme,
         this.fontUrl || undefined,
+        this.autoFit,
       );
       await this._finishLoading(data, unsupported);
     } catch (error) {
@@ -949,6 +990,7 @@ export class DxfViewerElement extends LitElement {
     this._picking.attach(renderer.domElement, camera, {
       onHover: this._handleEntityHover,
       onClick: this._handleEntityClick,
+      onContextMenu: this._handleEntityContextMenu,
     });
   }
 
@@ -1000,6 +1042,10 @@ export class DxfViewerElement extends LitElement {
   private _handleEntityClick = (event: PickingEvent): void => {
     this._selectedEntity = event;
     this._emit("entity-click", event);
+  };
+
+  private _handleEntityContextMenu = (event: EntityContextMenuEvent): void => {
+    this._emit("entity-contextmenu", event);
   };
 
   /** Outline the entity whose properties the panel shows. */
@@ -1223,6 +1269,16 @@ export class DxfViewerElement extends LitElement {
     this._emit("reset-view", undefined);
   }
 
+  /** Show a place of the drawing; what is left out stays as it is. */
+  setView(view: Partial<ViewPosition>): void {
+    this._renderer.setView(view);
+  }
+
+  /** The place on screen, or null while there is no drawing. */
+  getView(): ViewPosition | null {
+    return this._renderer.getView();
+  }
+
   /** Recompute the canvas size from the current container bounds. */
   resize(): void {
     if (this._canvasMount) this._renderer.handleResize(this._canvasMount);
@@ -1297,7 +1353,10 @@ export class DxfViewerElement extends LitElement {
       ${this._hasDXFData ? this._renderMeasureLabels() : nothing}
       ${this._isLoading ? this._renderLoading() : nothing}
       ${!this._isLoading && this._errorMessage ? this._renderError() : nothing}
-      ${!this._isLoading && !this._errorMessage && !this._hasDXFData
+      ${!this._isLoading &&
+      !this._errorMessage &&
+      !this._hasDXFData &&
+      this._webGLSupported
         ? this._renderEmptyState()
         : nothing}
       ${this._isDragOver ? this._renderDropOverlay() : nothing}
@@ -1386,6 +1445,7 @@ export class DxfViewerElement extends LitElement {
                 ? html`<div class="dxfk-file-name-overlay" part="file-name">${this.fileName}</div>`
                 : nothing}
               ${this.toolbarPosition === pos ? this._renderToolbarSlot() : nothing}
+              ${this.showMinimap && this.minimapPosition === pos ? this._renderMinimap() : nothing}
               ${this.coordinatesPosition === pos && (this.showCoordinates || this.showZoomLevel)
                 ? this._renderCoordinates()
                 : nothing}
@@ -1586,21 +1646,47 @@ export class DxfViewerElement extends LitElement {
     `;
   }
 
+  private _renderMinimap() {
+    const camera = this._renderer.getCamera();
+    const controls = this._renderer.getControls() as unknown as DxfMinimapElement["controls"] | null;
+    if (!this._viewBox || !camera || !controls) return nothing;
+    return html`
+      <dxf-minimap
+        part="minimap"
+        exportparts="minimap-frame"
+        role="img"
+        aria-label=${this._texts.minimap}
+        .camera=${camera}
+        .controls=${controls}
+        .renderOverview=${this._renderer.renderOverview}
+        .navigate=${this._renderer.panTo}
+        .box=${this._viewBox}
+        .layersVersion=${this._layersVersion}
+        .autoHide=${this.minimapAutoHide}
+        ?dark-theme=${this.darkTheme}
+      ></dxf-minimap>
+    `;
+  }
+
   private _renderCoordinates() {
     const naClass = (visible: boolean) =>
       classMap({ "dxfk-coord-value": true, "dxfk-coord-value--na": !visible });
+    const overlayClass = classMap({
+      "dxfk-coordinates-overlay": true,
+      "dxfk-coordinates-overlay--inline": this.coordinatesInline,
+    });
     return html`
-      <div class="dxfk-coordinates-overlay" part="coordinates">
+      <div class=${overlayClass} part="coordinates">
         ${this.showCoordinates
           ? html`
               <div class="dxfk-coord-row">
-                <span class="dxfk-coord-label">X</span>
+                <span class="dxfk-coord-label">X:</span>
                 <span class=${naClass(this._isCursorVisible)}>
                   ${this._isCursorVisible ? this._cursorX.toFixed(2) : this._texts.notAvailable}
                 </span>
               </div>
               <div class="dxfk-coord-row">
-                <span class="dxfk-coord-label">Y</span>
+                <span class="dxfk-coord-label">Y:</span>
                 <span class=${naClass(this._isCursorVisible)}>
                   ${this._isCursorVisible ? this._cursorY.toFixed(2) : this._texts.notAvailable}
                 </span>
@@ -1610,7 +1696,6 @@ export class DxfViewerElement extends LitElement {
         ${this.showZoomLevel
           ? html`
               <div class="dxfk-coord-row">
-                <span class="dxfk-coord-label">Z</span>
                 <span class="dxfk-coord-value dxfk-zoom-value">${this._zoomPercent}%</span>
               </div>
             `

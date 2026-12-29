@@ -27,7 +27,7 @@
 npm install dxf-vuer dxf-render three
 ```
 
-Peer dependencies: `vue >= 3.4`, `three >= 0.160`, `dxf-render >= 1.8.3`.
+Peer dependencies: `vue >= 3.4`, `three >= 0.160`, `dxf-render >= 1.9.0`.
 
 > **Upgrading from v2.x?** v3.0's only breaking change renames every public CSS
 > class to the `.dxfk-*` prefix and every CSS variable to `--dxfk-*` (shared now
@@ -60,7 +60,7 @@ async function loadFile(file) {
 
 | Component             | Description                                                                                        |
 | --------------------- | -------------------------------------------------------------------------------------------------- |
-| `DXFViewer`           | Main viewer: Three.js scene, layer panel, toolbar, rulers, measurement, properties panel, drag-and-drop, dark theme, slots |
+| `DXFViewer`           | Main viewer: Three.js scene, layer panel, toolbar, rulers, overview map, measurement, properties panel, drag-and-drop, dark theme, slots |
 | `ViewerToolbar`       | Toolbar with export, fit-to-view, fullscreen + measurement buttons. Has `#extra` slot for custom buttons |
 | `FileUploader`        | File input button. Emits `file-selected` with `File`                                               |
 | `LayerPanel`          | Collapsible layer-visibility panel with color indicators + prefix grouping                         |
@@ -88,12 +88,13 @@ async function loadFile(file) {
 | `layerPanelCollapsed`  | `boolean`          | `false`           | Open with the layer panel collapsed to its header, so that it does not cover the drawing |
 | `allowDrop`            | `boolean`          | `false`           | Enable drag-and-drop file loading                                                                                                                                       |
 | `darkTheme`            | `boolean`          | `false`           | Dark theme for viewer and scene                                                                                                                                         |
-| `autoFit`              | `boolean`          | `true`            | Auto-fit camera to drawing on load                                                                                                                                      |
+| `autoFit`              | `boolean`          | `true`            | Fit the camera to every loaded drawing. `false` keeps the current view (place and zoom) when the next drawing is loaded, e.g. a new version of the same file. The first drawing, and one opened after a paper space sheet, are always fitted; `resetView()` fits at any time |
 | `antialiasing`         | `AntialiasingMode` | `"msaa"`          | Anti-aliasing mode (init-time only — recreate the component via `:key` to switch)                                                                                       |
 | `fontUrl`              | `string`           | `""`              | Custom font URL for text rendering                                                                                                                                      |
 | `fileNamePosition`     | `OverlayPosition`  | `"top-left"`      | Position of file name overlay                                                                                                                                           |
 | `toolbarPosition`      | `OverlayPosition`  | `"top-right"`     | Position of toolbar                                                                                                                                                     |
 | `coordinatesPosition`  | `OverlayPosition`  | `"bottom-left"`   | Position of coordinates overlay                                                                                                                                         |
+| `coordinatesInline`    | `boolean`          | `false`           | Coordinates and zoom in one line instead of three. Fits the bottom center, which leaves the bottom left corner to the overview map |
 | `debugPosition`        | `OverlayPosition`  | `"bottom-center"` | Position of debug overlay                                                                                                                                               |
 | `layerPanelPosition`   | `OverlayPosition`  | `"bottom-right"`  | Position of layer panel                                                                                                                                                 |
 | `overlayPosition`      | `OverlayPosition`  | `"top-center"`    | Position of `#overlay` slot content                                                                                                                                     |
@@ -124,6 +125,9 @@ async function loadFile(file) {
 | `layout`                     | `string`                           | `undefined`       | Named v-model (`v-model:layout`). Drawing tab to show: `"Model"` or a sheet name. Undefined — the tabs switch on their own, starting from the model. See [Layouts](#layouts-paper-space) |
 | `messages`                   | `Partial<ViewerMessages>`          | `undefined`       | Translated texts of the built-in UI. See [Translating the UI](#translating-the-ui) |
 | `showLayoutTabs`             | `boolean`                          | `false`           | Show the Model / sheet tabs along the bottom edge when the drawing has sheets |
+| `showMinimap`                | `boolean`                          | `false`           | Show the overview map: the whole drawing with a frame around the part on screen. See [Overview map](#overview-map) |
+| `minimapPosition`            | `OverlayPosition`                  | `"bottom-left"`   | Corner of the overview map |
+| `minimapAutoHide`            | `boolean`                          | `true`            | Hide the overview map while the whole drawing is in view. Set to `false` to keep it on screen |
 
 `OverlayPosition` = `"top-left"` | `"top-center"` | `"top-right"` | `"bottom-left"` | `"bottom-center"` | `"bottom-right"`
 
@@ -194,7 +198,8 @@ The canvas follows the screen density (`devicePixelRatio`, capped at 2), also wh
 | `reset-view`           | —                      | Emitted when view is reset to fit                                                    |
 | `file-dropped`         | `string`               | File name when a file is dropped                                                     |
 | `entity-hover`         | `PickingEvent \| null` | Hover changed (only when `pickingEnabled`). `null` when the cursor leaves the entity |
-| `entity-click`         | `PickingEvent`         | Tap on an entity. Mousedown→up that moves more than 4px is treated as pan, not click |
+| `entity-click`         | `PickingEvent`         | Tap or left click on an entity. Mousedown→up that moves more than 4px is treated as pan, not click |
+| `entity-contextmenu`   | `EntityContextMenuEvent` | Right click on an entity (only when `pickingEnabled`), not a right-button drag. `PickingEvent` plus `clientX` / `clientY`, see [Context menu](#context-menu) |
 | `entities-select`      | `PickingEvent[]`       | Final result of a rectangle drag (only when `rectangleSelection`). Empty array if the rect didn't cover anything |
 | `selection-start`      | `"window" \| "crossing"` | Fired when a rectangle drag passes the 4px threshold. Payload is the resolved mode |
 | `selection-end`        | —                      | Fired after `entities-select` or when the drag is cancelled (Esc) |
@@ -219,6 +224,8 @@ The canvas follows the screen density (`devicePixelRatio`, capped at 2), also wh
 | `loadDXFFromBlob(blob: Blob)`              | Load from a Blob / File (file inputs, storage SDKs, fetch().blob()); decoded like `loadDXFFromBuffer` |
 | `resize()`                                 | Trigger viewer resize                                                                       |
 | `resetView()`                              | Fit camera to drawing                                                                       |
+| `setView({ x?, y?, zoom? })`               | Show a place of the drawing: `x`, `y` is the point in the center of the screen, in drawing units; `zoom` is the percentage of the zoom level overlay, where 100 is the whole drawing. What is left out stays as it is. Works on the open sheet, in its coordinates |
+| `getView()`                                | The place on screen as `{ x, y, zoom }` (`ViewPosition`), not rounded, or `null` while there is no drawing. Pass it to `setView()` to return there |
 | `exportToPNG()`                            | Trigger PNG download, in device pixels (twice the CSS size on a 2x screen)                  |
 | `getRenderer()`                            | Access the underlying Three.js `WebGLRenderer`                                              |
 | `highlight(handles: string[])`             | Draw the highlight overlay over the listed entities (e.g. when an external UI selects them) |
@@ -279,6 +286,55 @@ interface PickingEvent {
   association?: EntityAssociation; // see below
 }
 ```
+
+### Context menu
+
+The viewer has no menu of its own. `entity-contextmenu` tells which entity was right-clicked and where to open yours: it carries the fields of `PickingEvent` plus `clientX` / `clientY`, the pointer position in the browser window.
+
+```vue
+<script setup lang="ts">
+import { ref, watchPostEffect } from "vue";
+import { DXFViewer, type DxfData, type EntityContextMenuEvent } from "dxf-vuer";
+
+defineProps<{ dxfData: DxfData }>();
+const menu = ref<EntityContextMenuEvent | null>(null);
+const menuEl = ref<HTMLElement | null>(null);
+watchPostEffect(() => menuEl.value?.showPopover());
+const hiddenLayers = ref<string[]>([]);
+
+function hideLayer(layer: string) {
+  hiddenLayers.value = [...hiddenLayers.value, layer];
+  menu.value = null;
+}
+</script>
+
+<template>
+  <div style="display: flex; flex-direction: column; height: 600px" @pointerdown="menu = null">
+    <DXFViewer
+      v-model:hidden-layers="hiddenLayers"
+      :dxf-data="dxfData"
+      picking-enabled
+      @entity-contextmenu="menu = $event"
+    >
+      <template #overlay>
+        <div
+          v-if="menu"
+          ref="menuEl"
+          popover="manual"
+          :style="{ inset: 'auto', margin: 0, left: `${menu.clientX}px`, top: `${menu.clientY}px`, pointerEvents: 'auto' }"
+          @pointerdown.stop
+        >
+          <button @click="hideLayer(menu.layer)">Hide layer {{ menu.layer }}</button>
+        </div>
+      </template>
+    </DXFViewer>
+  </div>
+</template>
+```
+
+The menu sits in the `#overlay` slot so that it also works in fullscreen, where the browser shows only what is inside the viewer. `popover` puts it above everything else and keeps the viewer from clipping it; the slot lets clicks through to the drawing, hence `pointerEvents: 'auto'`.
+
+The event comes when the button is released, on every system, and only if the pointer has not moved more than 4px in between: the right button also pans the drawing. Ctrl+click on macOS counts as a right click and does not fire `entity-click`. A right click neither selects the entity nor fires over an empty place.
 
 ### How highlighting works
 
@@ -623,6 +679,27 @@ function onLayoutsLoaded(list) {
 
 See the [dxf-render README](https://github.com/arbaev/dxf-kit/tree/main/packages/dxf-render#layouts-paper-space) for the engine API and the current limits.
 
+## Overview map
+
+`showMinimap` adds a small picture of the whole drawing with a frame around the part on screen. Click the map to move the view there, or drag the frame:
+
+```vue
+<DXFViewer :dxf-data="dxfData" show-minimap />
+```
+
+- The map appears once you zoom in and hides while the whole drawing is in view. To keep it on screen, set `:minimap-auto-hide="false"`.
+- In a viewer narrower than about 480px it is always hidden: there it would cover the drawing.
+- `minimapPosition` picks one of the six overlay positions. The layer panel takes the right side of the viewer, and in a low viewer an open properties panel reaches the bottom left corner; if they overlap the map, move one of them.
+- The picture follows the current tab, the visible layers and the theme. It covers the same area as "fit to view".
+
+| Variable                  | Default (light)         | Default (dark)        | Purpose                              |
+| ------------------------- | ----------------------- | --------------------- | ------------------------------------ |
+| `--dxfk-minimap-bg`       | `rgba(255,255,255,.95)` | `rgba(30,30,30,.95)`  | Background of the map                |
+| `--dxfk-minimap-border`   | `#bdbdbd`               | `#555`                | Border of the map                    |
+| `--dxfk-minimap-frame`    | `#ff6b1a`               | `#ff6b1a`             | Frame around the part on screen      |
+
+Hook classes: `.dxfk-minimap` (the map; also the `minimap` key in [`classes`](#3-classes-prop-headless-ui-style)) and `.dxfk-minimap-frame`.
+
 ## Rulers
 
 Set `showRulers` to render a horizontal ruler along the top edge of the canvas and a vertical ruler along the left edge. Both stay synchronized with pan / zoom, ticks adapt density based on the current zoom level, and a cursor marker (a line in `--dxfk-ruler-cursor`) tracks the mouse position on both axes.
@@ -774,12 +851,12 @@ While a measurement tool is active and `snapToGeometry` is `true` (the default),
 | Snap | Marker | Where |
 | ---- | ------ | ----- |
 | endpoint | □ square | ends of lines, arcs, polyline/MLINE/leader segments, SOLID/3DFACE corners, spline ends |
-| midpoint | △ triangle | midpoint of straight segments and arcs |
-| center | ○ circle | center of circles, arcs, ellipses |
-| quadrant | ◇ diamond | the 0/90/180/270° points of circles, arcs, ellipses |
+| midpoint | △ triangle | midpoint of straight segments and arcs, polyline arc segments included |
+| center | ○ circle | center of circles, arcs, polyline arc segments, ellipses |
+| quadrant | ◇ diamond | the 0/90/180/270° points of circles, arcs, polyline arc segments, ellipses |
 | node | ✕ cross | `POINT` entities |
 
-Snapping engages only during measurement, so it never interferes with picking or panning. It reuses the picking index when `pickingEnabled` is on, otherwise it builds a lightweight index lazily the first time you enter a measurement mode — so it works even without picking. Set `:snap-to-geometry="false"` to place points exactly under the cursor. The marker is tinted with `measureColor`. (Entity-intersection snaps and polyline bulge-arc midpoints are not yet supported.)
+Snapping engages only during measurement, so it never interferes with picking or panning. It reuses the picking index when `pickingEnabled` is on, otherwise it builds a lightweight index lazily the first time you enter a measurement mode — so it works even without picking. Set `:snap-to-geometry="false"` to place points exactly under the cursor. The marker is tinted with `measureColor`. (Entity-intersection snaps are not yet supported.)
 
 ### Interaction with pan / zoom
 
@@ -883,6 +960,7 @@ Available variables:
 | `--dxfk-measure-color`                | `#ff6b1a`              | Measurement segment, marker dots, label background (cascades from `measureColor` prop) |
 | `--dxfk-layout-tabs-height`           | `28px`                 | Height of the layout tabs strip (`showLayoutTabs`) |
 | `--dxfk-layout-tabs-bg`               | `#f0f0f0`              | Background of the layout tabs strip (light theme) |
+| `--dxfk-minimap-bg` / `-border` / `-frame` | see [Overview map](#overview-map) | Colors of the overview map |
 | `--dxfk-tooltip-bg`                   | `#fff`                 | Background of the toolbar tooltips (`#1e1e1e` in the dark theme) |
 | `--dxfk-tooltip-text`                 | `--dxfk-text-color`    | Text of the toolbar tooltips (`#e0e0e0` in the dark theme) |
 | `--dxfk-tooltip-border`               | `--dxfk-border-color`  | Border of the toolbar tooltips (`#444` in the dark theme) |
@@ -935,6 +1013,8 @@ Stable hook classes:
 | `.dxfk-layout-tab`             | One tab                                                      |
 | `.dxfk-layout-menu`            | ☰ button with the list of all layouts, shown when the tabs do not fit |
 | `.dxfk-layout-tab--active`     | Modifier — the tab being shown                               |
+| `.dxfk-minimap`                | Overview map (gated by `showMinimap`)                        |
+| `.dxfk-minimap-frame`          | Frame on the overview map around the part on screen          |
 | `.dxfk-dark`                   | Modifier — added to `.dxfk-viewer` / `.dxfk-toolbar` / `.dxfk-layer-panel` / `.dxfk-ruler-*` when `darkTheme` is on |
 
 These class names are part of the public API — they won't change between patch / minor versions.
@@ -984,6 +1064,7 @@ Available keys (`ViewerClasses` interface, all optional):
 | `toolbar`            | `.dxfk-toolbar` (the default `ViewerToolbar`)|
 | `layerPanel`         | `.dxfk-layer-panel`                          |
 | `layoutTabs`         | `.dxfk-layout-tabs`                          |
+| `minimap`            | `.dxfk-minimap`                              |
 | `fileNameOverlay`    | `.dxfk-file-name-overlay`                    |
 | `coordinatesOverlay` | `.dxfk-coordinates-overlay`                  |
 | `debugOverlay`       | `.dxfk-debug-overlay`                        |

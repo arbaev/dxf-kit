@@ -63,6 +63,8 @@ export interface ViewerClasses {
   propertiesPanel?: string;
   /** Layout tabs strip — applied to `.dxfk-layout-tabs`. */
   layoutTabs?: string;
+  /** Overview map — applied to `.dxfk-minimap`. */
+  minimap?: string;
   /** File name overlay — applied to `.dxfk-file-name-overlay`. */
   fileNameOverlay?: string;
   /** Cursor coordinates / zoom overlay — applied to `.dxfk-coordinates-overlay`. */

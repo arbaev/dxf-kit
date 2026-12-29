@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  cleanDimensionMText,
   replaceSpecialChars,
   parseTextWithUnderline,
   parseMTextContent,
@@ -358,6 +359,36 @@ describe("parseMTextContent", () => {
     expect(result[0].leftMargin).toBeUndefined();
   });
 
+  const paragraphs = (raw: string, scale?: number) =>
+    parseMTextContent(raw, 1, 1, scale).map((l) => [l.firstIndent, l.leftMargin, l.tabStops]);
+
+  it("keeps the paragraph format until the next \\p code", () => {
+    expect(paragraphs("title\\P\\pxi-3,l4,t4;1.^Ione\\P2.^Itwo\\P\\pi0;three")).toEqual([
+      [undefined, undefined, undefined],
+      [-3, 4, [4]],
+      [-3, 4, [4]],
+      [0, 4, [4]],
+    ]);
+  });
+
+  it("does not end the paragraph format at a closing brace", () => {
+    expect(paragraphs("{\\pi2,l5;one}\\Ptwo")[1]).toEqual([2, 5, undefined]);
+  });
+
+  it("resets the paragraph format with * and tz", () => {
+    expect(paragraphs("\\pi-3,l4,t4;one\\P\\pi*,l*,t*;two")[1]).toEqual([undefined, undefined, undefined]);
+    expect(paragraphs("\\pt4;one\\P\\ptz;two")[1][2]).toBeUndefined();
+  });
+
+  it("reads several tab stops, without a comma before them too, and skips right and center ones", () => {
+    expect(paragraphs("\\pxi-3,l4t4,8.5;x")).toEqual([[-3, 4, [4, 8.5]]]);
+    expect(paragraphs("\\pxt12,r5,c8,6;x")[0][2]).toEqual([6, 12]);
+  });
+
+  it("scales indents and tab stops with the block", () => {
+    expect(paragraphs("\\pi-3,l4,t4,8;x", 10)).toEqual([[-30, 40, [40, 80]]]);
+  });
+
   it("strips \\pxqc; alignment code", () => {
     const result = parseMTextContent("\\pxqc;centered text");
     expect(result).toHaveLength(1);
@@ -649,5 +680,66 @@ describe("getTextVAlign", () => {
 
   it("returns 'top' for valign=3", () => {
     expect(getTextVAlign(3)).toBe("top");
+  });
+});
+
+// ── cleanDimensionMText ──────────────────────────────────────────────────
+
+describe("cleanDimensionMText", () => {
+  it("returns plain text unchanged", () => {
+    expect(cleanDimensionMText("25.40")).toBe("25.40");
+  });
+
+  it("removes alignment codes (\\A1;)", () => {
+    expect(cleanDimensionMText("\\A1;25.40")).toBe("25.40");
+  });
+
+  it("removes font codes (\\fArial|b0|i0;)", () => {
+    expect(cleanDimensionMText("\\fArial|b0|i0;Hello")).toBe("Hello");
+  });
+
+  it("removes color codes (\\c1; and \\C1;)", () => {
+    expect(cleanDimensionMText("\\c1;Red")).toBe("Red");
+    expect(cleanDimensionMText("\\C5;Blue")).toBe("Blue");
+  });
+
+  it("removes height codes (\\H2.5; and \\h2.5;)", () => {
+    expect(cleanDimensionMText("\\H2.5;Text")).toBe("Text");
+    expect(cleanDimensionMText("\\h3.0;Text")).toBe("Text");
+  });
+
+  it("removes underline/overline/strikethrough toggles (\\L, \\O, \\K)", () => {
+    expect(cleanDimensionMText("\\LUnderlined\\L")).toBe("Underlined");
+    expect(cleanDimensionMText("\\OOverlined\\O")).toBe("Overlined");
+    expect(cleanDimensionMText("\\KStrikethrough\\K")).toBe("Strikethrough");
+  });
+
+  it("replaces \\P (paragraph break) with space", () => {
+    expect(cleanDimensionMText("Line1\\PLine2")).toBe("Line1 Line2");
+  });
+
+  it("removes curly braces", () => {
+    expect(cleanDimensionMText("{25.40}")).toBe("25.40");
+  });
+
+  it("converts Unicode escape sequences (\\U+XXXX)", () => {
+    // U+0041 = 'A', U+00B0 = degree sign
+    expect(cleanDimensionMText("\\U+0041")).toBe("A");
+    expect(cleanDimensionMText("45\\U+00B0")).toBe("45\u00B0");
+  });
+
+  it("converts special character codes (%%d -> deg, %%p -> plus/minus, %%c -> diameter)", () => {
+    expect(cleanDimensionMText("90%%d")).toBe("90\u00B0");
+    expect(cleanDimensionMText("%%p0.01")).toBe("\u00B10.01");
+    expect(cleanDimensionMText("%%c25")).toBe("\u230025");
+  });
+
+  it("restores escaped backslash, braces", () => {
+    expect(cleanDimensionMText("\\\\path")).toBe("\\path");
+    expect(cleanDimensionMText("\\{brace\\}")).toBe("{brace}");
+  });
+
+  it("handles combined formatting codes", () => {
+    expect(cleanDimensionMText("{\\fArial;\\H2.5;\\C1;25.40}")).toBe("25.40");
   });
 });

@@ -570,17 +570,39 @@ describe("vectorTextBuilder", () => {
       expect(upright.underlineLeft).toBeCloseTo(0, 3);
     });
 
-    it("\\A puts lower letters on the baseline, in the middle or at the top of a middle-attached line", () => {
+    // Bottom of the capitals 10 units high: they hang from the top, lie on the middle, stand on the bottom
+    it.each([
+      ["top", 1, -10],
+      ["middle", 5, -5],
+      ["bottom", 7, 0],
+    ])("\\A puts lower letters on the baseline, in the middle or at the top of a %s-attached line", (_row, attachmentPoint, base) => {
       const lowBottom = (code: string) => {
         const c = new MockCollector();
         const lines = parseMTextContent(`${code}H{\\H0.5x;\\C1;H}`, 10);
-        addMTextToCollector(mp({ collector: c as any, font, lines, attachmentPoint: 5 }));
+        addMTextToCollector(mp({ collector: c as any, font, lines, attachmentPoint }));
         return Math.min(...c.getPositions2D(1).map((p) => p[1]));
       };
-      expect(lowBottom("")).toBeCloseTo(-5, 3);
-      expect(lowBottom("\\A0;")).toBeCloseTo(-5, 3);
-      expect(lowBottom("\\A1;")).toBeCloseTo(-2.5, 3);
-      expect(lowBottom("\\A2;")).toBeCloseTo(0, 3);
+      expect(lowBottom("")).toBeCloseTo(base, 3);
+      expect(lowBottom("\\A0;")).toBeCloseTo(base, 3);
+      expect(lowBottom("\\A1;")).toBeCloseTo(base + 2.5, 3);
+      expect(lowBottom("\\A2;")).toBeCloseTo(base + 5, 3);
+    });
+
+    it("runs of a bottom-attached line share the baseline, whatever descenders they have", () => {
+      const c = new MockCollector();
+      const lines = parseMTextContent("H{\\C1;p}  ", 10);
+      addMTextToCollector(mp({ collector: c as any, font, lines, attachmentPoint: 7 }));
+      const [capital, descender] = [0, 1].map((i) => Math.min(...c.getPositions2D(i).map((p) => p[1])));
+      expect(descender).toBeCloseTo(0, 3);
+      expect(capital).toBeGreaterThan(1);
+    });
+
+    it("the underline stays on one level where the letters get smaller, relative to their height", () => {
+      const c = new MockCollector();
+      addMTextToCollector(mp({ collector: c as any, font, lines: parseMTextContent("\\LH{\\H0.5x;H}", 10) }));
+      const [big, small] = c.lineCalls.map((l) => l[1] + 10); // from the baseline
+      expect(big).toBeLessThan(0);
+      expect(small).toBeCloseTo(big / 2, 3);
     });
 
     it("the underline covers the advance width, without the spaces at the end", () => {
@@ -777,6 +799,80 @@ describe("vectorTextBuilder", () => {
       const bWide = cWide.getBounds();
       // Same number of visual lines (2) — no extra empty lines
       expect(Math.abs(bNarrow.yMin - bWide.yMin)).toBeLessThan(5);
+    });
+  });
+
+  describe("addMTextToCollector — lists and tab stops", () => {
+    /** Left and right edge of every drawn run, with its row (0 = first line). */
+    const layOut = (raw: string, width?: number) => {
+      const c = new MockCollector();
+      addMTextToCollector(mp({ collector: c as any, font, lines: parseMTextContent(raw, 10), width }));
+      return c.meshCalls.map(({ vertices }) => {
+        const xs = vertices.filter((_, i) => i % 3 === 0);
+        const top = Math.max(...vertices.filter((_, i) => i % 3 === 1));
+        return { x: Math.min(...xs), xMax: Math.max(...xs), row: Math.round(-top / (10 * (5 / 3))) };
+      });
+    };
+
+    it("wraps a list item within the width, next to its number", () => {
+      const runs = layOut("\\pi-30,l30,t30;1.^IHHH HHH HHH HHH HHH\\P2.^IHHH", 120);
+      const [number, ...text] = runs.slice(0, -2);
+      expect(number.x).toBeLessThan(5);
+      expect(text.length).toBeGreaterThan(1);
+      for (const [i, run] of text.entries()) {
+        expect(run.row).toBe(i);
+        expect(run.x).toBeCloseTo(text[0].x, 3);
+        expect(run.x).toBeGreaterThanOrEqual(30);
+        expect(run.x).toBeLessThan(33);
+        expect(run.xMax).toBeLessThanOrEqual(120 * 1.02);
+      }
+      // The second item has the format of the first one and starts below its last line
+      const [number2, text2] = runs.slice(-2);
+      expect(number2.row).toBe(text.length);
+      expect(number2.x).toBeLessThan(5);
+      expect(text2.x).toBeCloseTo(text[0].x, 3);
+    });
+
+    it("does not wrap a table with its own tab stops", () => {
+      const runs = layOut("\\pt50,90;HHH HHH HHH^IHHH HHH HHH^IHHH", 60);
+      expect(new Set(runs.map((r) => r.row))).toEqual(new Set([0]));
+    });
+
+    it("puts text at its own tab stop instead of the default grid", () => {
+      const [own] = layOut("\\pt5;^IH");
+      const [grid] = layOut("^IH");
+      expect(grid.x - own.x).toBeCloseTo(35, 3);
+    });
+
+    it("measures tab stops from the edge of the text, not from the indent", () => {
+      const [, indented] = layOut("\\pi-15,l20,t20;H^IH");
+      const [, plain] = layOut("\\pt20;H^IH");
+      expect(indented.x).toBeCloseTo(plain.x, 3);
+    });
+
+    it("goes on with the default grid after the last own tab stop", () => {
+      const [, second] = layOut("\\pt5;^IH^IH");
+      const [, grid] = layOut("H^IH");
+      expect(second.x).toBeCloseTo(grid.x, 3);
+    });
+
+    it("keeps a list item without text", () => {
+      expect(layOut("\\pi-30,l30;1.^I   \\P2.^IH", 120).map((r) => r.row)).toEqual([0, 1, 1]);
+    });
+
+    it("the first line of a paragraph has room for its own indent only", () => {
+      const rows = (raw: string) => Math.max(...layOut(raw, 100).map((r) => r.row));
+      expect(rows("HHH HHH HHH")).toBe(0);
+      expect(rows("\\pi50;HHH HHH HHH")).toBe(1);
+    });
+
+    it("the underline has no gap between two runs of a line", () => {
+      const c = new MockCollector();
+      addMTextToCollector(mp({ collector: c as any, font, lines: parseMTextContent("\\LHH  \\H0.8x;HH  ", 10) }));
+      expect(c.lineCalls).toHaveLength(2);
+      const [first, second] = c.lineCalls;
+      expect(first[3]).toBeCloseTo(second[0], 3);
+      expect(second[3]).toBeLessThanOrEqual(c.getBounds().xMax + 2);
     });
   });
 

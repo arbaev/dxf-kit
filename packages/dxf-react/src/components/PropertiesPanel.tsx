@@ -1,8 +1,12 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
 import type { PickingEvent } from "../hooks/usePicking";
-import { getEntityProperties, type PropertySection } from "../utils/entityProperties";
+import {
+  getEntityProperties,
+  resolveMessages,
+  type PropertySection,
+  type ViewerMessages,
+} from "dxf-interaction";
 import { cx } from "../utils/classNames";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
 import "./PropertiesPanel.css";
 
 export interface PropertiesPanelProps {

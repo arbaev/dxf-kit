@@ -152,6 +152,12 @@ const { isDark } = useDarkTheme();
   line-height: 1.5;
 }
 
+/* Long API names must wrap, or they widen the page on narrow phones. */
+.whats-new-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .whats-new-version {
   flex-shrink: 0;
   display: inline-flex;
@@ -222,7 +228,7 @@ const { isDark } = useDarkTheme();
   align-items: center;
   gap: 6px;
   margin-top: var(--spacing-lg);
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--primary-color);
   text-decoration: none;

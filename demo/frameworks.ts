@@ -72,6 +72,10 @@ const ENGINE_FEATURES: FeatureItem[] = [
     body: "Measure distances, areas and angles with CAD-style geometry snap, rectangle-select entities (window / crossing), inspect the picked entity in a properties panel, and read off DPI-aware rulers.",
   },
   {
+    title: "Sheets & overview map",
+    body: "Open paper space sheets as tabs, with frames, title blocks and scaled views of the model, and find your way around a large drawing on a small map of it.",
+  },
+  {
     title: "24 DXF entity types",
     body: "Lines, arcs, circles, splines, hatches, dimensions, leaders, multilines, regions and block inserts with attributes — rendered accurately from the DXF.",
   },
@@ -103,7 +107,7 @@ const ICON_VUE =
 const ICON_REACT =
   '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></svg>';
 const ICON_LIT =
-  '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2c1.2 3.6 4.8 5 4.8 8.6A4.8 4.8 0 0 1 7.2 10.6c0-1.4.6-2.4 1.2-3 .4 1.8 1.8 2.3 1.8 2.3C9 7 12 5 12 2z"/></svg>';
+  '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 10l4 4v8l-4-4zM8 6l4-4v8l-4 4zM12 10l4-4v8l-4 4zM16 14l4-4v8l-4 4z"/></svg>';
 
 export const FRAMEWORKS: FrameworkInfo[] = [
   {
@@ -280,7 +284,7 @@ export default function Viewer() {
     faq: [
       {
         q: "How do I view a DXF file with a Web Component?",
-        a: "Install dxf-lit, import it once to register the <dxf-viewer> custom element, then add the tag with a url attribute (or load text through its methods). Pan, zoom, layers and measurement work out of the box — no build step or framework required.",
+        a: "Install dxf-lit, import it once to register the <dxf-viewer> custom element, then add the tag with a url attribute (or load text through its methods). Pan, zoom, layers and measurement work out of the box — no framework required, only a bundler such as Vite or an import map.",
       },
       {
         q: "Can I use dxf-lit without a framework, or with Angular and Svelte?",

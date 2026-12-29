@@ -18,7 +18,6 @@ import {
   CIRCLE_SEGMENTS,
   MIN_ARC_SEGMENTS,
 } from "@/constants";
-import { replaceSpecialChars } from "./text/mtextParser";
 import type { GeometryCollector } from "./mergeCollectors";
 import { addDimensionTextToCollector, measureDimensionTextWidth } from "./text/vectorTextBuilder";
 import { type ArrowKind, classifyArrowBlock, isArrowShape, createArrowhead } from "./arrowheads";
@@ -837,28 +836,6 @@ export const formatArchitectural = (
 };
 
 /**
- * Clean MTEXT formatting codes from dimension text (except \S for stacked fractions).
- * Removes \A, \f, \c, \H, \P, {}, and processes Unicode escapes and special characters.
- */
-export const cleanDimensionMText = (rawText: string): string => {
-  // Protect escaped backslashes and braces with placeholders before stripping formatting
-  let text = rawText.replace(/\\\\/g, "\x01").replace(/\\\{/g, "\x02").replace(/\\\}/g, "\x03");
-
-  text = text.replace(/\\[Aa]\d+;/g, "");
-  text = text.replace(/\\[fF][^;]*;/g, "");
-  text = text.replace(/\\[cC]\d+;/g, "");
-  text = text.replace(/\\[Hh][\d.]+;/g, "");
-  text = text.replace(/\\[WTQA][\d.+-]+;/gi, "");
-  text = text.replace(/\\[LOKlok]/g, "");
-  text = text.replace(/\\P/g, " ");
-  text = text.replace(/[{}]/g, "");
-  text = replaceSpecialChars(text); // also expands \U+XXXX
-  text = text.replace(/\x01/g, "\\").replace(/\x02/g, "{").replace(/\x03/g, "}");
-
-  return text;
-};
-
-/**
  * Create an ordinate dimension (type 6/7).
  * Displays the X or Y coordinate of a point with a dog-leg leader.
  * No arrows or dashed lines -- solid lines only (per AutoCAD convention).
@@ -1595,18 +1572,31 @@ export const isAngleInSweep = (startAngle: number, endAngle: number, testAngle: 
 };
 
 /**
- * Create an angular dimension (type 2).
+ * The two measured lines (ends 1 and 2 of each) and a point on the dimension arc.
+ * A 3-point dimension (type 5) keeps them under other codes: 15 is the vertex,
+ * 13 and 14 the ends of the sides, 10 the arc point. Its sides are returned as
+ * lines that meet at the vertex.
+ */
+export const getAngularPoints = (entity: DxfDimensionEntity) => {
+  const {
+    linearOrAngularPoint1: p13, linearOrAngularPoint2: p14,
+    diameterOrRadiusPoint: p15, anchorPoint: p10, arcPoint: p16,
+  } = entity;
+  return ((entity.dimensionType ?? 0) & 0x0f) === 5
+    ? { p13, p14: p15, p15, p10: p14, p16: p10 }
+    : { p13, p14, p15, p10, p16 };
+};
+
+/**
+ * Create an angular dimension (type 2) or a 3-point angular one (type 5).
  * Arc between two rays with extension lines, arrows, and angle text in degrees.
  */
 export const createAngularDimension = (p: DimensionTypeParams): THREE.Object3D[] | null => {
   const { entity, color, font, collector, layer, transform, dv = DEFAULT_DIM_VARS, fmt } = p;
   const textColor = p.textColor ?? color;
   const widthFactor = p.widthFactor ?? 1;
-  const p13 = entity.linearOrAngularPoint1; // code 13 -- end 1 of first line
-  const p14 = entity.linearOrAngularPoint2; // code 14 -- end 2 of first line
-  const p15 = entity.diameterOrRadiusPoint; // code 15 -- end 1 of second line
-  const p10 = entity.anchorPoint; // code 10 -- end 2 of second line
-  const p16 = entity.arcPoint; // code 16 -- point on arc (defines radius)
+  // p13, p14 -- the first line; p15, p10 -- the second; p16 -- point on arc (defines radius)
+  const { p13, p14, p15, p10, p16 } = getAngularPoints(entity);
   const textPos = entity.middleOfText; // code 11
 
   if (!p13 || !p14 || !p15 || !p10) return null;
@@ -1721,19 +1711,13 @@ export const createAngularDimension = (p: DimensionTypeParams): THREE.Object3D[]
 
   // --- Compute dimension text before drawing arc (needed for text gap) ---
   let dimensionText = entity.text;
-  const measurement = entity.actualMeasurement;
+  const measurement = entity.actualMeasurement ?? sweep;
 
   // Angular measurement is stored in radians; convert to degrees for display.
   // Use DIMADEC for decimal places (defaults to 0 in AutoCAD if not specified).
-  if (typeof measurement === "number") {
-    const degrees = (measurement * DEGREES_TO_RADIANS_DIVISOR) / Math.PI;
-    const measStr = formatDimNumber(degrees, fmt?.dimadec, fmt?.dimzin) + "\u00B0";
-    if (dimensionText) {
-      dimensionText = dimensionText.replace(/<>/g, measStr);
-    } else {
-      dimensionText = measStr;
-    }
-  }
+  const degrees = (measurement * DEGREES_TO_RADIANS_DIVISOR) / Math.PI;
+  const measStr = formatDimNumber(degrees, fmt?.dimadec, fmt?.dimzin) + "\u00B0";
+  dimensionText = dimensionText ? dimensionText.replace(/<>/g, measStr) : measStr;
 
   const textHeight = entity.textHeight || dv.textHeight;
 

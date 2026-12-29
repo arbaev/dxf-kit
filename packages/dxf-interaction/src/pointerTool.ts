@@ -379,8 +379,8 @@ export function createPointerTool<C extends PointerToolBaseCallbacks>(): Pointer
   };
 
   const dispose = (): void => {
+    disposeOverlay(); // needs the scene, which detach() forgets
     detach();
-    disposeOverlay();
   };
 
   return {

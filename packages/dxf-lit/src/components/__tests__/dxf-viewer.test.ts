@@ -25,11 +25,20 @@ describe("<dxf-viewer> (smoke)", () => {
     expect(customElements.get("dxf-properties-panel")).toBeTruthy();
     expect(customElements.get("dxf-ruler")).toBeTruthy();
     expect(customElements.get("dxf-layout-tabs")).toBeTruthy();
+    expect(customElements.get("dxf-minimap")).toBeTruthy();
   });
 
   it("mounts and shows the empty-state placeholder when no DXF is provided", async () => {
     const el = await mount(`<dxf-viewer></dxf-viewer>`);
+    Object.assign(el, { _webGLSupported: true });
+    await el.updateComplete;
     expect(el.shadowRoot?.textContent).toContain("Select a DXF file to view");
+  });
+
+  it("without WebGL shows its message alone, not over the placeholder", async () => {
+    const el = await mount(`<dxf-viewer></dxf-viewer>`);
+    expect(el.shadowRoot?.textContent).toContain("WebGL Not Supported");
+    expect(el.shadowRoot?.textContent).not.toContain("Select a DXF file to view");
   });
 
   it("mounts and unmounts without throwing", async () => {
@@ -58,6 +67,20 @@ describe("<dxf-viewer> attributes ↔ properties", () => {
     expect(el.showFullscreenButton).toBe(true);
     expect(el.showLayerPanel).toBe(true);
     expect(el.keyboardNavigation).toBe(true);
+  });
+
+  it("reads the overview map attributes", async () => {
+    const off = await mount(`<dxf-viewer></dxf-viewer>`);
+    expect([off.showMinimap, off.minimapPosition, off.minimapAutoHide]).toEqual([false, "bottom-left", true]);
+    const on = await mount(
+      `<dxf-viewer show-minimap minimap-position="top-right" minimap-auto-hide="false"></dxf-viewer>`,
+    );
+    expect([on.showMinimap, on.minimapPosition, on.minimapAutoHide]).toEqual([true, "top-right", false]);
+  });
+
+  it("reads coordinates-inline from the attribute", async () => {
+    expect((await mount(`<dxf-viewer></dxf-viewer>`)).coordinatesInline).toBe(false);
+    expect((await mount(`<dxf-viewer coordinates-inline></dxf-viewer>`)).coordinatesInline).toBe(true);
   });
 
   it("parses hidden-layers from a JSON attribute", async () => {
@@ -238,15 +261,78 @@ describe("<dxf-viewer> layouts", () => {
   });
 });
 
+describe("<dxf-viewer> moved in the document", () => {
+  const drawing = () => ({ entities: [{ type: "LINE", vertices: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }] }) as unknown as DxfData;
+
+  /** jsdom has no WebGL: count the scenes and the drawings shown in them. */
+  async function mountCounted() {
+    const el = document.createElement("dxf-viewer");
+    const renderer = (el as unknown as { _renderer: Record<string, unknown> })._renderer;
+    const calls: unknown[] = [];
+    renderer.initThreeJS = () => calls.push("init");
+    renderer.cleanup = () => calls.push("cleanup");
+    renderer.displayDXF = async (dxf: DxfData) => { calls.push(dxf); return []; };
+    document.body.append(el);
+    await el.updateComplete;
+    return { el, calls };
+  }
+
+  it("creates the scene once when it is first added", async () => {
+    const { el, calls } = await mountCounted();
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(calls).toEqual(["init"]);
+  });
+
+  it("creates the scene again and shows the loaded drawing", async () => {
+    const { el, calls } = await mountCounted();
+    const dxf = drawing();
+    await el.loadDXFFromData(dxf);
+    calls.length = 0;
+
+    // Moved to another container at once
+    const other = document.createElement("div");
+    document.body.append(other);
+    other.append(el);
+    await el.updateComplete;
+    expect(calls).toEqual(["cleanup", "init", dxf]);
+
+    // Taken out, updated while away, and put back later
+    calls.length = 0;
+    el.remove();
+    el.darkTheme = true;
+    await el.updateComplete;
+    expect(calls).toEqual(["cleanup"]);
+    document.body.append(el);
+    await el.updateComplete;
+    expect(calls).toEqual(["cleanup", "init", dxf]);
+  });
+
+  it("shows only the new drawing when it was set while the element was away", async () => {
+    const { el, calls } = await mountCounted();
+    el.dxfData = drawing();
+    await el.updateComplete;
+    calls.length = 0;
+    el.remove();
+    const next = drawing();
+    el.dxfData = next;
+    await el.updateComplete;
+    document.body.append(el);
+    await el.updateComplete;
+    expect(calls).toEqual(["cleanup", "init", next]);
+    expect(calls[2]).toBe(next);
+  });
+});
+
 describe("<dxf-viewer> messages", () => {
   it("replaces the given texts and follows changes", async () => {
     const el = await mount(`<dxf-viewer></dxf-viewer>`);
-    el.messages = { emptyState: "Datei wählen" };
+    el.messages = { webglNotSupported: "Kein WebGL" };
     await el.updateComplete;
-    expect(el.shadowRoot?.textContent).toContain("Datei wählen");
+    expect(el.shadowRoot?.textContent).toContain("Kein WebGL");
     el.messages = undefined;
     await el.updateComplete;
-    expect(el.shadowRoot?.textContent).toContain("Select a DXF file to view");
+    expect(el.shadowRoot?.textContent).toContain("WebGL Not Supported");
   });
 });
 

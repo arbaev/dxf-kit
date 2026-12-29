@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import {
   parseDxf,
+  decodeDxfBuffer,
   createThreeObjectsFromDXF,
   loadDefaultFont,
   useCamera,
-  useOrbitControls,
+  useControls,
 } from "dxf-render";
 
 const canvas = document.getElementById("canvas") as HTMLCanvasElement;
@@ -30,7 +31,7 @@ const camera = new THREE.OrthographicCamera(
 );
 
 const { fitCameraToBox } = useCamera();
-const { initControls } = useOrbitControls();
+const { initControls, setTarget } = useControls();
 
 renderer.setSize(container.clientWidth, container.clientHeight);
 
@@ -74,6 +75,8 @@ async function renderDxf(text: string) {
 
   const box = new THREE.Box3().setFromObject(group);
   fitCameraToBox(box, camera);
+  // Controls orbit around their target: keep it under the camera, or the first zoom tilts the view
+  setTarget(camera.position.x, camera.position.y, 0);
   renderer.render(scene, camera);
 
   status.textContent = `Rendered ${dxf.entities.length} entities`;
@@ -86,8 +89,9 @@ fileInput.addEventListener("change", () => {
 
   status.textContent = `Reading ${file.name}...`;
   const reader = new FileReader();
-  reader.onload = () => renderDxf(reader.result as string);
-  reader.readAsText(file);
+  // decodeDxfBuffer handles the code page of pre-2007 DXF (readAsText assumes UTF-8)
+  reader.onload = () => renderDxf(decodeDxfBuffer(reader.result as ArrayBuffer));
+  reader.readAsArrayBuffer(file);
 });
 
 // Make label clickable

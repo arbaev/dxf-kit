@@ -2,8 +2,8 @@ import { LitElement, html, css, nothing, svg, type PropertyValues } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import type { DxfLayoutInfo } from "dxf-render";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
-import { revealTab, scrollStripByWheel } from "../utils/tabStrip";
+import { revealTab, scrollStripByWheel, type ViewerMessages } from "dxf-interaction";
+import { resolveMessages } from "../utils/messages";
 
 const getNames = (layouts: DxfLayoutInfo[] | undefined): string | undefined =>
   layouts?.map((layout) => layout.name).join("\n");

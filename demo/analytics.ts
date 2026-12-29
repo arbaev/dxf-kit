@@ -32,6 +32,7 @@ export function trackEvent(
       | "npm-vuer"
       | "npm-react"
       | "npm-lit"
+      | "chrome-web-store"
       | "contact";
   },
 ): void;

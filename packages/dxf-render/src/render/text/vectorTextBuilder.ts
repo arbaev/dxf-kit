@@ -1,7 +1,6 @@
 import type { Font, Glyph } from "opentype.js";
 import { getTriangulatedGlyph, type GlyphData } from "./glyphCache";
-import type { MTextLine, MTextRun } from "./mtextParser";
-import { cleanDimensionMText } from "../dimensions";
+import { cleanDimensionMText, type MTextLine, type MTextRun } from "./mtextParser";
 import { classifyFont } from "./fontClassifier";
 
 /** DXF TEXT horizontal alignment (code 72) */
@@ -146,6 +145,8 @@ export interface TextParams {
   italic?: boolean;
   obliqueAngle?: number;
   underline?: boolean;
+  /** More text follows on the line, so its underline goes on through the spaces at the end */
+  continues?: boolean;
   overline?: boolean;
   strikethrough?: boolean;
 }
@@ -410,8 +411,8 @@ export function addTextToCollector(p: TextParams): void {
 
   // Emit underline / strikethrough / overline segments
   if (m.totalAdvance > 0) {
-    // Spaces at the end get no line: wrapped lines keep the one they broke at
-    const xEnd = text.endsWith(" ") ? m.bounds.xMax : m.totalAdvance;
+    // Spaces at the end of a line get no underline: wrapped lines keep the one they broke at
+    const xEnd = text.endsWith(" ") && !p.continues ? m.bounds.xMax : m.totalAdvance;
     if (p.underline) {
       emitTextDecoration(collector, layer, color, xEnd, originX, originY,
         scaleX, scaleY, -UNDERLINE_OFFSET, posX, posY, posZ, cos, sin, transform);
@@ -563,7 +564,8 @@ function measureRunWidth(
 const sliceRun = (run: MTextRun, text: string): MTextRun => ({ ...run, text });
 
 /**
- * Word-wrap a line's runs to fit within maxWidth (world units). Splits each
+ * Word-wrap a line's runs to fit within firstWidth, and within maxWidth from the
+ * second line on (world units). Splits each
  * run's text on spaces, measures each token with the run's own font/height,
  * and greedily packs tokens into wrapped lines. Format boundaries are
  * preserved: contiguous tokens from the same run on the same wrapped line
@@ -574,6 +576,7 @@ function wrapLineRunsToWidth(
   font: Font,
   serifFont: Font | undefined,
   defaultHeight: number,
+  firstWidth: number,
   maxWidth: number,
 ): MTextLine[] {
   type Token = { runIdx: number; text: string; isSpace: boolean; adv: number };
@@ -607,7 +610,7 @@ function wrapLineRunsToWidth(
     if (
       !tok.isSpace &&
       !isFirstOnLine &&
-      currentAdv + tok.adv > maxWidth * 1.02
+      currentAdv + tok.adv > (wrapped.length === 1 ? firstWidth : maxWidth) * 1.02
     ) {
       wrapped.push([tok]);
       currentAdv = tok.adv;
@@ -662,6 +665,36 @@ function splitRunsByTab(runs: MTextRun[]): MTextRun[][] {
     }
   }
   return segments;
+}
+
+/** The first tab stop to the right of `x`, measured from the left edge of the text. */
+function nextTabStop(x: number, line: MTextLine, tabStopWidth: number): number {
+  const isPast = (stop: number) => stop > x + 1e-6;
+  const own = line.tabStops?.find(isPast);
+  if (own !== undefined) return own;
+  // The text of a list starts at the margin its number hangs from
+  if (isHangingLine(line) && !line.tabStops && isPast(line.leftMargin!)) return line.leftMargin!;
+  return Math.ceil((x + 1e-6) / tabStopWidth) * tabStopWidth;
+}
+
+/** List item: the first line starts to the left of the others. */
+const isHangingLine = (line: MTextLine): boolean =>
+  (line.leftMargin ?? 0) > 0 && (line.firstIndent ?? 0) < 0;
+
+/** Split runs after the last tab and its spaces: the number of a list item, and its text. */
+function splitAtLastTab(runs: MTextRun[]): { head: MTextRun[]; tail: MTextRun[] } {
+  const head: MTextRun[] = [];
+  let tail: MTextRun[] = [];
+  for (const run of runs) {
+    const upToTab = run.text.match(/^.*\t */s)?.[0];
+    if (!upToTab) {
+      tail.push(run);
+      continue;
+    }
+    head.push(...tail, sliceRun(run, upToTab));
+    tail = upToTab.length < run.text.length ? [sliceRun(run, run.text.slice(upToTab.length))] : [];
+  }
+  return { head, tail };
 }
 
 interface StackedTextParams {
@@ -786,8 +819,34 @@ function measureRunsWidth(
   return total;
 }
 
+/** How far a run lower than its line is raised from the baseline (`\A`). */
+function runRaise(run: MTextRun, lineHeight: number, defaultHeight: number): number {
+  const space = Math.max(0, lineHeight - runHeight(run, defaultHeight));
+  return run.lineAlign === 1 ? space / 2 : run.lineAlign === 2 ? space : 0;
+}
+
+/** The lowest point of a line's letters relative to its baseline. Spaces have none. */
+function lineBottom(
+  line: MTextLine,
+  lineHeight: number,
+  font: Font,
+  serifFont: Font | undefined,
+  defaultHeight: number,
+): number {
+  let bottom = Infinity;
+  for (const run of line.runs) {
+    const text = run.text.trim();
+    if (!text) continue;
+    const f = resolveRunFont(run, font, serifFont);
+    const scale = runHeight(run, defaultHeight) / getCapHeightRatio(f);
+    const raise = runRaise(run, lineHeight, defaultHeight);
+    bottom = Math.min(bottom, measureText(f, text).bounds.yMin * scale + raise);
+  }
+  return Number.isFinite(bottom) ? bottom : 0;
+}
+
 /**
- * Emit a single MTEXT line composed of one or more formatted runs.
+ * Emit a single MTEXT line composed of one or more formatted runs. `posY` is its baseline.
  * Total line width is measured across all runs so the alignment offset
  * positions the whole line correctly; runs are then placed left-to-right
  * with accumulated xCursor.
@@ -807,8 +866,7 @@ function emitMTextLine(
   cos: number,
   sin: number,
   hAlign: "left" | "center" | "right",
-  vAlign: number,
-  /** Height of the line for `\A` alignment of lower runs; 0 = not applied. */
+  /** Height of the line, for `\A` alignment of lower runs. */
   lineHeight: number,
   entityBold?: boolean,
   entityItalic?: boolean,
@@ -820,13 +878,21 @@ function emitMTextLine(
   if (hAlign === "center") startOffset = -totalWidth / 2;
   else if (hAlign === "right") startOffset = -totalWidth;
 
+  // Plain spaces are nothing, underlined ones are a drawn blank
+  let lastDrawn = runs.length - 1;
+  while (lastDrawn >= 0) {
+    const { text, underline, overline, strikethrough } = runs[lastDrawn];
+    if (text.trim() || (text && (underline || overline || strikethrough))) break;
+    lastDrawn--;
+  }
+
   let xCursor = startOffset;
-  for (const run of runs) {
+  for (let i = 0; i < runs.length; i++) {
+    const run = runs[i];
     if (!run.text) continue;
     const f = resolveRunFont(run, font, serifFont);
     const h = runHeight(run, defaultHeight);
-    const space = lineHeight > h ? lineHeight - h : 0;
-    const raise = run.lineAlign === 1 ? space / 2 : run.lineAlign === 2 ? space : 0;
+    const raise = runRaise(run, lineHeight, defaultHeight);
     const wx = posX + xCursor * cos - raise * sin;
     const wy = posY + xCursor * sin + raise * cos;
     addTextToCollector({
@@ -841,12 +907,13 @@ function emitMTextLine(
       posZ,
       rotation,
       hAlign: HAlign.LEFT,
-      vAlign,
+      vAlign: VAlign.BASELINE,
       // Entity-level bold/italic is the default; an inline \f...|b0|i0; override
       // can still turn it off (or on) on a per-run basis.
       bold: run.bold ?? entityBold,
       italic: run.italic ?? entityItalic,
       underline: run.underline,
+      continues: i < lastDrawn,
       overline: run.overline,
       strikethrough: run.strikethrough,
       widthFactor: run.widthFactor,
@@ -905,25 +972,35 @@ export function addMTextToCollector(p: MTextParams): void {
 
     const hasTabs = line.runs.some((r) => r.text.includes("\t"));
     let processedRuns = line.runs;
-    // Tab-containing lines define columnar layout (tables, schedules).
     // Strip trailing tabs as column-width padding.
     if (hasTabs) processedRuns = stripTrailingTabs(processedRuns);
 
-    // Word wrap (only when width constraint is set and line has no tabs)
-    if (!hasTabs && width && width > 0) {
-      const margin = line.leftMargin || 0;
-      const effectiveWidth = width - margin;
-      const wrapped = wrapLineRunsToWidth(
-        line,
-        font,
-        serifFont,
-        defaultHeight,
-        effectiveWidth > 0 ? effectiveWidth : width,
-      );
-      for (const w of wrapped) expandedLines.push(w);
-    } else {
+    // Tabs usually lay out columns (tables, schedules), and those must stay whole.
+    // In a list item only the text after the tab wraps, next to its number.
+    if (!width || width <= 0 || (hasTabs && !isHangingLine(line))) {
       expandedLines.push({ ...line, runs: processedRuns });
+      continue;
     }
+    const margin = line.leftMargin || 0;
+    const { head, tail } = hasTabs
+      ? splitAtLastTab(processedRuns)
+      : { head: [], tail: processedRuns };
+    let startX = margin + (line.firstIndent || 0);
+    splitRunsByTab(head).forEach((seg, i) => {
+      if (i > 0) startX = nextTabStop(startX, line, tabStopWidth);
+      startX += measureRunsWidth(seg, font, serifFont, defaultHeight);
+    });
+    const restWidth = width > margin ? width - margin : width;
+    const wrapped = wrapLineRunsToWidth(
+      { ...line, runs: tail },
+      font,
+      serifFont,
+      defaultHeight,
+      width > startX ? width - startX : restWidth,
+      restWidth,
+    );
+    if (hasTabs) wrapped[0] = { ...line, runs: [...head, ...(wrapped[0]?.runs ?? [])] };
+    for (const w of wrapped) expandedLines.push(w);
   }
 
   if (expandedLines.length === 0) return;
@@ -946,18 +1023,9 @@ export function addMTextToCollector(p: MTextParams): void {
   const row = Math.ceil(attachmentPoint / 3); // 1=top, 2=middle, 3=bottom
   const hAlign: "left" | "center" | "right" = col === 1 ? "center" : col === 2 ? "right" : "left";
 
-  // Vertical offset and VAlign depend on the attachment row.
   let groupYOffset = 0;
-  let rowVAlign = VAlign.TOP;
-  if (row === 2) {
-    // The baseline is placed by the DXF text height, not by the glyphs: labels in
-    // neighbouring cells share it whatever their letters and font are
-    groupYOffset = (totalHeight - lastLineHeight) / 2;
-    rowVAlign = VAlign.BASELINE;
-  } else if (row === 3) {
-    groupYOffset = totalHeight - lastLineHeight;
-    rowVAlign = VAlign.BOTTOM;
-  }
+  if (row === 2) groupYOffset = (totalHeight - lastLineHeight) / 2;
+  else if (row === 3) groupYOffset = totalHeight - lastLineHeight;
 
   // 4. Emit each line
   const cos = Math.cos(rotation);
@@ -977,8 +1045,15 @@ export function addMTextToCollector(p: MTextParams): void {
     // Apply rotation to get world position, including paragraph indent
     const worldX = posX - localY * sin + indentX * cos;
     const worldY = posY + localY * cos + indentX * sin;
-    // Middle row: from the center of the line down to its baseline
-    const baselineDrop = row === 2 ? lineHeight / 2 : 0;
+    // From the top or the center of the line down to its baseline, by the DXF text height:
+    // labels in neighbouring cells share it whatever their letters and font are.
+    // The bottom row stands on its lowest letters.
+    const baselineDrop =
+      row === 1
+        ? lineHeight
+        : row === 2
+          ? lineHeight / 2
+          : lineBottom(line, lineHeight, font, serifFont, defaultHeight);
     const textX = worldX + baselineDrop * sin;
     const textY = worldY - baselineDrop * cos;
 
@@ -994,9 +1069,8 @@ export function addMTextToCollector(p: MTextParams): void {
       });
     } else if (line.runs.some((r) => r.text.includes("\t"))) {
       // Render tab-separated segments at exact tab stop positions.
-      // Tab grid = multiples of tabStopWidth (4 × defaultHeight).
       const segments = splitRunsByTab(line.runs);
-      let segLocalX = 0;
+      let segLocalX = 0; // from the start of the line, tab stops are from the edge of the text
       for (let si = 0; si < segments.length; si++) {
         const seg = segments[si];
         if (seg.length > 0) {
@@ -1005,21 +1079,21 @@ export function addMTextToCollector(p: MTextParams): void {
           emitMTextLine(
             seg, color, font, serifFont, defaultHeight,
             collector, layer, segWX, segWY, posZ, rotation, cos, sin,
-            "left", rowVAlign, row === 2 ? lineHeight : 0,
+            "left", lineHeight,
             entityBold, entityItalic,
           );
           segLocalX += measureRunsWidth(seg, font, serifFont, defaultHeight);
         }
         // Advance to next tab stop after each segment except the last
         if (si < segments.length - 1) {
-          segLocalX = Math.ceil((segLocalX + 1e-6) / tabStopWidth) * tabStopWidth;
+          segLocalX = nextTabStop(indentX + segLocalX, line, tabStopWidth) - indentX;
         }
       }
     } else {
       emitMTextLine(
         line.runs, color, font, serifFont, defaultHeight,
         collector, layer, textX, textY, posZ, rotation, cos, sin,
-        hAlign, rowVAlign, row === 2 ? lineHeight : 0,
+        hAlign, lineHeight,
         entityBold, entityItalic,
       );
     }

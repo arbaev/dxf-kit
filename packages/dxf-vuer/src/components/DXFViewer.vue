@@ -142,10 +142,24 @@
           </ViewerToolbar>
         </slot>
 
+        <MiniMap
+          v-if="showMinimap && minimapPosition === pos && viewBox && rulerCamera && rulerControls"
+          :class="classes?.minimap"
+          :camera="rulerCamera"
+          :controls="rulerControls"
+          :box="viewBox"
+          :layers-version="layersVersion"
+          :render-overview="renderOverview"
+          :auto-hide="minimapAutoHide"
+          :dark-theme="darkTheme"
+          :messages="messages"
+          @navigate="panTo"
+        />
+
         <div
           v-if="coordinatesPosition === pos && (showCoordinates || showZoomLevel)"
           class="dxfk-coordinates-overlay"
-          :class="classes?.coordinatesOverlay"
+          :class="[{ 'dxfk-coordinates-overlay--inline': coordinatesInline }, classes?.coordinatesOverlay]"
         >
           <template v-if="showCoordinates">
             <div class="dxfk-coord-row">
@@ -267,7 +281,7 @@
     </div>
 
     <div
-      v-else-if="!hasDXFData"
+      v-else-if="!hasDXFData && webGLSupported"
       class="dxfk-message-overlay"
       :class="classes?.emptyStateOverlay"
     >
@@ -381,7 +395,7 @@ import * as THREE from "three";
 import { useDXFRenderer } from "../composables/useDXFRenderer";
 import { useLayers } from "../composables/useLayers";
 import { useLoadError } from "../composables/useLoadError";
-import { usePicking, type PickingEvent } from "../composables/usePicking";
+import { usePicking, type EntityContextMenuEvent, type PickingEvent } from "../composables/usePicking";
 import { useHighlight } from "../composables/useHighlight";
 import {
   useRectangleSelection,
@@ -419,7 +433,7 @@ import { useMeasureLabels } from "../composables/useMeasureLabels";
 import { useCursorCoordinates } from "../composables/useCursorCoordinates";
 import { useDragAndDrop } from "../composables/useDragAndDrop";
 import { useFullscreen } from "../composables/useFullscreen";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
+import { resolveMessages, type ViewerMessages } from "dxf-interaction";
 import type {
   OverlayPosition,
   ViewerClasses,
@@ -434,6 +448,7 @@ import PropertiesPanel from "./PropertiesPanel.vue";
 import ViewerToolbar from "./ViewerToolbar.vue";
 import Ruler from "./Ruler.vue";
 import LayoutTabs from "./LayoutTabs.vue";
+import MiniMap from "./MiniMap.vue";
 
 const overlayPositions: OverlayPosition[] = [
   "top-left", "top-center", "top-right",
@@ -464,6 +479,8 @@ interface Props {
   fileNamePosition?: OverlayPosition;
   toolbarPosition?: OverlayPosition;
   coordinatesPosition?: OverlayPosition;
+  /** Coordinates and zoom in one line, e.g. for the bottom center. */
+  coordinatesInline?: boolean;
   debugPosition?: OverlayPosition;
   layerPanelPosition?: OverlayPosition;
   propertiesPanelPosition?: OverlayPosition;
@@ -512,6 +529,14 @@ interface Props {
   layout?: string;
   /** Show the Model / sheet tabs along the bottom edge when the drawing has sheets. */
   showLayoutTabs?: boolean;
+  /**
+   * Overview map: the whole drawing with a frame around the part on screen. Click or drag to
+   * move the view. Hidden in viewers narrower than about 480px.
+   */
+  showMinimap?: boolean;
+  minimapPosition?: OverlayPosition;
+  /** Hide the overview map while the whole drawing is in view. Default `true`. */
+  minimapAutoHide?: boolean;
   /** Translated texts of the built-in UI; missing ones stay English. */
   messages?: Partial<ViewerMessages>;
 }
@@ -539,6 +564,7 @@ const props = withDefaults(defineProps<Props>(), {
   fileNamePosition: "top-left",
   toolbarPosition: "top-right",
   coordinatesPosition: "bottom-left",
+  coordinatesInline: false,
   debugPosition: "bottom-center",
   layerPanelPosition: "bottom-right",
   propertiesPanelPosition: "top-left",
@@ -568,6 +594,9 @@ const props = withDefaults(defineProps<Props>(), {
   snapToGeometry: true,
   layout: undefined,
   showLayoutTabs: false,
+  showMinimap: false,
+  minimapPosition: "bottom-left",
+  minimapAutoHide: true,
   messages: undefined,
 });
 
@@ -582,6 +611,7 @@ interface Emits {
   (e: "file-dropped", fileName: string): void;
   (e: "entity-hover", event: PickingEvent | null): void;
   (e: "entity-click", event: PickingEvent): void;
+  (e: "entity-contextmenu", event: EntityContextMenuEvent): void;
   (e: "layer-hover", layerName: string | null): void;
   (e: "entities-select", events: PickingEvent[]): void;
   (e: "selection-start", mode: RectSelectionResolvedMode): void;
@@ -601,7 +631,7 @@ const emit = defineEmits<Emits>();
 const dxfContainer = ref<HTMLDivElement | null>(null);
 const { isFullscreen, toggleFullscreen } = useFullscreen(() => dxfContainer.value);
 
-// Refs used to feed live camera/controls into the Ruler component once Three.js
+// Refs used to feed live camera/controls into the Ruler and MiniMap components once Three.js
 // is initialised. Kept non-reactive on the inside via `markRaw`-friendly usage.
 const rulerCamera = ref<THREE.OrthographicCamera | null>(null);
 const rulerControls = ref<{
@@ -614,6 +644,8 @@ const {
   displayProgress,
   zoomPercent,
   debugInfo,
+  viewBox,
+  layersVersion,
   webGLSupported,
   error: rendererError,
   initThreeJS,
@@ -623,6 +655,10 @@ const {
   handleResize,
   resetView,
   zoomToBox,
+  panTo,
+  setView,
+  getView,
+  renderOverview,
   applyLayerVisibility,
   switchTheme,
   cleanup,
@@ -641,7 +677,6 @@ const keyboardNav = useKeyboardNavigation({
   resetView: () => {
     handleResetView();
   },
-  render: () => renderScene(),
 });
 
 const picking = usePicking();
@@ -758,6 +793,10 @@ const collectHighlightEntries = (event: PickingEvent): PickingEntry[] => {
 const handleEntityClick = (event: PickingEvent): void => {
   selectedEntity.value = event;
   emit("entity-click", event);
+};
+
+const handleEntityContextMenu = (event: EntityContextMenuEvent): void => {
+  emit("entity-contextmenu", event);
 };
 
 /** Outline the entity whose properties the panel shows. */
@@ -1279,7 +1318,7 @@ const loadDXFFromText = async (dxfText: string) => {
     loadedDxfRef.value = dxf;
 
     loadingPhase.value = "rendering";
-    const unsupportedEntities = await displayDXF(dxf, props.darkTheme, props.fontUrl);
+    const unsupportedEntities = await displayDXF(dxf, props.darkTheme, props.fontUrl, props.autoFit);
     await finishLoading(dxf, unsupportedEntities);
   } catch (error) {
     handleLoadError(error, texts.value.loadFailed);
@@ -1298,7 +1337,7 @@ const loadDXFFromData = async (dxfData: DxfData) => {
   loadingPhase.value = "rendering";
   loadedDxfRef.value = dxfData;
   try {
-    const unsupportedEntities = await displayDXF(dxfData, props.darkTheme, props.fontUrl);
+    const unsupportedEntities = await displayDXF(dxfData, props.darkTheme, props.fontUrl, props.autoFit);
     await finishLoading(dxfData, unsupportedEntities);
   } catch (error) {
     handleLoadError(error, texts.value.displayFailed);
@@ -1531,6 +1570,7 @@ const attachPickingIfReady = (): void => {
   picking.attach(renderer.domElement, camera, {
     onHover: handleEntityHover,
     onClick: handleEntityClick,
+    onContextMenu: handleEntityContextMenu,
   });
 };
 
@@ -1630,6 +1670,8 @@ defineExpose({
   loadDXFFromBlob,
   resize,
   resetView,
+  setView,
+  getView,
   exportToPNG,
   getRenderer,
   highlight,
@@ -1781,6 +1823,28 @@ defineExpose({
 .dxfk-zoom-value {
   width: auto;
   color: var(--dxfk-text-secondary, #757575);
+}
+
+/* One line. The values keep their width, or the line would jitter as the cursor moves. */
+.dxfk-coordinates-overlay--inline {
+  flex-flow: row wrap;
+  column-gap: 10px;
+  max-width: 100%;
+}
+
+.dxfk-coordinates-overlay--inline .dxfk-coord-label {
+  width: auto;
+  margin-right: 4px;
+}
+
+.dxfk-coordinates-overlay--inline .dxfk-coord-value {
+  width: auto;
+  min-width: 10ch;
+  text-align: left;
+}
+
+.dxfk-coordinates-overlay--inline .dxfk-zoom-value {
+  min-width: 5ch;
 }
 
 .dxfk-debug-overlay {

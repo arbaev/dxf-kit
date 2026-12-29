@@ -7,7 +7,7 @@ import {
   CIRCLE_SEGMENTS,
   MIN_ARC_SEGMENTS,
 } from "@/constants";
-import { createBulgeArc } from "./primitives";
+import { createBulgeArc, getBulgeArc } from "./primitives";
 import { generateEllipsePoints } from "./curvePoints";
 
 /**
@@ -311,34 +311,14 @@ export const addBulgeArcToPath = (
   bulge: number,
 ): void => {
   if (!shapePath.currentPath) return;
-  const dx = v2.x - v1.x;
-  const dy = v2.y - v1.y;
-  const chordLength = Math.sqrt(dx * dx + dy * dy);
-  if (chordLength < EPSILON) {
+  const arc = getBulgeArc(v1, v2, bulge);
+  if (!arc) {
     shapePath.currentPath.lineTo(v2.x, v2.y);
     return;
   }
-
-  const theta = 4 * Math.atan(bulge);
-  const radius = chordLength / (2 * Math.sin(theta / 2));
-  const h = radius * Math.cos(theta / 2);
-
-  const midX = (v1.x + v2.x) / 2;
-  const midY = (v1.y + v2.y) / 2;
-  const perpX = -dy / chordLength;
-  const perpY = dx / chordLength;
-
-  const cx = midX + perpX * h;
-  const cy = midY + perpY * h;
-
-  const startAngle = Math.atan2(v1.y - cy, v1.x - cx);
-  const endAngle = Math.atan2(v2.y - cy, v2.x - cx);
-
-  // bulge > 0 -> CCW, bulge < 0 -> CW
-  // THREE.js absarc: aClockwise=true -> CW
-  const clockwise = bulge < 0;
-
-  shapePath.currentPath!.absarc(cx, cy, Math.abs(radius), startAngle, endAngle, clockwise);
+  const { centerX, centerY, radius, startAngle, sweepAngle } = arc;
+  // The last argument of absarc is "clockwise"
+  shapePath.currentPath.absarc(centerX, centerY, radius, startAngle, startAngle + sweepAngle, bulge < 0);
 };
 
 export const boundaryPathToLinePoints = (bp: HatchBoundaryPath): THREE.Vector3[] => {
@@ -484,41 +464,19 @@ export const boundaryPathToPoint2DArray = (bp: HatchBoundaryPath): Point2D[] => 
     for (let i = 0; i < verts.length - 1; i++) {
       const v1 = verts[i];
       const v2 = verts[i + 1];
-      if (v1.bulge && Math.abs(v1.bulge) > EPSILON) {
-        const dx = v2.x - v1.x;
-        const dy = v2.y - v1.y;
-        const chordLength = Math.sqrt(dx * dx + dy * dy);
-        if (chordLength < EPSILON) {
-          points.push({ x: v2.x, y: v2.y });
-          continue;
-        }
-        const theta = 4 * Math.atan(v1.bulge);
-        const radius = chordLength / (2 * Math.sin(theta / 2));
-        const h = radius * Math.cos(theta / 2);
-        const midX = (v1.x + v2.x) / 2;
-        const midY = (v1.y + v2.y) / 2;
-        const pX = -dy / chordLength;
-        const pY = dx / chordLength;
-        const cx = midX + pX * h;
-        const cy = midY + pY * h;
-        const sa = Math.atan2(v1.y - cy, v1.x - cx);
-        const ea = Math.atan2(v2.y - cy, v2.x - cx);
-        let sw = ea - sa;
-        while (sw > Math.PI) sw -= 2 * Math.PI;
-        while (sw < -Math.PI) sw += 2 * Math.PI;
-        if (v1.bulge > 0 && sw < 0) sw += 2 * Math.PI;
-        else if (v1.bulge < 0 && sw > 0) sw -= 2 * Math.PI;
-        const segs = Math.max(
-          MIN_ARC_SEGMENTS,
-          Math.floor((Math.abs(sw) * CIRCLE_SEGMENTS) / (2 * Math.PI)),
-        );
-        const absR = Math.abs(radius);
-        for (let j = 1; j <= segs; j++) {
-          const angle = sa + sw * (j / segs);
-          points.push({ x: cx + absR * Math.cos(angle), y: cy + absR * Math.sin(angle) });
-        }
-      } else {
+      const arc = v1.bulge ? getBulgeArc(v1, v2, v1.bulge) : null;
+      if (!arc) {
         points.push({ x: v2.x, y: v2.y });
+        continue;
+      }
+      const { centerX, centerY, radius, startAngle, sweepAngle } = arc;
+      const segments = Math.max(
+        MIN_ARC_SEGMENTS,
+        Math.floor((Math.abs(sweepAngle) * CIRCLE_SEGMENTS) / (2 * Math.PI)),
+      );
+      for (let j = 1; j <= segments; j++) {
+        const angle = startAngle + sweepAngle * (j / segments);
+        points.push({ x: centerX + radius * Math.cos(angle), y: centerY + radius * Math.sin(angle) });
       }
     }
   }

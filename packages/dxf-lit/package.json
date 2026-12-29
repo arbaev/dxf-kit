@@ -1,6 +1,6 @@
 {
   "name": "dxf-lit",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Web Component DXF viewer — render AutoCAD DXF drawings in any stack (or none) via a <dxf-viewer> custom element. Built on a Three.js/WebGL engine with a built-in parser and vector text rendering.",
   "type": "module",
   "license": "MIT",
@@ -55,13 +55,14 @@
   "sideEffects": true,
   "scripts": {
     "build": "tsc -p tsconfig.build.json && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "node ../../scripts/release/guard-publish.mjs"
   },
   "dependencies": {
     "dxf-interaction": "workspace:^"
   },
   "peerDependencies": {
-    "dxf-render": "^1.8.3",
+    "dxf-render": "^1.9.0",
     "lit": "^3.0.0",
     "three": ">=0.160.0"
   },

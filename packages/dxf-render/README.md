@@ -18,7 +18,7 @@ Framework-agnostic **AutoCAD DXF parser and Three.js/WebGL renderer** for the br
 - **Accurate rendering** — linetype patterns, OCS transforms, hatch patterns, proper color resolution
 - **Picking & associations** — bbox-based raycast index plus DXF-driven entity links (LEADER↔TEXT, INSERT+ATTRIB, MLEADER, DIMENSION, ACAD_GROUP)
 - **Two entry points** — full renderer or parser-only (zero deps, works in Node.js)
-- **Battle-tested** — 1509 tests covering parser, renderer, and utilities
+- **Battle-tested** — 1555 tests covering parser, renderer, and utilities
 - **Modern stack** — TypeScript native, ES modules, tree-shakeable, Vite-built
 - **Framework-agnostic** — works with React, Svelte, Angular, vanilla JS, or any framework
 
@@ -66,10 +66,14 @@ const renderer = new THREE.WebGLRenderer({ canvas: myCanvas });
 renderer.setSize(myCanvas.clientWidth, myCanvas.clientHeight);
 
 const { fitCameraToBox } = useCamera();
-const { initControls } = useControls();
+const { initControls, setTarget } = useControls();
 
-initControls(camera, myCanvas);
+const controls = initControls(camera, myCanvas);
+controls.addEventListener("change", () => renderer.render(scene, camera));
+
 fitCameraToBox(new THREE.Box3().setFromObject(group), camera);
+// Keep the target of the controls under the camera, or the first zoom tilts the view
+setTarget(camera.position.x, camera.position.y, 0);
 renderer.render(scene, camera);
 ```
 
@@ -118,7 +122,7 @@ import { parseDxfAsync, terminateParserWorker } from "dxf-render";
 // unavailable or blocked (e.g. a strict CSP without `blob:` in worker-src)
 const dxf = await parseDxfAsync(dxfText);
 
-// Cleanup when done
+// Cleanup when done; requests still being parsed are finished first
 terminateParserWorker();
 ```
 
@@ -173,7 +177,7 @@ Names are matched case-insensitively, with an optional leading underscore. Unkno
 | Geometry merging          | ✅                          | ✅           | —          | ❌        |
 | Dark theme                | ✅ instant switch           | bg only      | —          | ❌        |
 | TypeScript                | ✅ native                   | .d.ts        | ✅         | ❌        |
-| Tests                     | 1509 tests                  | 0            | ✅         | 0         |
+| Tests                     | 1555 tests                  | 0            | ✅         | 0         |
 | Web Worker parsing        | ✅                          | ✅           | ❌         | ❌        |
 | Parser-only entry         | ✅ zero deps                | ❌           | ✅         | ❌        |
 | Framework                 | agnostic                    | agnostic     | —          | agnostic  |
@@ -203,7 +207,7 @@ The full surface is large — most apps only need `parseDxf` + `createThreeObjec
 - `parseDxf(text: string): DxfData` — synchronous DXF parser
 - `decodeDxfBuffer(bytes: ArrayBuffer | ArrayBufferView): string` — decode DXF file bytes to text: BOM, and the `$DWGCODEPAGE` code page of DXF older than R2007 (see [File encodings](#file-encodings))
 - `parseDxfAsync(text: string): Promise<DxfData>` — async parser via Web Worker
-- `terminateParserWorker(): void` — terminate the parser Web Worker
+- `terminateParserWorker(): void` — terminate the parser Web Worker, shared by the whole page; if it is still parsing, it finishes its requests first
 
 ### Renderer
 
@@ -221,6 +225,8 @@ The full surface is large — most apps only need `parseDxf` + `createThreeObjec
 - `useControls(camera, domElement)` — pan/zoom controls (no rotation), zoom to the cursor, mobile touch support
 - `createRenderer({ aaMode })` — `WebGLRenderer` with the right `antialias` flag for the selected AA mode
 - `createComposer({ aaMode, scene, camera, renderer })` — builds the post-processing pipeline (`EffectComposer` + AA pass + `OutputPass`); returns `{ composer: null }` for `msaa`/`none` (use `renderer.render()` directly)
+- `getVisibleRect(camera)` — the part of the scene an orthographic camera shows, `{ minX, minY, maxX, maxY }`
+- `renderOverview({ renderer, object, box, width, height, target })` — draws a small picture of the whole `object` into the 2D canvas `target` (`width` × `height` CSS pixels) and returns the area it covers, or `null` while the renderer has no size. It goes through the renderer's own canvas, so nothing is uploaded to the GPU again; redraw the main view right after it. `getOverviewSize(box, maxWidth, maxHeight)` gives a size with the proportions of the drawing
 - `isReducedMotionPreferred()` — `true` when the user has enabled "reduce motion" in their OS
 
 ### Antialiasing
@@ -304,6 +310,8 @@ function zoomTo(handles: string[]) {
   if (box) fitCameraToBox(box, camera);
 }
 ```
+
+If you use `useControls()`, call `setTarget(camera.position.x, camera.position.y, 0)` after every `fitCameraToBox()`.
 
 For "zoom to layer", use `getZoomBoxForLayer()` — same semantics, but unions every entry on the named layer. Layer names are case-sensitive by default:
 
@@ -394,7 +402,7 @@ if (snap) {
 }
 ```
 
-`findSnapPoint` bbox-culls `pickingIndex.entries` (2D, expanded by `tolerance`), resolves each surviving entity through `entityIndex`, computes its snap points with the entry's `worldMatrix`, and returns the best candidate within tolerance. INSERT aggregate entries are skipped (their children are separate entries), so block instances snap through their own transform.
+`findSnapPoint` bbox-culls `pickingIndex.entries` (2D, expanded by `tolerance`), resolves each surviving entity through `entityIndex`, computes its snap points with the entry's `worldMatrix`, and returns the best candidate within tolerance. An ARC or a polyline with arc segments is also considered away from its bbox, near the centers of the arcs. INSERT aggregate entries are skipped (their children are separate entries), so block instances snap through their own transform.
 
 When several candidates fall inside the aperture, priority decides (matching AutoCAD running-osnap), and the nearest breaks ties:
 
@@ -407,9 +415,9 @@ Per-entity coverage of `getEntitySnapPoints`:
 | Snap       | Entities                                                                                                                                                |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `endpoint` | LINE, POLYLINE/LWPOLYLINE & MLINE & LEADER & MULTILEADER vertices, ARC/ELLIPSE arc ends, SOLID/3DFACE corners, SPLINE first/last fit (or control) point |
-| `midpoint` | LINE, straight POLYLINE/MLINE/LEADER/MULTILEADER segments, ARC arc-midpoint                                                                             |
-| `center`   | CIRCLE, ARC, ELLIPSE                                                                                                                                    |
-| `quadrant` | CIRCLE (0/90/180/270°), ARC (only cardinals within the sweep), ELLIPSE (axis tips within the sweep)                                                     |
+| `midpoint` | LINE, straight POLYLINE/MLINE/LEADER/MULTILEADER segments, middle of ARC and POLYLINE arc (bulge) segments                                              |
+| `center`   | CIRCLE, ARC, ELLIPSE, POLYLINE arc segments                                                                                                             |
+| `quadrant` | CIRCLE (0/90/180/270°), ARC and POLYLINE arc segments (only cardinals within the sweep), ELLIPSE (axis tips within the sweep)                           |
 | `node`     | POINT                                                                                                                                                   |
 
 Notes:
@@ -418,7 +426,7 @@ Notes:
 - Proximity is measured in the **XY plane** (the cursor's unprojected world point carries no meaningful z), so entities drawn at a non-zero z still snap; the returned `point` keeps the geometry's true z.
 - `tolerance` is in world units. Consumers driven by a screen cursor should convert a pixel aperture to world units (constant for an orthographic camera) — `dxf-vuer`'s `useSnap` does this and also draws the marker glyph.
 - `findSnapPoint` returns `null` for a non-positive / non-finite `tolerance`.
-- **Not yet handled:** polyline bulge-segment midpoints and entity-intersection snaps (crossings between two entities).
+- **Not yet handled:** entity-intersection snaps (crossings between two entities).
 
 ### Rectangle selection
 

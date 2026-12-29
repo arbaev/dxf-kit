@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { DXFViewer, parseDxf } from "dxf-vuer";
+import { DXFViewer, parseDxf, decodeDxfBuffer } from "dxf-vuer";
 import type { DxfData } from "dxf-vuer";
 import "dxf-vuer/style.css";
 
@@ -11,8 +11,8 @@ async function handleFile(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
   fileName.value = file.name;
-  const text = await file.text();
-  dxfData.value = parseDxf(text);
+  // decodeDxfBuffer handles the code page of pre-2007 DXF (file.text() assumes UTF-8)
+  dxfData.value = parseDxf(decodeDxfBuffer(await file.arrayBuffer()));
 }
 </script>
 

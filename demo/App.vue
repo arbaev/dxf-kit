@@ -64,6 +64,7 @@
 
       <div class="upload-area">
         <FileUploader @file-selected="handleFileSelected" />
+        <CadrillaButton :href="EXTENSION_URL" />
       </div>
 
       <div class="sample-buttons">
@@ -78,11 +79,12 @@
               loading: loadingSampleFile === sample.file,
             }"
             :disabled="isLoadingSample"
-            :aria-label="`Load sample: ${sample.label} (${sample.size})`"
+            :aria-label="`Load sample: ${sample.label} (${sample.sheets ? `${sample.sheets} sheets, ` : ''}${sample.size})`"
             @click="loadSample(sample)"
           >
             <span v-if="loadingSampleFile === sample.file" class="sample-spinner" />
             {{ sample.label }}
+            <span v-if="sample.sheets" class="sample-hint">{{ sample.sheets }} sheets</span>
             <span class="sample-hint" :class="{ 'sample-hint--heavy': sample.heavy }">{{
               sample.size
             }}</span>
@@ -92,6 +94,7 @@
 
       <p class="controls-hint">
         {{ isTouchDevice ? "Pinch to zoom · Drag to pan" : "Scroll to zoom · Drag to pan" }}
+        <template v-if="hasMouse && pickingEnabled">· Right-click an entity for a menu</template>
       </p>
 
       <div v-if="error" class="error-message">
@@ -107,7 +110,19 @@
           <line x1="12" y1="6" x2="12" y2="14" />
           <circle cx="12" cy="17" r="1" fill="currentColor" stroke="none" />
         </svg>
-        <span>{{ error }}</span>
+        <span>
+          {{ error }}
+          <template v-if="isDwgFile">
+            Or open the DWG itself with
+            <a
+              :href="EXTENSION_URL"
+              target="_blank"
+              rel="noopener"
+              @click="trackEvent('external-link', { target: 'chrome-web-store' })"
+              >CADrilla</a
+            >, our free Chrome extension.
+          </template>
+        </span>
       </div>
 
       <UnsupportedEntities v-if="unsupportedEntities.length > 0" :entities="unsupportedEntities" />
@@ -128,15 +143,20 @@
           :show-layer-panel="showLayerPanel"
           :show-layout-tabs="true"
           :group-layers="groupLayers"
-          :show-properties-panel="showPropertiesPanel"
+          :layer-panel-collapsed="isNarrow"
+          :show-properties-panel="showPropertiesPanel && (!isNarrow || entityPicked)"
           :allow-drop="true"
           :auto-fit="true"
           :file-name-position="fileNamePosition"
           :toolbar-position="toolbarPosition"
           :coordinates-position="coordinatesPosition"
+          :coordinates-inline="coordinatesInline"
           :debug-position="debugPosition"
           :layer-panel-position="layerPanelPosition"
           :properties-panel-position="propertiesPanelPosition"
+          :show-minimap="showMinimap"
+          :minimap-position="minimapPosition"
+          :minimap-auto-hide="minimapAutoHide"
           :dark-theme="isDark"
           :antialiasing="aaMode"
           :picking-enabled="pickingEnabled"
@@ -160,6 +180,9 @@
           @reset-view="resetView"
           @file-dropped="handleFileDropped"
           @entity-hover="handleEntityHover"
+          @entity-click="handleEntityClick"
+          @entity-contextmenu="contextMenu = $event"
+          @update:layout="entityPicked = false"
           @entities-select="handleEntitiesSelect"
           @measure="handleMeasureResult"
           @measure-area="handleMeasureAreaResult"
@@ -172,6 +195,13 @@
               <code class="hover-handle">#{{ hoveredEntity.handle }}</code>
               <span v-if="hoveredEntity.text" class="hover-text">{{ hoveredEntity.text }}</span>
             </div>
+            <EntityContextMenu
+              v-if="contextMenu"
+              :event="contextMenu"
+              @zoom="dxfViewerRef?.zoomToEntity([contextMenu.handle])"
+              @hide-layer="hiddenLayers = [...hiddenLayers, contextMenu.layer]"
+              @close="contextMenu = null"
+            />
           </template>
         </DXFViewer>
       </div>
@@ -237,40 +267,57 @@
         </button>
       </div>
 
-      <section class="settings-panel" aria-label="Viewer settings">
-        <header class="settings-header">
-          <h3 class="settings-title">Settings</h3>
-          <!-- Scenario presets, centered in the header: guided one-click path;
-               manual tweaks → "Custom". Drops to its own row on mobile. -->
-          <div class="settings-presets" role="radiogroup" aria-label="Setting scenarios">
+      <section class="settings" aria-label="Viewer settings">
+        <!-- Laid out like the row of samples: that one changes the drawing, this one the viewer -->
+        <h3 class="settings-title">Settings Presets</h3>
+        <div class="sample-list">
+          <div class="settings-presets" role="radiogroup" aria-label="Settings presets">
             <button
               v-for="preset in presetList"
               :key="preset.id"
-              class="preset-btn"
+              class="sample-btn"
               type="button"
               role="radio"
               :aria-checked="activePreset === preset.id"
               :class="{ active: activePreset === preset.id }"
-              :title="preset.hint"
-              @click="applyPreset(preset.id)"
+              @click="choosePreset(preset.id)"
             >
               {{ preset.label }}
             </button>
-            <span v-if="activePreset === null" class="preset-custom">Custom</span>
           </div>
           <button
-            class="settings-reset"
+            class="settings-customize"
             type="button"
-            @click="resetSettings"
-            title="Reset all viewer settings to defaults"
+            aria-controls="settings-body"
+            :aria-expanded="settingsOpen"
+            @click="settingsOpen = !settingsOpen"
           >
-            Reset
+            Customize
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
           </button>
-        </header>
+        </div>
+        <p class="settings-note" aria-live="polite">{{ presetNote }}</p>
 
-        <div class="settings-body">
+        <div
+          v-show="settingsBodyVisible"
+          id="settings-body"
+          class="settings-body"
+          :class="{ 'settings-body--inspector-only': !settingsOpen }"
+        >
           <!-- LEFT: controls (the knobs you turn) -->
-          <div class="settings-controls">
+          <div v-show="settingsOpen" class="settings-controls">
             <div class="control-group">
               <span class="control-group-title">Rendering</span>
               <label class="aa-row">
@@ -300,6 +347,18 @@
                 <input type="checkbox" v-model="groupLayers" :disabled="!showLayerPanel" />
                 <span>Group layers by prefix</span>
               </label>
+              <label class="picking-label">
+                <input
+                  type="checkbox"
+                  v-model="coordinatesInline"
+                  :disabled="!showCoordinates && !showZoomLevel"
+                />
+                <span>Coordinates and zoom in one line</span>
+              </label>
+              <label class="picking-label">
+                <input type="checkbox" v-model="minimapAutoHide" :disabled="!showMinimap" />
+                <span>Hide minimap when the whole drawing is in view</span>
+              </label>
             </div>
 
             <div class="control-group">
@@ -321,7 +380,7 @@
                   />
                   <span>Highlight associated members</span>
                 </label>
-                <label class="picking-label">
+                <label v-if="hasMouse" class="picking-label">
                   <input type="checkbox" v-model="rectangleSelection" />
                   <span>Rectangle selection (Shift-drag)</span>
                 </label>
@@ -330,9 +389,9 @@
                   <span>Show picking bboxes (debug)</span>
                 </label>
               </div>
-              <p class="settings-cell-hint">
-                Hover for live data, click for the snapshot in the inspector. Shift-drag selects:
-                left&rarr;right = window, right&rarr;left = crossing.
+              <p v-if="hasMouse" class="settings-cell-hint">
+                Hover for live data, click to see the properties on the canvas, right-click for a
+                menu. Shift-drag selects: left&rarr;right = window, right&rarr;left = crossing.
               </p>
 
               <!-- Measurement settings (Maximum only) — redundant with the canvas
@@ -429,8 +488,13 @@
             <span class="control-group-title">Inspector</span>
 
             <p v-if="inspectorIdle" class="inspector-empty">
-              Shift-drag to select entities — the list shows up here. Click a single entity to see
-              its full properties in the on-canvas panel.
+              <template v-if="hasMouse">
+                Shift-drag to select entities — the list shows up here. Click a single entity to see
+                its full properties in the on-canvas panel.
+              </template>
+              <template v-else>
+                Tap an entity to see its full properties in the on-canvas panel.
+              </template>
             </p>
 
             <div v-if="selectedEntities.length > 0" class="inspector-section">
@@ -473,7 +537,7 @@
               </ul>
             </div>
 
-            <div class="inspector-section">
+            <div v-show="settingsOpen" class="inspector-section">
               <header class="settings-cell-header">
                 <span class="settings-cell-title">
                   Associations
@@ -497,8 +561,8 @@
               </template>
               <template v-else-if="associations.length === 0">
                 <p class="settings-cell-hint">
-                  No associations in this drawing. Try the <code>Floor Plan</code> sample — it has
-                  MLEADER, LEADER&rarr;TEXT, INSERT+ATTRIB and DIMENSION links.
+                  No associations in this drawing. Try the <code>Farmhouse Plan</code> sample — it
+                  has DIMENSION, LEADER&rarr;TEXT and GROUP links.
                 </p>
               </template>
               <template v-else>
@@ -524,7 +588,10 @@
                   >
                     <span class="association-kind-tag">{{ a.kind }}</span>
                     <code class="association-primary">#{{ a.primary }}</code>
-                    <span class="association-members">{{ a.members.length }} members</span>
+                    <span class="association-members"
+                      >{{ a.members.length }}
+                      {{ a.members.length === 1 ? "member" : "members" }}</span
+                    >
                     <span v-if="a.text" class="association-text">{{ a.text }}</span>
                   </button>
                 </div>
@@ -584,9 +651,9 @@
         </div>
       </section>
 
+      <FrameworkTabs />
       <StatsSection />
       <FeaturesSection />
-      <FrameworkTabs />
       <ExamplesSection />
       <HireSection />
       <WhatsNewSection />
@@ -626,12 +693,35 @@
         >
         &middot;
         <a
+          :href="EXTENSION_URL"
+          target="_blank"
+          rel="noopener"
+          @click="trackEvent('external-link', { target: 'chrome-web-store' })"
+          >CADrilla for Chrome</a
+        >
+        &middot;
+        <a
           href="https://github.com/arbaev/dxf-kit"
           target="_blank"
           rel="noopener noreferrer"
           @click="trackEvent('external-link', { target: 'github' })"
           >GitHub</a
         >
+
+        <p class="sample-credit">
+          Sample drawings. House Plan and Farmhouse Plan (its sheet A1.0, adapted): “American
+          Extended” by Jay Osborne,
+          <a href="https://www.freefarmhouse.com" target="_blank" rel="noopener"
+            >freefarmhouse.com</a
+          >,
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener"
+            >CC BY-SA 4.0</a
+          >. Basic Entities:
+          <a href="https://github.com/skymakerolof/dxf" target="_blank" rel="noopener">dxf</a> by
+          Ben Nortier, MIT. Hatch Patterns:
+          <a href="https://github.com/mozman/ezdxf" target="_blank" rel="noopener">ezdxf</a> by
+          Manfred Moitzi, MIT.
+        </p>
       </footer>
     </main>
   </div>
@@ -644,6 +734,8 @@ import { FileUploader, UnsupportedEntities, DXFViewer } from "dxf-vuer";
 import type {
   AntialiasingMode,
   OverlayPosition,
+  EntityContextMenuEvent,
+  ViewPosition,
   PickingEvent,
   MeasureResult,
   MeasureMode,
@@ -653,6 +745,8 @@ import type {
 import "dxf-vuer/style.css";
 import type { DxfData, EntityAssociation } from "dxf-render";
 import { findEntitiesByText } from "dxf-render";
+import CadrillaButton from "./components/CadrillaButton.vue";
+import EntityContextMenu from "./components/EntityContextMenu.vue";
 import HeroSection from "./components/HeroSection.vue";
 import StatsSection from "./components/StatsSection.vue";
 import FeaturesSection from "./components/FeaturesSection.vue";
@@ -661,6 +755,7 @@ import WhatsNewSection from "./components/WhatsNewSection.vue";
 import ExamplesSection from "./components/ExamplesSection.vue";
 import FrameworkTabs from "./components/FrameworkTabs.vue";
 import { trackEvent } from "./analytics";
+import { NARROW_SCREEN, useMedia } from "./composables/useMedia";
 
 // "taa" is a deprecated alias of "msaa" — the demo offers only the supported modes
 type DemoAaMode = Exclude<AntialiasingMode, "taa">;
@@ -679,6 +774,8 @@ const readSavedTheme = (): boolean | null => {
 };
 
 const isDark = ref(readSavedTheme() ?? window.matchMedia("(prefers-color-scheme: dark)").matches);
+const isNarrow = useMedia(NARROW_SCREEN);
+const hasMouse = useMedia("(any-pointer: fine)");
 const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
 
 watch(
@@ -698,6 +795,11 @@ const dxfData = ref<DxfData | null>(null);
 const unsupportedEntities = ref<string[]>([]);
 const error = ref<string | null>(null);
 const currentFileName = ref<string>("");
+const isDwgFile = computed(() => /\.dwg$/i.test(currentFileName.value));
+
+// The store finds the page by the ID alone; the name in the address would go out of date.
+// Links to it have no `noreferrer`, so that the store sees where visitors come from.
+const EXTENSION_URL = "https://chromewebstore.google.com/detail/efnofmmpmlognmleookdahjdcejdonpj";
 const dxfViewerRef = ref<InstanceType<typeof DXFViewer> | null>(null);
 const isLoadingSample = ref(false);
 const loadingSampleFile = ref<string | null>(null);
@@ -715,6 +817,9 @@ const lastAreaResult = ref<AreaMeasureResult | null>(null);
 const lastAngleResult = ref<AngleMeasureResult | null>(null);
 const hiddenLayers = ref<string[]>([]);
 const hoveredEntity = ref<PickingEvent | null>(null);
+const contextMenu = ref<EntityContextMenuEvent | null>(null);
+// On a narrow screen the properties panel shows up once there is something in it
+const entityPicked = ref(false);
 const associations = ref<EntityAssociation[]>([]);
 const activeKindFilter = ref<string | null>(null);
 const activeAssociationId = ref<string | null>(null);
@@ -758,6 +863,11 @@ const clearSearch = (): void => {
 
 const handleEntityHover = (event: PickingEvent | null) => {
   hoveredEntity.value = event;
+};
+
+const handleEntityClick = () => {
+  // Not at once: the click that ends the same tap would land on the panel and collapse it
+  setTimeout(() => (entityPicked.value = true), 100);
 };
 
 const handleEntitiesSelect = (events: PickingEvent[]) => {
@@ -842,20 +952,19 @@ const clearAssociationHighlight = () => {
 };
 
 // Reset = re-apply the "default" scenario (see PRESETS below).
-const resetSettings = () => {
-  applyPreset("default");
-};
-
 // Display option toggles (mirror DXFViewer prop defaults the demo overrides)
 const showFileName = ref(true);
 const showCoordinates = ref(true);
 const showZoomLevel = ref(true);
-const showDebugInfo = ref(true);
+const coordinatesInline = ref(true);
+const showDebugInfo = ref(false);
 const showResetButton = ref(true);
 const showFullscreenButton = ref(true);
 const showExportButton = ref(true);
 const showLayerPanel = ref(true);
 const showPropertiesPanel = ref(true);
+const showMinimap = ref(true);
+const minimapAutoHide = ref(true);
 const showRulers = ref(true);
 const rulerUnits = ref<"dxf-units" | "mm" | "inch">("mm");
 const groupLayers = ref(true);
@@ -878,10 +987,11 @@ const overlayPositions: OverlayPosition[] = [
 
 const fileNamePosition = ref<OverlayPosition>("top-left");
 const toolbarPosition = ref<OverlayPosition>("top-right");
-const coordinatesPosition = ref<OverlayPosition>("bottom-left");
+const coordinatesPosition = ref<OverlayPosition>("bottom-center");
 const debugPosition = ref<OverlayPosition>("bottom-center");
 const layerPanelPosition = ref<OverlayPosition>("bottom-right");
 const propertiesPanelPosition = ref<OverlayPosition>("top-left");
+const minimapPosition = ref<OverlayPosition>("bottom-left");
 const pickingPosition = ref<OverlayPosition>("top-center");
 
 interface OverlayRow {
@@ -943,6 +1053,13 @@ const overlayRows: OverlayRow[] = [
     setVisible: (v) => (showPropertiesPanel.value = v),
   },
   {
+    label: "Minimap",
+    getPosition: () => minimapPosition.value,
+    setPosition: (p) => (minimapPosition.value = p),
+    isVisible: () => showMinimap.value,
+    setVisible: (v) => (showMinimap.value = v),
+  },
+  {
     label: "Entity picking",
     getPosition: () => pickingPosition.value,
     setPosition: (p) => (pickingPosition.value = p),
@@ -989,18 +1106,22 @@ interface SettingsState {
   showFileName: boolean;
   showCoordinates: boolean;
   showZoomLevel: boolean;
+  coordinatesInline: boolean;
   showDebugInfo: boolean;
   showResetButton: boolean;
   showFullscreenButton: boolean;
   showExportButton: boolean;
   showLayerPanel: boolean;
   showPropertiesPanel: boolean;
+  showMinimap: boolean;
+  minimapAutoHide: boolean;
   fileNamePosition: OverlayPosition;
   toolbarPosition: OverlayPosition;
   coordinatesPosition: OverlayPosition;
   debugPosition: OverlayPosition;
   layerPanelPosition: OverlayPosition;
   propertiesPanelPosition: OverlayPosition;
+  minimapPosition: OverlayPosition;
   pickingPosition: OverlayPosition;
   // Demo meta (Maximum only): the "Layer visibility (v-model)" developer section
   // and the in-panel measurement controls.
@@ -1008,7 +1129,7 @@ interface SettingsState {
   showMeasureControls: boolean;
 }
 
-// The canonical "everything on, sensible defaults" state — also the Reset target.
+// The canonical "all user features on, sensible defaults" state — also the Reset target.
 const DEFAULT_SETTINGS: SettingsState = {
   aaMode: "msaa",
   pickingEnabled: true,
@@ -1024,21 +1145,33 @@ const DEFAULT_SETTINGS: SettingsState = {
   showFileName: true,
   showCoordinates: true,
   showZoomLevel: true,
-  showDebugInfo: true,
+  coordinatesInline: true,
+  showDebugInfo: false,
   showResetButton: true,
   showFullscreenButton: true,
   showExportButton: true,
   showLayerPanel: true,
   showPropertiesPanel: true,
+  showMinimap: true,
+  minimapAutoHide: true,
   fileNamePosition: "top-left",
   toolbarPosition: "top-right",
-  coordinatesPosition: "bottom-left",
+  coordinatesPosition: "bottom-center",
   debugPosition: "bottom-center",
   layerPanelPosition: "bottom-right",
   propertiesPanelPosition: "top-left",
+  minimapPosition: "bottom-left",
   pickingPosition: "top-center",
   showVModelDemo: false,
   showMeasureControls: false,
+  // A phone has no room for the overlays side by side, and no cursor to track
+  ...(isNarrow.value && {
+    showCoordinates: false,
+    showZoomLevel: false,
+    layerPanelPosition: "top-right",
+    propertiesPanelPosition: "bottom-left",
+    minimapPosition: "bottom-center",
+  }),
 };
 
 type PresetId = "default" | "minimal" | "inspect" | "measure" | "maximum";
@@ -1054,39 +1187,54 @@ const PRESETS: Record<PresetId, SettingsState> = {
     showRulers: false,
     showCoordinates: false,
     showZoomLevel: false,
-    showDebugInfo: false,
     showLayerPanel: false,
     showPropertiesPanel: false,
+    showMinimap: false,
   },
-  // Inspection: hover/click data + properties + associations, rulers/debug off.
+  // Inspection: hover/click data + properties + associations, rulers off.
   inspect: {
     ...DEFAULT_SETTINGS,
     showRulers: false,
-    showDebugInfo: false,
   },
   // Measuring: start with the distance tool, snapping on, rulers (mm) visible.
   measure: {
     ...DEFAULT_SETTINGS,
     measureMode: "distance",
     rectangleSelection: false,
-    showDebugInfo: false,
     showPropertiesPanel: false,
   },
-  // Kitchen-sink: default + the developer-only extras (v-model demo + in-panel
-  // measurement controls).
+  // Kitchen-sink: default + the developer-only extras (v-model demo, in-panel
+  // measurement controls, render statistics).
   maximum: {
     ...DEFAULT_SETTINGS,
+    showDebugInfo: true,
     showVModelDemo: true,
     showMeasureControls: true,
   },
 };
 
-const presetList: { id: PresetId; label: string; hint: string }[] = [
-  { id: "default", label: "Default", hint: "Recommended starting point — all viewer features on" },
-  { id: "minimal", label: "Minimal", hint: "Clean canvas: just the drawing and a toolbar" },
-  { id: "inspect", label: "Inspect", hint: "Picking, properties and associations in focus" },
-  { id: "measure", label: "Measure", hint: "Distance tool + snapping + rulers" },
-  { id: "maximum", label: "Maximum", hint: "Everything, including the v-model layer demo" },
+const presetList: { id: PresetId; label: string; note: string }[] = [
+  {
+    id: "default",
+    label: "Default",
+    note: "Everyday tools: layers, entity properties, rulers and an overview map",
+  },
+  { id: "minimal", label: "Minimal", note: "Just the drawing and a toolbar" },
+  {
+    id: "inspect",
+    label: "Inspect",
+    note: "Click an entity for its properties, find linked entities in the list below",
+  },
+  {
+    id: "measure",
+    label: "Measure",
+    note: "The distance tool is on: click two points, they snap to the geometry",
+  },
+  {
+    id: "maximum",
+    label: "Maximum",
+    note: "Everything at once, with render statistics and developer options",
+  },
 ];
 
 // Maps each SettingsState key to its backing ref so applyPreset / activePreset can
@@ -1106,18 +1254,22 @@ const settingsRefs: { [K in keyof SettingsState]: Ref<SettingsState[K]> } = {
   showFileName,
   showCoordinates,
   showZoomLevel,
+  coordinatesInline,
   showDebugInfo,
   showResetButton,
   showFullscreenButton,
   showExportButton,
   showLayerPanel,
   showPropertiesPanel,
+  showMinimap,
+  minimapAutoHide,
   fileNamePosition,
   toolbarPosition,
   coordinatesPosition,
   debugPosition,
   layerPanelPosition,
   propertiesPanelPosition,
+  minimapPosition,
   pickingPosition,
   showVModelDemo,
   showMeasureControls,
@@ -1139,6 +1291,17 @@ const applyPreset = (id: PresetId) => {
   clearAssociationHighlight();
 };
 
+if (isNarrow.value) applyPreset("default");
+
+// The options are folded under the row of scenarios
+const settingsOpen = ref(false);
+
+const choosePreset = (id: PresetId) => {
+  applyPreset(id);
+  // What these two add is in the panel: associations, measurement controls, the v-model demo
+  if (id === "inspect" || id === "maximum") settingsOpen.value = true;
+};
+
 // The preset whose snapshot exactly matches the current state, or null ("Custom").
 const activePreset = computed<PresetId | null>(() => {
   for (const { id } of presetList) {
@@ -1150,25 +1313,53 @@ const activePreset = computed<PresetId | null>(() => {
   return null;
 });
 
+const presetNote = computed(
+  () =>
+    presetList.find(({ id }) => id === activePreset.value)?.note ??
+    "Your own settings. Pick a preset to go back",
+);
+
 // ── Inspector state ──────────────────────────────────────────────────────────
 // No rectangle selection yet → show the "drag to select" hint. (Single-entity
 // properties live in the on-canvas panel; measurement read-outs on the canvas.)
 const inspectorIdle = computed(() => selectedEntities.value.length === 0);
+// A selection shows its list even while the options are folded
+const settingsBodyVisible = computed(() => settingsOpen.value || !inspectorIdle.value);
 
-const samples = [
-  { file: "/entities.dxf", label: "Basic Entities", size: "191 KB" },
+interface Sample {
+  file: string;
+  label: string;
+  size: string;
+  heavy?: boolean;
+  /** Paper space sheets, shown as tabs under the drawing. */
+  sheets?: number;
+  /** The place to open the drawing at; without it the drawing is shown whole. */
+  view?: ViewPosition;
+}
+
+// The first one opens with the page
+const samples: Sample[] = [
+  {
+    file: "/samples/farmhouse-plan.dxf",
+    label: "Farmhouse Plan",
+    size: "1.2 MB",
+    // The first floor: close enough to read, and the overview map is on screen
+    view: { x: 501, y: 7256, zoom: 220 },
+  },
   { file: "/samples/linetypes.dxf", label: "Line Types & Widths", size: "3 KB" },
-  { file: "/samples/electric.dxf", label: "Electric Schematic", size: "220 KB" },
+  { file: "/entities.dxf", label: "Basic Entities", size: "191 KB" },
+  { file: "/samples/electric.dxf", label: "Electric Schematic", size: "62 KB" },
   { file: "/samples/hatch-patterns.dxf", label: "Hatch Patterns", size: "164 KB" },
-  { file: "/samples/floorplan.dxf", label: "Floor Plan", size: "1.1 MB" },
-  { file: "/samples/house-plan.dxf", label: "House Plan", size: "17 MB", heavy: true },
+  { file: "/samples/house-plan.dxf", label: "House Plan", size: "17 MB", heavy: true, sheets: 12 },
 ];
 
 async function loadSample(
-  sample: { file: string; label: string; size: string; heavy?: boolean },
+  sample: Sample,
   options: { trackInteraction?: boolean } = { trackInteraction: true },
 ) {
   if (isLoadingSample.value) return;
+  // Already open, or being parsed; after an error it may be tried again
+  if (currentFileName.value === sample.label && !error.value) return;
   isLoadingSample.value = true;
   loadingSampleFile.value = sample.file;
   error.value = null;
@@ -1229,6 +1420,7 @@ const handleError = (errorMsg: string) => {
 };
 
 const handleFileDropped = (name: string) => {
+  error.value = null;
   currentFileName.value = name;
   trackEvent("file-upload", { source: "drag-drop" });
 };
@@ -1241,6 +1433,8 @@ const handleDXFLoaded = (success: boolean) => {
   }
   if (dxfViewerRef.value) {
     associations.value = dxfViewerRef.value.getAssociations() ?? [];
+    const view = samples.find((sample) => sample.label === currentFileName.value)?.view;
+    if (view) dxfViewerRef.value.setView(view);
   }
   activeKindFilter.value = null;
   activeAssociationId.value = null;
@@ -1248,6 +1442,7 @@ const handleDXFLoaded = (success: boolean) => {
 
 const handleDXFData = (data: DxfData | null) => {
   dxfData.value = data;
+  entityPicked.value = false;
   selectedEntities.value = [];
   // Reset the controlled v-model when a new file is loaded so we don't carry
   // hidden-layer names from the previous DXF over to the new one.
@@ -1346,7 +1541,7 @@ const resetView = () => {
   align-items: center;
   gap: 10px;
   /* Centered, ~half width, prominent pill so it clearly reads as search.
-     Sits just below the canvas; settings-panel's top margin spaces it below. */
+     Sits just below the canvas; the presets' top margin spaces it below. */
   align-self: center;
   width: 50%;
   min-width: 340px;
@@ -1446,92 +1641,76 @@ const resetView = () => {
   background: rgba(255, 255, 255, 0.08);
 }
 
-.settings-panel {
-  margin-top: var(--spacing-md);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  background: white;
-  overflow: hidden;
-}
-
-.settings-header {
+.settings {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--border-color);
-  background: rgba(0, 0, 0, 0.02);
+  gap: 8px;
+  margin-top: var(--spacing-lg);
 }
 
 .settings-title {
   margin: 0;
-  flex-shrink: 0;
   font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text-color);
 }
 
-.settings-reset {
-  flex-shrink: 0;
-  padding: 4px 12px;
-  font-size: 0.75rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  background: white;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.settings-reset:hover {
-  border-color: var(--primary-color);
-  color: var(--primary-color);
-}
-
-/* Scenario presets — guided one-click path, centered in the header */
+/* The buttons wrap together with "Customize" */
 .settings-presets {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 0;
+  display: contents;
 }
 
-.preset-btn {
-  padding: 5px 14px;
+.settings-note {
+  margin: 0;
   font-size: 0.8125rem;
-  font-weight: 600;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-color);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.preset-btn:hover:not(.active) {
-  border-color: var(--primary-color);
-  color: var(--primary-color);
-}
-
-.preset-btn.active {
-  background: var(--primary-color);
-  border-color: var(--primary-color);
-  color: white;
-}
-
-.preset-custom {
-  font-size: 0.7rem;
-  font-style: italic;
+  text-align: center;
+  text-wrap: balance;
   color: var(--text-secondary);
+}
+
+.settings-customize {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border: none;
+  background: none;
+  color: var(--primary-color);
+  cursor: pointer;
+}
+
+.settings-customize:hover {
+  text-decoration: underline;
+}
+
+.settings-customize svg {
+  transition: transform 0.15s;
+}
+
+.settings-customize[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 
 /* Body: controls (input) on the left, inspector (output) on the right */
 .settings-body {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  width: 100%;
+  max-width: 960px;
+  margin-top: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+  background: white;
+  overflow: hidden;
+}
+
+.settings-body--inspector-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.settings-body--inspector-only .settings-inspector {
+  border: none;
 }
 
 .settings-controls {
@@ -1702,18 +1881,6 @@ const resetView = () => {
 }
 
 @media (max-width: 768px) {
-  /* Header wraps: title + Reset stay on row 1, scenarios drop to a full-width
-     row 2 (left-aligned) so they don't overflow narrow screens. */
-  .settings-header {
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-  .settings-presets {
-    order: 1;
-    flex-basis: 100%;
-    justify-content: flex-start;
-  }
-
   /* Inspector drops below the controls — swap its divider from left to top. */
   .settings-body {
     grid-template-columns: 1fr;
@@ -1740,9 +1907,19 @@ const resetView = () => {
   text-decoration: underline;
 }
 
+.sample-credit {
+  margin: var(--spacing-sm) 0 0;
+  text-wrap: balance;
+}
+
+.sample-credit a {
+  white-space: nowrap;
+}
+
 .upload-area {
   display: flex;
   justify-content: center;
+  gap: 16px;
   margin-bottom: var(--spacing-sm);
 }
 
@@ -1759,13 +1936,13 @@ const resetView = () => {
   font-size: 1rem;
   font-weight: 600;
   border-radius: var(--border-radius);
-  box-shadow: 0 2px 8px rgba(74, 144, 217, 0.3);
+  box-shadow: var(--button-shadow);
   backdrop-filter: none;
 }
 
 .upload-area :deep(.dxfk-file-uploader-button:hover) {
-  background: #3a7bc8;
-  box-shadow: 0 4px 12px rgba(74, 144, 217, 0.4);
+  background: var(--button-hover-bg);
+  box-shadow: var(--button-shadow-hover);
 }
 
 .sample-buttons {
@@ -1809,6 +1986,13 @@ const resetView = () => {
   background: var(--primary-color);
   border-color: var(--primary-color);
   color: white;
+}
+
+/* The open sample: a click does nothing */
+.sample-buttons .sample-btn.active {
+  cursor: default;
+  opacity: 1;
+  transform: none;
 }
 
 .sample-btn:disabled {
@@ -2104,7 +2288,7 @@ const resetView = () => {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  max-height: 180px;
+  max-height: 460px;
   overflow-y: auto;
   padding-top: 4px;
 }
@@ -2205,7 +2389,7 @@ const resetView = () => {
   color: #ccc;
   padding: 4px 8px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-family: "SF Mono", "Fira Code", "Cascadia Code", monospace;
   pointer-events: none;
 }
@@ -2280,25 +2464,9 @@ const resetView = () => {
   border-color: var(--primary-color);
 }
 
-.app.dark .settings-panel {
+.app.dark .settings-body {
   background: #1e1e1e;
   border-color: #444;
-}
-
-.app.dark .settings-header {
-  background: rgba(255, 255, 255, 0.04);
-  border-bottom-color: #444;
-}
-
-.app.dark .settings-reset {
-  background: transparent;
-  border-color: #444;
-  color: #aaa;
-}
-
-.app.dark .preset-btn {
-  border-color: #444;
-  color: #ddd;
 }
 
 .app.dark .settings-inspector {
@@ -2356,8 +2524,13 @@ const resetView = () => {
   color: #721c24;
   border: 1px solid #f5c6cb;
   border-radius: var(--border-radius);
-  font-size: 14px;
+  font-size: 0.875rem;
   flex-shrink: 0;
+}
+
+.error-message a {
+  color: inherit;
+  font-weight: 600;
 }
 
 .error-message svg {
@@ -2397,7 +2570,8 @@ const resetView = () => {
 
 /* Focus visible */
 .top-action-btn:focus-visible,
-.sample-btn:focus-visible {
+.sample-btn:focus-visible,
+.settings-customize:focus-visible {
   outline: 2px solid var(--primary-color);
   outline-offset: 2px;
 }
@@ -2425,6 +2599,20 @@ const resetView = () => {
   background: var(--primary-color);
   border-color: var(--primary-color);
   color: white;
+}
+
+/* Above the minimap: 200px are the map, the file name and the gaps */
+@media (min-width: 641px) {
+  .viewer-container :deep(.dxfk-properties-panel:not(.dxfk-properties-panel--collapsed)) {
+    max-height: min(50vh, calc(100cqh - 200px));
+  }
+}
+
+/* Below the toolbar and the layer panel, so that both stay reachable */
+@media (max-width: 640px) {
+  .viewer-container :deep(.dxfk-properties-panel) {
+    max-height: 60cqh;
+  }
 }
 
 .app.dark .viewer-container {

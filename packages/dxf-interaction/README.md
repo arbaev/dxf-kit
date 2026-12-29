@@ -30,9 +30,9 @@ Framework-agnostic interaction controllers for DXF viewers built on
 This package holds the stateful, DOM-driven interaction logic shared by the
 official wrappers ([`dxf-vuer`](https://www.npmjs.com/package/dxf-vuer),
 [`dxf-react`](https://www.npmjs.com/package/dxf-react) and
-[`dxf-lit`](https://www.npmjs.com/package/dxf-lit)): the measurement tools
-(distance / area / angle), geometry snapping, picking (hover/click), precise
-highlight overlays and window/crossing rectangle selection.
+[`dxf-lit`](https://www.npmjs.com/package/dxf-lit)): the scene and the drawing in it, the measurement tools
+(distance / area / angle), geometry snapping, picking (hover, click, context menu), precise
+highlight overlays, window/crossing rectangle selection and the overview map.
 
 Each controller is a plain factory (`createX(...)`) with no framework binding.
 Reactive state is surfaced through callbacks so a thin Vue composable / React
@@ -52,16 +52,28 @@ npm install dxf-interaction dxf-render three
 
 | Factory | Responsibility |
 | --- | --- |
+| `createThreeSceneController` | Three.js scene lifecycle: WebGL renderer, camera, controls, antialiasing, releasing memory |
+| `createDXFRendererController` | Parsing and showing a drawing in that scene: sheets, fitting or keeping the view, setting and reading it (`setView()`, `getView()`), zoom to a box, layer visibility, theme, overview picture |
 | `createPointerTool` | Shared pointer pipeline (click-vs-pan, left-button steal, overlay lifecycle, screen↔world projection) |
 | `createMeasurementController` | Two-point linear distance |
 | `createAreaMeasurementController` | N-point polygon area + perimeter |
 | `createAngleMeasurementController` | Three-point directed angle |
 | `createSnapController` | Endpoint/midpoint/center/quadrant/node snapping + marker glyph |
-| `createPickingController` | Raycast hover/click against the picking index |
+| `createPickingController` | Hover, click and context menu of the entity under the pointer, found in the picking index |
 | `createHighlightController` | Precise geometry (or bbox) highlight overlay |
 | `createRectangleSelectionController` | Window/crossing drag selection |
+| `createMinimapController` | Overview map: when to take the picture, the frame of the current view, click and drag |
 
-Pure helpers (`screenToWorldPoint`, `worldPerPixel`, `resolveSelectionMode`,
+What the built-in UI of every viewer needs is here as well, without markup or state:
+
+| Export | Responsibility |
+| --- | --- |
+| `DEFAULT_MESSAGES`, `resolveMessages`, `formatMessage` | English texts of the UI (`ViewerMessages`), filling the gaps of a translation, placeholders |
+| `getEntityProperties` | Sections and rows of the properties panel for an entity |
+| `niceTickStep`, `formatTickLabel` | Step and labels of ruler ticks |
+| `scrollStripByWheel`, `revealTab` | Horizontal scrolling of the sheet tabs |
+
+Pure helpers (`screenToWorldPoint`, `worldPerPixel`, `moveViewOrigin`, `resolveSelectionMode`,
 `formatMeasureValue`, …) and all related types are re-exported too.
 
 ## License

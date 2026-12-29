@@ -126,6 +126,7 @@ export function collectTextOrMText(
     }
     let height = defaultHeight;
     let width = entity.width;
+    let scale = 1;
 
     if (worldMatrix) {
       pos.applyMatrix4(worldMatrix);
@@ -135,13 +136,13 @@ export function collectTextOrMText(
       rotation += isMirrored
         ? Math.atan2(-m[1], -m[0])
         : Math.atan2(m[1], m[0]);
-      const scale = Math.sqrt(m[4] * m[4] + m[5] * m[5]);
+      scale = Math.sqrt(m[4] * m[4] + m[5] * m[5]);
       height *= scale;
       // Glyph widths follow the height, so the same scale keeps the line breaks
       if (width) width *= scale;
     }
 
-    const lines = parseMTextContent(textContent, height, styleFlags.widthFactor);
+    const lines = parseMTextContent(textContent, height, styleFlags.widthFactor, scale);
     addMTextToCollector({
       collector, layer, color: entityColor, font, lines, defaultHeight: height,
       posX: pos.x, posY: pos.y, posZ: pos.z, rotation,

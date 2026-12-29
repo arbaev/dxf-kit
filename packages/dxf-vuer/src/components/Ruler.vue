@@ -12,7 +12,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, watch, toRaw } from "vue";
 import type * as THREE from "three";
-import { niceTickStep, formatTickLabel } from "../utils/niceTickStep";
+import { niceTickStep, formatTickLabel } from "dxf-interaction";
 
 interface ControlsLike {
   addEventListener: (type: string, listener: () => void) => void;
@@ -120,7 +120,7 @@ const draw = () => {
   const dxfMin = (worldCenter - halfRange) + worldOffset;
   const dxfMax = (worldCenter + halfRange) + worldOffset;
   const dxfRange = dxfMax - dxfMin;
-  if (dxfRange === 0) return;
+  if (dxfRange === 0 || !Number.isFinite(dxfRange)) return; // the tick loops would never end
 
   const displayMin = dxfMin * props.unitsScale;
   const displayMax = dxfMax * props.unitsScale;

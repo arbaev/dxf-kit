@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import type { DxfLayoutInfo } from "dxf-render";
 import { cx } from "../utils/classNames";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
-import { revealTab, scrollStripByWheel } from "../utils/tabStrip";
+import {
+  resolveMessages,
+  revealTab,
+  scrollStripByWheel,
+  type ViewerMessages,
+} from "dxf-interaction";
 import "./LayoutTabs.css";
 
 export interface LayoutTabsProps {

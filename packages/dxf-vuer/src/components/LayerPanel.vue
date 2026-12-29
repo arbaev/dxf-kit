@@ -316,7 +316,7 @@ import { ref, computed, reactive } from "vue";
 import { groupLayersByPrefix } from "dxf-render";
 import type { GroupLayersByPrefixOptions, LayerGroup } from "dxf-render";
 import type { LayerState } from "../composables/useLayers";
-import { formatMessage, resolveMessages, type ViewerMessages } from "../utils/messages";
+import { formatMessage, resolveMessages, type ViewerMessages } from "dxf-interaction";
 
 interface Props {
   layers: LayerState[];

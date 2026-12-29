@@ -1,6 +1,6 @@
 <template>
   <section ref="root" class="stats-section">
-    <h2>Basic features</h2>
+    <h2>Features</h2>
     <div class="stats">
       <div v-for="stat in stats" :key="stat.label" class="stat">
         <span class="stat-value">{{ display[stat.label] }}</span>
@@ -22,7 +22,7 @@ interface Stat {
 
 const stats: Stat[] = [
   { value: 24, label: "entity types", sub: "LINE · ARC · SPLINE · HATCH · INSERT · MTEXT · REGION · …" },
-  { value: 1509, label: "tests", sub: "100% green CI on every push" },
+  { value: 1555, label: "tests", sub: "100% green CI on every push" },
   { value: 29, label: "hatch patterns", sub: "ANSI31 · ANSI32 · ANSI33 · GRASS · NET · GOST · …" },
   { value: 7, label: "dimension types", sub: "linear · aligned · radial · diametric · angular · ordinate · 3-pt" },
   { value: 5, label: "AA modes", sub: "MSAA · SMAA · FXAA · SSAA · none" },
@@ -94,7 +94,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .stats-section {
   max-width: var(--content-max-width);
-  margin: calc(var(--spacing-lg) * 2) auto var(--spacing-lg);
+  margin: var(--spacing-xl) auto 0;
   text-align: center;
 }
 

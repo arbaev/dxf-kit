@@ -129,6 +129,14 @@ export const viewerStyles = css`
   .dxfk-overlay-cell--bottom-center { grid-area: bottom-center; align-items: center; justify-content: flex-end; }
   .dxfk-overlay-cell--bottom-right { grid-area: bottom-right; align-items: flex-end; justify-content: flex-end; }
 
+  /* In a viewer narrower than about 480px it would cover the drawing. The overlay grid is the
+     container; its own padding is not counted. */
+  @container (max-width: 440px) {
+    dxf-minimap {
+      display: none;
+    }
+  }
+
   .dxfk-file-name-overlay {
     padding: var(--dxfk-spacing-sm, 8px) var(--dxfk-spacing-md, 16px);
     background-color: rgba(255, 255, 255, 0.95);
@@ -179,6 +187,28 @@ export const viewerStyles = css`
   .dxfk-zoom-value {
     width: auto;
     color: var(--dxfk-text-secondary, #757575);
+  }
+
+  /* One line. The values keep their width, or the line would jitter as the cursor moves. */
+  .dxfk-coordinates-overlay--inline {
+    flex-flow: row wrap;
+    column-gap: 10px;
+    max-width: 100%;
+  }
+
+  .dxfk-coordinates-overlay--inline .dxfk-coord-label {
+    width: auto;
+    margin-right: 4px;
+  }
+
+  .dxfk-coordinates-overlay--inline .dxfk-coord-value {
+    width: auto;
+    min-width: 10ch;
+    text-align: left;
+  }
+
+  .dxfk-coordinates-overlay--inline .dxfk-zoom-value {
+    min-width: 5ch;
   }
 
   .dxfk-debug-overlay {

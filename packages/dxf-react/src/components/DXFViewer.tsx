@@ -36,7 +36,7 @@ import {
 import { useDXFRenderer } from "../hooks/useDXFRenderer";
 import { useLoadError } from "../hooks/useLoadError";
 import { useLayers } from "../hooks/useLayers";
-import { usePicking, type PickingEvent } from "../hooks/usePicking";
+import { usePicking, type EntityContextMenuEvent, type PickingEvent } from "../hooks/usePicking";
 import { useHighlight } from "../hooks/useHighlight";
 import { useMeasurement, type MeasureResult } from "../hooks/useMeasurement";
 import { useAreaMeasurement, type AreaMeasureResult } from "../hooks/useAreaMeasurement";
@@ -56,6 +56,7 @@ import { useDragAndDrop } from "../hooks/useDragAndDrop";
 import { useKeyboardNavigation } from "../hooks/useKeyboardNavigation";
 import { LayerPanel } from "./LayerPanel";
 import { LayoutTabs } from "./LayoutTabs";
+import { MiniMap } from "./MiniMap";
 import { Ruler } from "./Ruler";
 import { ViewerToolbar } from "./ViewerToolbar";
 import { PropertiesPanel } from "./PropertiesPanel";
@@ -68,12 +69,12 @@ import type {
   AngleUnits,
 } from "../types";
 import { cx } from "../utils/classNames";
-import { resolveMessages, type ViewerMessages } from "../utils/messages";
+import { resolveMessages, type ViewerMessages, type ViewPosition } from "dxf-interaction";
 import "./DXFViewer.css";
 
 type LoadingPhase = "" | "fetching" | "parsing" | "rendering";
 
-/** Minimal controls shape the rulers subscribe to for redraw on pan/zoom. */
+/** Minimal controls shape the rulers and the overview map subscribe to for redraw on pan/zoom. */
 type RulerControls = {
   addEventListener: (type: string, listener: () => void) => void;
   removeEventListener: (type: string, listener: () => void) => void;
@@ -139,7 +140,10 @@ export interface DXFViewerProps {
   url?: string;
   /** Custom font URL for text rendering. */
   fontUrl?: string;
-  /** Fit the drawing to the viewport after load (default true). */
+  /**
+   * Fit the camera to every loaded drawing (default true). When false, the next drawing keeps
+   * the current view; the first one is always fitted.
+   */
   autoFit?: boolean;
   /** Dark theme (default false). */
   darkTheme?: boolean;
@@ -179,6 +183,8 @@ export interface DXFViewerProps {
   fileNamePosition?: OverlayPosition;
   /** Overlay grid position for the coordinates / zoom overlay (default "bottom-left"). */
   coordinatesPosition?: OverlayPosition;
+  /** Coordinates and zoom in one line, e.g. for the bottom center (default false). */
+  coordinatesInline?: boolean;
   /** Overlay grid position for the debug overlay (default "bottom-center"). */
   debugPosition?: OverlayPosition;
   /** Overlay grid position for the toolbar (default "top-right"). */
@@ -250,6 +256,15 @@ export interface DXFViewerProps {
    * (default false).
    */
   showLayoutTabs?: boolean;
+  /**
+   * Overview map: the whole drawing with a frame around the part on screen. Click or drag to
+   * move the view. Hidden in viewers narrower than about 480px (default false).
+   */
+  showMinimap?: boolean;
+  /** Corner of the overview map (default "bottom-left"). */
+  minimapPosition?: OverlayPosition;
+  /** Hide the overview map while the whole drawing is in view (default true). */
+  minimapAutoHide?: boolean;
   /** Translated texts of the built-in UI; missing ones stay English. */
   messages?: Partial<ViewerMessages>;
 
@@ -273,6 +288,8 @@ export interface DXFViewerProps {
   onEntityHover?: (event: PickingEvent | null) => void;
   /** Fired when an entity is clicked (not on pan). */
   onEntityClick?: (event: PickingEvent) => void;
+  /** Fired when an entity is right-clicked (not on pan): open your menu at `clientX` / `clientY`. */
+  onEntityContextMenu?: (event: EntityContextMenuEvent) => void;
   /** Fired after a rectangle drag completes, with the selected entities. */
   onEntitiesSelect?: (events: PickingEvent[]) => void;
   /** Fired when a rectangle drag exceeds the threshold (resolved mode). */
@@ -336,6 +353,10 @@ export interface DXFViewerHandle {
   /** Load from a Blob / File. */
   loadDXFFromBlob: (blob: Blob) => Promise<void>;
   resetView: () => void;
+  /** Show a place of the drawing; what is left out stays as it is. */
+  setView: (view: Partial<ViewPosition>) => void;
+  /** The place on screen, or null while there is no drawing. */
+  getView: () => ViewPosition | null;
   resize: () => void;
   exportToPNG: () => void;
   getRenderer: () => WebGLRenderer | null;
@@ -383,6 +404,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     classes,
     fileNamePosition = "top-left",
     coordinatesPosition = "bottom-left",
+    coordinatesInline = false,
     debugPosition = "bottom-center",
     toolbarPosition = "top-right",
     propertiesPanelPosition = "top-left",
@@ -409,6 +431,9 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     snapToGeometry = true,
     layout,
     showLayoutTabs = false,
+    showMinimap = false,
+    minimapPosition = "bottom-left",
+    minimapAutoHide = true,
     messages,
     renderToolbar,
     toolbarExtra,
@@ -546,7 +571,6 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     getCamera: rendererCtrl.getCamera,
     getControls: rendererCtrl.getControls,
     resetView: () => resetViewRef.current(),
-    render: rendererCtrl.render,
   });
 
   const { rulerUnitsScale, rulerUnitsLabel, currentMeasureUnits, measureUnitsScale, areaUnitScales } =
@@ -588,8 +612,8 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       isTracking: showCoordinates || showRulers,
     });
 
-  // Live camera / controls / origin for the rulers (set after Three.js init so
-  // the rulers re-render once the scene exists).
+  // Live camera / controls / origin for the rulers and the overview map (set after
+  // Three.js init so they re-render once the scene exists).
   const [rulerCamera, setRulerCamera] = useState<OrthographicCamera | null>(null);
   const [rulerControls, setRulerControls] = useState<RulerControls | null>(null);
   const [rulerOriginOffset, setRulerOriginOffset] = useState({ x: 0, y: 0 });
@@ -755,6 +779,10 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     propsRef.current.onEntityClick?.(event);
   }, []);
 
+  const handleEntityContextMenu = useCallback((event: EntityContextMenuEvent): void => {
+    propsRef.current.onEntityContextMenu?.(event);
+  }, []);
+
   /** Outline the entity whose properties the panel shows. */
   const drawSelection = useCallback((): void => {
     const pickId = showPropertiesPanel ? selectedEntity?.pickId : undefined;
@@ -773,8 +801,9 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     picking.attach(renderer.domElement, camera, {
       onHover: handleEntityHover,
       onClick: handleEntityClick,
+      onContextMenu: handleEntityContextMenu,
     });
-  }, [picking, rendererCtrl, handleEntityHover, handleEntityClick]);
+  }, [picking, rendererCtrl, handleEntityHover, handleEntityClick, handleEntityContextMenu]);
 
   const highlight = useCallback(
     (handles: string[]): void => {
@@ -1160,6 +1189,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
           dxf,
           propsRef.current.darkTheme,
           propsRef.current.fontUrl || undefined,
+          propsRef.current.autoFit ?? true,
         );
         await finishLoading(dxf, unsupported);
       } catch (error) {
@@ -1194,6 +1224,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
           data,
           propsRef.current.darkTheme,
           propsRef.current.fontUrl || undefined,
+          propsRef.current.autoFit ?? true,
         );
         await finishLoading(data, unsupported);
       } catch (error) {
@@ -1575,6 +1606,8 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       loadDXFFromBuffer,
       loadDXFFromBlob,
       resetView: handleResetView,
+      setView: rendererCtrl.setView,
+      getView: rendererCtrl.getView,
       resize,
       exportToPNG,
       getRenderer: rendererCtrl.getRenderer,
@@ -1610,6 +1643,26 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       setMeasureMode,
     ],
   );
+
+  const renderMinimap = (pos: OverlayPosition) =>
+    showMinimap &&
+    minimapPosition === pos &&
+    renderer.viewBox &&
+    rulerCamera &&
+    rulerControls && (
+      <MiniMap
+        className={classes?.minimap}
+        camera={rulerCamera}
+        controls={rulerControls}
+        box={renderer.viewBox}
+        layersVersion={renderer.layersVersion}
+        renderOverview={renderer.renderOverview}
+        onNavigate={renderer.panTo}
+        autoHide={minimapAutoHide}
+        darkTheme={darkTheme}
+        messages={messages}
+      />
+    );
 
   return (
     <div
@@ -1696,8 +1749,16 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
                 </div>
               )}
 
+              {toolbarPosition !== pos && renderMinimap(pos)}
+
               {coordinatesPosition === pos && (showCoordinates || showZoomLevel) && (
-                <div className={cx("dxfk-coordinates-overlay", classes?.coordinatesOverlay)}>
+                <div
+                  className={cx(
+                    "dxfk-coordinates-overlay",
+                    coordinatesInline && "dxfk-coordinates-overlay--inline",
+                    classes?.coordinatesOverlay,
+                  )}
+                >
                   {showCoordinates && (
                     <>
                       <div className="dxfk-coord-row">
@@ -1790,6 +1851,9 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
                   />
                 ))}
 
+              {/* In the corner of the toolbar the map goes below the buttons */}
+              {toolbarPosition === pos && renderMinimap(pos)}
+
               {showPropertiesPanel && propertiesPanelPosition === pos && (
                 <PropertiesPanel
                   className={classes?.propertiesPanel}
@@ -1857,7 +1921,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
             </div>
           )}
         </div>
-      ) : !hasDXFData ? (
+      ) : !hasDXFData && renderer.webGLSupported ? (
         <div className={cx("dxfk-message-overlay", classes?.emptyStateOverlay)}>
           {renderEmptyState ? (
             renderEmptyState()

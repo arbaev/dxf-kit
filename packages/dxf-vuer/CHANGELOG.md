@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.4.0
+
+### Features
+
+- **Overview map** (`showMinimap`, off by default; `minimapPosition`, `"bottom-left"` by default). It shows the whole drawing with a frame around the part on screen; click or drag to move the view. Hidden in viewers narrower than about 480px and, unless `minimapAutoHide` is `false`, while the whole drawing is in view. New `minimap` key in `classes` and `messages`; colors: `--dxfk-minimap-bg`, `--dxfk-minimap-border`, `--dxfk-minimap-frame`.
+- **`setView({ x, y, zoom })` shows a place of the drawing:** the point in the center of the screen, in drawing units, and the zoom percentage, where 100 is the whole drawing. Any of the three may be left out. `getView()` returns the place on screen, to come back to it later. Both work on sheets too and do not need picking.
+- **Your own menu on a right click.** The `entity-contextmenu` event comes with the entity and `clientX` / `clientY`. It does not fire after a pan with the right button. Ctrl+click on macOS counts as a right click and no longer fires `entity-click`.
+- **Coordinates in one line.** `coordinatesInline` shows the cursor coordinates and the zoom in one line, off by default. It fits the bottom center, which leaves the bottom left corner to the overview map.
+- **Measurement clicks snap to polyline arcs:** the middle, center and quadrants of their arc segments.
+
+### Bug Fixes
+
+- **`autoFit` works;** it used to be ignored. `:auto-fit="false"` keeps the current view (place and zoom) when the next drawing is loaded, e.g. a new version of the same file. The first drawing is always fitted.
+- **The right and the middle mouse button** no longer select an entity or fire `entity-click`.
+- **Polylines with arc segments** are picked, selected and zoomed to by their whole outline, not only by the box of their vertices.
+- **Measurement clicks snap to the center of a shallow arc.**
+- **Measurement labels stay in place** when the viewer is resized.
+- **The rulers follow the `+` and `-` keys**, and `zoomToEntity()` / `zoomToLayer()` when only the zoom changes. They used to show the old scale until the view was moved.
+- **A viewer without a size** (a container of zero height) no longer freezes the page when the rulers are on, and one opened in a hidden container shows the drawing once the container appears.
+- **Removing one viewer from the page** no longer stops the parsing in the others, which stayed on "Parsing DXF…" forever.
+- **Without WebGL** the viewer shows the "WebGL Not Supported" message. It used to leave the page empty, with an error in the console.
+
+### Dependencies
+
+- `dxf-render` peer range raised to `^1.9.0`, which brings the picture for the overview map, a more faithful MTEXT layout and 3-point angular dimensions.
+
 ## 3.3.0
 
 ### Features

@@ -144,6 +144,22 @@ describe("buildPickingIndex", () => {
     expect(box.max.y).toBe(10);
   });
 
+  it("extends the polyline bbox by arcs that bulge out of the vertices", () => {
+    const bbox = (vertices: DxfPolylineEntity["vertices"], shape: boolean) =>
+      buildPickingIndex({ entities: [{ type: "LWPOLYLINE", handle: "1", vertices, shape }] }).byHandle.get("1")![0].bbox;
+
+    const open = bbox([{ x: 0, y: 0, bulge: 1 }, { x: 10, y: 0 }], false);
+    expect(open.min.x).toBeCloseTo(0);
+    expect(open.max.x).toBeCloseTo(10);
+    expect(open.min.y).toBeCloseTo(-5);
+    expect(open.max.y).toBeCloseTo(0);
+
+    // The bulge of the last vertex belongs to the closing segment
+    const closing: DxfPolylineEntity["vertices"] = [{ x: 0, y: 0 }, { x: 10, y: 0, bulge: 1 }];
+    expect(bbox(closing, true).max.y).toBeCloseTo(5);
+    expect(bbox(closing, false).max.y).toBe(0);
+  });
+
   it("skips XLINE entities (infinite — not pickable by bbox)", () => {
     const xline: DxfXlineEntity = {
       type: "XLINE",
