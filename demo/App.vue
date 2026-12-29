@@ -1358,6 +1358,8 @@ async function loadSample(
   options: { trackInteraction?: boolean } = { trackInteraction: true },
 ) {
   if (isLoadingSample.value) return;
+  // Already open, or being parsed; after an error it may be tried again
+  if (currentFileName.value === sample.label && !error.value) return;
   isLoadingSample.value = true;
   loadingSampleFile.value = sample.file;
   error.value = null;
@@ -1984,6 +1986,13 @@ const resetView = () => {
   background: var(--primary-color);
   border-color: var(--primary-color);
   color: white;
+}
+
+/* The open sample: a click does nothing */
+.sample-buttons .sample-btn.active {
+  cursor: default;
+  opacity: 1;
+  transform: none;
 }
 
 .sample-btn:disabled {
