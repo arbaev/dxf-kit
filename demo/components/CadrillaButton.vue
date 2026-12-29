@@ -55,14 +55,17 @@ defineProps<{ href: string }>();
   border-radius: var(--border-radius);
   background: var(--card-bg, #fff);
   color: var(--text-color);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   text-align: left;
   text-decoration: none;
-  transition: border-color 0.2s;
+  transition: all 0.2s;
 }
 
 .cadrilla-button:hover {
   border-color: var(--primary-color);
+}
+
+.cadrilla-button:active {
+  transform: scale(0.98);
 }
 
 .cadrilla-button:focus-visible {
