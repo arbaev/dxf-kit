@@ -71,6 +71,14 @@ import { latestWhatsNew } from "../whatsNew";
   overflow-wrap: anywhere;
 }
 
+@media (max-width: 640px) {
+  .whats-new-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+
 .whats-new-version {
   flex-shrink: 0;
   display: inline-flex;

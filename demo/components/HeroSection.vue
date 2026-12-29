@@ -197,7 +197,8 @@ async function copyInstallCommand() {
 .hero-subtitle {
   font-size: 1.125rem;
   color: var(--text-secondary);
-  max-width: 600px;
+  max-width: 740px;
+  text-wrap: balance;
   margin: 0 auto var(--spacing-md);
   line-height: 1.6;
 }

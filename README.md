@@ -208,9 +208,9 @@ The DXF parser was inspired by [dxf-parser](https://github.com/gdsestimating/dxf
 
 [MIT](LICENSE), except the house plan drawing.
 
-The drawing “American Extended” by Jay Osborne ([freefarmhouse.com](https://www.freefarmhouse.com)) is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The license also covers the images made from it. Files: `public/samples/house-plan.dxf` (unmodified), `docs/dxf-kit-house-plan.jpg` (screenshot), `public/og-image.png` (screenshot with a title added).
+The drawing “American Extended” by Jay Osborne ([freefarmhouse.com](https://www.freefarmhouse.com)) is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The license also covers the images made from it. Files: `public/samples/house-plan.dxf` (unmodified), `public/samples/farmhouse-plan.dxf` (sheet A1.0 cut out into a separate file), `docs/dxf-kit-house-plan.jpg` (screenshot), `public/og-image.png` (screenshot with a title added).
 
-Three more sample drawings come from other MIT-licensed projects:
+Two more sample drawings come from other MIT-licensed projects:
 
-- `public/entities.dxf` (unmodified) and `public/samples/floorplan.dxf` (drawing units corrected): [dxf](https://github.com/skymakerolof/dxf), [Copyright (c) 2014-2018 Ben Nortier](https://github.com/skymakerolof/dxf/blob/develop/LICENSE).
+- `public/entities.dxf` (unmodified): [dxf](https://github.com/skymakerolof/dxf), [Copyright (c) 2014-2018 Ben Nortier](https://github.com/skymakerolof/dxf/blob/develop/LICENSE).
 - `public/samples/hatch-patterns.dxf` (unmodified): [ezdxf](https://github.com/mozman/ezdxf), [Copyright (c) 2020 Manfred Moitzi](https://github.com/mozman/ezdxf/blob/master/LICENSE).

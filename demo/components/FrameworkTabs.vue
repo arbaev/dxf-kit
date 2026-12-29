@@ -2,7 +2,8 @@
   <section class="stack" id="stack" aria-labelledby="stack-heading">
     <h2 id="stack-heading">Works with your stack</h2>
     <p class="stack-subtitle">
-      Same engine, your framework — pick one, only the integration code changes.
+      Same engine, your framework — pick one, only the integration code changes. Svelte, Angular and
+      others use the Web Component or dxf-render directly.
     </p>
 
     <div class="stack-tabs" role="tablist" aria-label="Framework wrappers">
@@ -135,7 +136,9 @@ async function copyInstall() {
 
 .stack-subtitle {
   color: var(--text-secondary);
-  margin-bottom: var(--spacing-md);
+  max-width: 660px;
+  margin: 0 auto var(--spacing-md);
+  text-wrap: balance;
 }
 
 .stack-tabs {

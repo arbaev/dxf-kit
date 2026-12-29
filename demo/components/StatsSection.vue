@@ -1,6 +1,6 @@
 <template>
   <section ref="root" class="stats-section">
-    <h2>Basic features</h2>
+    <h2>Features</h2>
     <div class="stats">
       <div v-for="stat in stats" :key="stat.label" class="stat">
         <span class="stat-value">{{ display[stat.label] }}</span>
@@ -94,7 +94,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .stats-section {
   max-width: var(--content-max-width);
-  margin: calc(var(--spacing-lg) * 2) auto var(--spacing-lg);
+  margin: var(--spacing-xl) auto 0;
   text-align: center;
 }
 

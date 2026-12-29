@@ -268,7 +268,10 @@
       </div>
 
       <section class="settings-panel" aria-label="Viewer settings">
-        <header class="settings-header">
+        <header
+          class="settings-header"
+          :class="{ 'settings-header--closed': !settingsBodyVisible }"
+        >
           <h3 class="settings-title">Settings</h3>
           <!-- Scenario presets, centered in the header: guided one-click path;
                manual tweaks → "Custom". Drops to its own row on mobile. -->
@@ -282,12 +285,34 @@
               :aria-checked="activePreset === preset.id"
               :class="{ active: activePreset === preset.id }"
               :title="preset.hint"
-              @click="applyPreset(preset.id)"
+              @click="choosePreset(preset.id)"
             >
               {{ preset.label }}
             </button>
             <span v-if="activePreset === null" class="preset-custom">Custom</span>
           </div>
+          <button
+            class="settings-reset settings-customize"
+            type="button"
+            aria-controls="settings-body"
+            :aria-expanded="settingsOpen"
+            @click="settingsOpen = !settingsOpen"
+          >
+            Customize
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
           <button
             class="settings-reset"
             type="button"
@@ -298,9 +323,14 @@
           </button>
         </header>
 
-        <div class="settings-body">
+        <div
+          v-show="settingsBodyVisible"
+          id="settings-body"
+          class="settings-body"
+          :class="{ 'settings-body--inspector-only': !settingsOpen }"
+        >
           <!-- LEFT: controls (the knobs you turn) -->
-          <div class="settings-controls">
+          <div v-show="settingsOpen" class="settings-controls">
             <div class="control-group">
               <span class="control-group-title">Rendering</span>
               <label class="aa-row">
@@ -520,7 +550,7 @@
               </ul>
             </div>
 
-            <div class="inspector-section">
+            <div v-show="settingsOpen" class="inspector-section">
               <header class="settings-cell-header">
                 <span class="settings-cell-title">
                   Associations
@@ -544,8 +574,8 @@
               </template>
               <template v-else-if="associations.length === 0">
                 <p class="settings-cell-hint">
-                  No associations in this drawing. Try the <code>Floor Plan</code> sample — it has
-                  MLEADER, LEADER&rarr;TEXT, INSERT+ATTRIB and DIMENSION links.
+                  No associations in this drawing. Try the <code>Farmhouse Plan</code> sample — it
+                  has DIMENSION, LEADER&rarr;TEXT and GROUP links.
                 </p>
               </template>
               <template v-else>
@@ -631,9 +661,9 @@
         </div>
       </section>
 
+      <FrameworkTabs />
       <StatsSection />
       <FeaturesSection />
-      <FrameworkTabs />
       <ExamplesSection />
       <HireSection />
       <WhatsNewSection />
@@ -689,12 +719,13 @@
         >
 
         <p class="sample-credit">
-          Sample drawings. House Plan: “American Extended” by Jay Osborne,
+          Sample drawings. House Plan and Farmhouse Plan (its sheet A1.0, adapted): “American
+          Extended” by Jay Osborne,
           <a href="https://www.freefarmhouse.com" target="_blank" rel="noopener">freefarmhouse.com</a
           >,
           <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener"
             >CC BY-SA 4.0</a
-          >. Basic Entities, Floor Plan:
+          >. Basic Entities:
           <a href="https://github.com/skymakerolof/dxf" target="_blank" rel="noopener">dxf</a> by Ben
           Nortier, MIT. Hatch Patterns:
           <a href="https://github.com/mozman/ezdxf" target="_blank" rel="noopener">ezdxf</a> by Manfred
@@ -1263,6 +1294,15 @@ const applyPreset = (id: PresetId) => {
 
 if (isNarrow.value) applyPreset("default");
 
+// The options are folded under the row of scenarios
+const settingsOpen = ref(false);
+
+const choosePreset = (id: PresetId) => {
+  applyPreset(id);
+  // What these two add is in the panel: associations, measurement controls, the v-model demo
+  if (id === "inspect" || id === "maximum") settingsOpen.value = true;
+};
+
 // The preset whose snapshot exactly matches the current state, or null ("Custom").
 const activePreset = computed<PresetId | null>(() => {
   for (const { id } of presetList) {
@@ -1278,6 +1318,8 @@ const activePreset = computed<PresetId | null>(() => {
 // No rectangle selection yet → show the "drag to select" hint. (Single-entity
 // properties live in the on-canvas panel; measurement read-outs on the canvas.)
 const inspectorIdle = computed(() => selectedEntities.value.length === 0);
+// A selection shows its list even while the options are folded
+const settingsBodyVisible = computed(() => settingsOpen.value || !inspectorIdle.value);
 
 interface Sample {
   file: string;
@@ -1286,14 +1328,23 @@ interface Sample {
   heavy?: boolean;
   /** Paper space sheets, shown as tabs under the drawing. */
   sheets?: number;
+  /** Handles of the entities to open the drawing at; without them it is shown whole. */
+  focus?: string[];
 }
 
+// The first one opens with the page
 const samples: Sample[] = [
-  { file: "/entities.dxf", label: "Basic Entities", size: "191 KB" },
+  {
+    file: "/samples/farmhouse-plan.dxf",
+    label: "Farmhouse Plan",
+    size: "1.2 MB",
+    // The box around these two has the proportions of the sheet: 220% on any screen
+    focus: ["A17D", "ABB5"],
+  },
   { file: "/samples/linetypes.dxf", label: "Line Types & Widths", size: "3 KB" },
+  { file: "/entities.dxf", label: "Basic Entities", size: "191 KB" },
   { file: "/samples/electric.dxf", label: "Electric Schematic", size: "62 KB" },
   { file: "/samples/hatch-patterns.dxf", label: "Hatch Patterns", size: "164 KB" },
-  { file: "/samples/floorplan.dxf", label: "Floor Plan", size: "1.1 MB" },
   { file: "/samples/house-plan.dxf", label: "House Plan", size: "17 MB", heavy: true, sheets: 12 },
 ];
 
@@ -1375,6 +1426,8 @@ const handleDXFLoaded = (success: boolean) => {
   }
   if (dxfViewerRef.value) {
     associations.value = dxfViewerRef.value.getAssociations() ?? [];
+    const focus = samples.find((sample) => sample.label === currentFileName.value)?.focus;
+    if (focus) dxfViewerRef.value.zoomToEntity(focus);
   }
   activeKindFilter.value = null;
   activeAssociationId.value = null;
@@ -1598,6 +1651,10 @@ const resetView = () => {
   background: rgba(0, 0, 0, 0.02);
 }
 
+.settings-header--closed {
+  border-bottom: none;
+}
+
 .settings-title {
   margin: 0;
   flex-shrink: 0;
@@ -1621,6 +1678,20 @@ const resetView = () => {
 .settings-reset:hover {
   border-color: var(--primary-color);
   color: var(--primary-color);
+}
+
+.settings-customize {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.settings-customize svg {
+  transition: transform 0.15s;
+}
+
+.settings-customize[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 
 /* Scenario presets — guided one-click path, centered in the header */
@@ -1667,6 +1738,14 @@ const resetView = () => {
 .settings-body {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+
+.settings-body--inspector-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.settings-body--inspector-only .settings-inspector {
+  border: none;
 }
 
 .settings-controls {
@@ -1837,11 +1916,13 @@ const resetView = () => {
 }
 
 @media (max-width: 768px) {
-  /* Header wraps: title + Reset stay on row 1, scenarios drop to a full-width
+  /* Header wraps: title + buttons stay on row 1, scenarios drop to a full-width
      row 2 (left-aligned) so they don't overflow narrow screens. */
   .settings-header {
     flex-wrap: wrap;
-    justify-content: space-between;
+  }
+  .settings-title {
+    flex: 1;
   }
   .settings-presets {
     order: 1;
