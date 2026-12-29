@@ -711,15 +711,16 @@
         <p class="sample-credit">
           Sample drawings. House Plan and Farmhouse Plan (its sheet A1.0, adapted): “American
           Extended” by Jay Osborne,
-          <a href="https://www.freefarmhouse.com" target="_blank" rel="noopener">freefarmhouse.com</a
+          <a href="https://www.freefarmhouse.com" target="_blank" rel="noopener"
+            >freefarmhouse.com</a
           >,
           <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener"
             >CC BY-SA 4.0</a
           >. Basic Entities:
-          <a href="https://github.com/skymakerolof/dxf" target="_blank" rel="noopener">dxf</a> by Ben
-          Nortier, MIT. Hatch Patterns:
-          <a href="https://github.com/mozman/ezdxf" target="_blank" rel="noopener">ezdxf</a> by Manfred
-          Moitzi, MIT.
+          <a href="https://github.com/skymakerolof/dxf" target="_blank" rel="noopener">dxf</a> by
+          Ben Nortier, MIT. Hatch Patterns:
+          <a href="https://github.com/mozman/ezdxf" target="_blank" rel="noopener">ezdxf</a> by
+          Manfred Moitzi, MIT.
         </p>
       </footer>
     </main>
@@ -798,8 +799,7 @@ const isDwgFile = computed(() => /\.dwg$/i.test(currentFileName.value));
 
 // The store finds the page by the ID alone; the name in the address would go out of date.
 // Links to it have no `noreferrer`, so that the store sees where visitors come from.
-const EXTENSION_URL =
-  "https://chromewebstore.google.com/detail/efnofmmpmlognmleookdahjdcejdonpj";
+const EXTENSION_URL = "https://chromewebstore.google.com/detail/efnofmmpmlognmleookdahjdcejdonpj";
 const dxfViewerRef = ref<InstanceType<typeof DXFViewer> | null>(null);
 const isLoadingSample = ref(false);
 const loadingSampleFile = ref<string | null>(null);
@@ -1917,7 +1917,7 @@ const resetView = () => {
 .upload-area {
   display: flex;
   justify-content: center;
-  gap: 12px;
+  gap: 16px;
   margin-bottom: var(--spacing-sm);
 }
 
