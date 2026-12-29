@@ -8,6 +8,7 @@
       :show-zoom-level="true"
       :show-coordinates="false"
       :picking-enabled="false"
+      :layer-panel-collapsed="isNarrow"
     />
   </div>
 </template>
@@ -15,12 +16,15 @@
 <script setup lang="ts">
 import { DXFViewer } from "dxf-vuer";
 import "dxf-vuer/style.css";
+import { NARROW_SCREEN, useMedia } from "../composables/useMedia";
 
 // Compact live viewer for the framework landing pages. Loads a bundled sample
 // straight from the `url` prop (the engine fetches + parses on mount). All
 // wrappers render through the same dxf-render engine, so this faithfully shows
 // what a React/Lit page would render too.
 defineProps<{ url: string; dark: boolean }>();
+
+const isNarrow = useMedia(NARROW_SCREEN);
 </script>
 
 <style scoped>

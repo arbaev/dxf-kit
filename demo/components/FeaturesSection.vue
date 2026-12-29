@@ -31,9 +31,19 @@ const features = [
     body: "Geometry merging cuts draw calls by 78%. Block template caching, time-sliced rendering with progress bar. Text batched as geometry with all other entities.",
   },
   {
-    title: "22 Entity Types",
+    title: "24 Entity Types",
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
-    body: "Lines, arcs, splines, multilines, construction lines, hatches with 29 AutoCAD patterns, architectural dimensions, block inserts with attributes, leader/multileader. Variable-width polylines with per-vertex tapering, arrows, and donuts. Linetypes, OCS transforms, and paper space layouts with viewports.",
+    body: "Lines, arcs, splines, multilines, construction lines, hatches with 29 AutoCAD patterns, architectural dimensions, block inserts with attributes, leader/multileader. Variable-width polylines with per-vertex tapering, arrows, and donuts. Linetypes and OCS transforms.",
+  },
+  {
+    title: "Paper Space Sheets",
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14"/><rect x="6" y="6" width="7" height="8"/><path d="M16 14h5M16 11h5"/><path d="M3 17v4h6v-4M9 21h6v-4"/></svg>',
+    body: "Finished sheets with frames, title blocks and views of the model at their own scale. They open as tabs under the drawing, like in AutoCAD, and picking, snapping and measuring work through the viewports. Try the House Plan sample: it has 12 sheets.",
+  },
+  {
+    title: "Overview Map",
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><rect x="11" y="11" width="7" height="6"/><path d="M6 8h6M6 11h2"/></svg>',
+    body: "A small picture of the whole drawing with a frame around the part on screen. Zoom in and it appears; click it or drag the frame to move around a large drawing.",
   },
   {
     title: "Picking & Associations",

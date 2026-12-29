@@ -79,11 +79,12 @@
               loading: loadingSampleFile === sample.file,
             }"
             :disabled="isLoadingSample"
-            :aria-label="`Load sample: ${sample.label} (${sample.size})`"
+            :aria-label="`Load sample: ${sample.label} (${sample.sheets ? `${sample.sheets} sheets, ` : ''}${sample.size})`"
             @click="loadSample(sample)"
           >
             <span v-if="loadingSampleFile === sample.file" class="sample-spinner" />
             {{ sample.label }}
+            <span v-if="sample.sheets" class="sample-hint">{{ sample.sheets }} sheets</span>
             <span class="sample-hint" :class="{ 'sample-hint--heavy': sample.heavy }">{{
               sample.size
             }}</span>
@@ -141,7 +142,8 @@
           :show-layer-panel="showLayerPanel"
           :show-layout-tabs="true"
           :group-layers="groupLayers"
-          :show-properties-panel="showPropertiesPanel"
+          :layer-panel-collapsed="isNarrow"
+          :show-properties-panel="showPropertiesPanel && (!isNarrow || entityPicked)"
           :allow-drop="true"
           :auto-fit="true"
           :file-name-position="fileNamePosition"
@@ -176,6 +178,8 @@
           @reset-view="resetView"
           @file-dropped="handleFileDropped"
           @entity-hover="handleEntityHover"
+          @entity-click="handleEntityClick"
+          @update:layout="entityPicked = false"
           @entities-select="handleEntitiesSelect"
           @measure="handleMeasureResult"
           @measure-area="handleMeasureAreaResult"
@@ -341,7 +345,7 @@
                   />
                   <span>Highlight associated members</span>
                 </label>
-                <label class="picking-label">
+                <label v-if="hasMouse" class="picking-label">
                   <input type="checkbox" v-model="rectangleSelection" />
                   <span>Rectangle selection (Shift-drag)</span>
                 </label>
@@ -350,8 +354,8 @@
                   <span>Show picking bboxes (debug)</span>
                 </label>
               </div>
-              <p class="settings-cell-hint">
-                Hover for live data, click for the snapshot in the inspector. Shift-drag selects:
+              <p v-if="hasMouse" class="settings-cell-hint">
+                Hover for live data, click to see the properties on the canvas. Shift-drag selects:
                 left&rarr;right = window, right&rarr;left = crossing.
               </p>
 
@@ -449,8 +453,13 @@
             <span class="control-group-title">Inspector</span>
 
             <p v-if="inspectorIdle" class="inspector-empty">
-              Shift-drag to select entities — the list shows up here. Click a single entity to see
-              its full properties in the on-canvas panel.
+              <template v-if="hasMouse">
+                Shift-drag to select entities — the list shows up here. Click a single entity to see
+                its full properties in the on-canvas panel.
+              </template>
+              <template v-else>
+                Tap an entity to see its full properties in the on-canvas panel.
+              </template>
             </p>
 
             <div v-if="selectedEntities.length > 0" class="inspector-section">
@@ -703,6 +712,7 @@ import WhatsNewSection from "./components/WhatsNewSection.vue";
 import ExamplesSection from "./components/ExamplesSection.vue";
 import FrameworkTabs from "./components/FrameworkTabs.vue";
 import { trackEvent } from "./analytics";
+import { NARROW_SCREEN, useMedia } from "./composables/useMedia";
 
 // "taa" is a deprecated alias of "msaa" — the demo offers only the supported modes
 type DemoAaMode = Exclude<AntialiasingMode, "taa">;
@@ -721,6 +731,8 @@ const readSavedTheme = (): boolean | null => {
 };
 
 const isDark = ref(readSavedTheme() ?? window.matchMedia("(prefers-color-scheme: dark)").matches);
+const isNarrow = useMedia(NARROW_SCREEN);
+const hasMouse = useMedia("(any-pointer: fine)");
 const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
 
 watch(
@@ -763,6 +775,8 @@ const lastAreaResult = ref<AreaMeasureResult | null>(null);
 const lastAngleResult = ref<AngleMeasureResult | null>(null);
 const hiddenLayers = ref<string[]>([]);
 const hoveredEntity = ref<PickingEvent | null>(null);
+// On a narrow screen the properties panel shows up once there is something in it
+const entityPicked = ref(false);
 const associations = ref<EntityAssociation[]>([]);
 const activeKindFilter = ref<string | null>(null);
 const activeAssociationId = ref<string | null>(null);
@@ -806,6 +820,11 @@ const clearSearch = (): void => {
 
 const handleEntityHover = (event: PickingEvent | null) => {
   hoveredEntity.value = event;
+};
+
+const handleEntityClick = () => {
+  // Not at once: the click that ends the same tap would land on the panel and collapse it
+  setTimeout(() => (entityPicked.value = true), 100);
 };
 
 const handleEntitiesSelect = (events: PickingEvent[]) => {
@@ -898,7 +917,7 @@ const resetSettings = () => {
 const showFileName = ref(true);
 const showCoordinates = ref(true);
 const showZoomLevel = ref(true);
-const showDebugInfo = ref(true);
+const showDebugInfo = ref(false);
 const showResetButton = ref(true);
 const showFullscreenButton = ref(true);
 const showExportButton = ref(true);
@@ -1069,7 +1088,7 @@ interface SettingsState {
   showMeasureControls: boolean;
 }
 
-// The canonical "everything on, sensible defaults" state — also the Reset target.
+// The canonical "all user features on, sensible defaults" state — also the Reset target.
 const DEFAULT_SETTINGS: SettingsState = {
   aaMode: "msaa",
   pickingEnabled: true,
@@ -1085,7 +1104,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   showFileName: true,
   showCoordinates: true,
   showZoomLevel: true,
-  showDebugInfo: true,
+  showDebugInfo: false,
   showResetButton: true,
   showFullscreenButton: true,
   showExportButton: true,
@@ -1103,6 +1122,13 @@ const DEFAULT_SETTINGS: SettingsState = {
   pickingPosition: "top-center",
   showVModelDemo: false,
   showMeasureControls: false,
+  // A phone has no room for the overlays side by side, and no cursor to track
+  ...(isNarrow.value && {
+    showCoordinates: false,
+    showZoomLevel: false,
+    layerPanelPosition: "top-right",
+    propertiesPanelPosition: "bottom-left",
+  }),
 };
 
 type PresetId = "default" | "minimal" | "inspect" | "measure" | "maximum";
@@ -1118,29 +1144,27 @@ const PRESETS: Record<PresetId, SettingsState> = {
     showRulers: false,
     showCoordinates: false,
     showZoomLevel: false,
-    showDebugInfo: false,
     showLayerPanel: false,
     showPropertiesPanel: false,
     showMinimap: false,
   },
-  // Inspection: hover/click data + properties + associations, rulers/debug off.
+  // Inspection: hover/click data + properties + associations, rulers off.
   inspect: {
     ...DEFAULT_SETTINGS,
     showRulers: false,
-    showDebugInfo: false,
   },
   // Measuring: start with the distance tool, snapping on, rulers (mm) visible.
   measure: {
     ...DEFAULT_SETTINGS,
     measureMode: "distance",
     rectangleSelection: false,
-    showDebugInfo: false,
     showPropertiesPanel: false,
   },
-  // Kitchen-sink: default + the developer-only extras (v-model demo + in-panel
-  // measurement controls).
+  // Kitchen-sink: default + the developer-only extras (v-model demo, in-panel
+  // measurement controls, render statistics).
   maximum: {
     ...DEFAULT_SETTINGS,
+    showDebugInfo: true,
     showVModelDemo: true,
     showMeasureControls: true,
   },
@@ -1151,7 +1175,11 @@ const presetList: { id: PresetId; label: string; hint: string }[] = [
   { id: "minimal", label: "Minimal", hint: "Clean canvas: just the drawing and a toolbar" },
   { id: "inspect", label: "Inspect", hint: "Picking, properties and associations in focus" },
   { id: "measure", label: "Measure", hint: "Distance tool + snapping + rulers" },
-  { id: "maximum", label: "Maximum", hint: "Everything, including the v-model layer demo" },
+  {
+    id: "maximum",
+    label: "Maximum",
+    hint: "Everything, including debug info and the v-model layer demo",
+  },
 ];
 
 // Maps each SettingsState key to its backing ref so applyPreset / activePreset can
@@ -1207,6 +1235,8 @@ const applyPreset = (id: PresetId) => {
   clearAssociationHighlight();
 };
 
+if (isNarrow.value) applyPreset("default");
+
 // The preset whose snapshot exactly matches the current state, or null ("Custom").
 const activePreset = computed<PresetId | null>(() => {
   for (const { id } of presetList) {
@@ -1223,17 +1253,26 @@ const activePreset = computed<PresetId | null>(() => {
 // properties live in the on-canvas panel; measurement read-outs on the canvas.)
 const inspectorIdle = computed(() => selectedEntities.value.length === 0);
 
-const samples = [
+interface Sample {
+  file: string;
+  label: string;
+  size: string;
+  heavy?: boolean;
+  /** Paper space sheets, shown as tabs under the drawing. */
+  sheets?: number;
+}
+
+const samples: Sample[] = [
   { file: "/entities.dxf", label: "Basic Entities", size: "191 KB" },
   { file: "/samples/linetypes.dxf", label: "Line Types & Widths", size: "3 KB" },
   { file: "/samples/electric.dxf", label: "Electric Schematic", size: "62 KB" },
   { file: "/samples/hatch-patterns.dxf", label: "Hatch Patterns", size: "164 KB" },
   { file: "/samples/floorplan.dxf", label: "Floor Plan", size: "1.1 MB" },
-  { file: "/samples/house-plan.dxf", label: "House Plan", size: "17 MB", heavy: true },
+  { file: "/samples/house-plan.dxf", label: "House Plan", size: "17 MB", heavy: true, sheets: 12 },
 ];
 
 async function loadSample(
-  sample: { file: string; label: string; size: string; heavy?: boolean },
+  sample: Sample,
   options: { trackInteraction?: boolean } = { trackInteraction: true },
 ) {
   if (isLoadingSample.value) return;
@@ -1317,6 +1356,7 @@ const handleDXFLoaded = (success: boolean) => {
 
 const handleDXFData = (data: DxfData | null) => {
   dxfData.value = data;
+  entityPicked.value = false;
   selectedEntities.value = [];
   // Reset the controlled v-model when a new file is loaded so we don't carry
   // hidden-layer names from the previous DXF over to the new one.
@@ -2509,6 +2549,13 @@ const resetView = () => {
   background: var(--primary-color);
   border-color: var(--primary-color);
   color: white;
+}
+
+/* Below the toolbar and the layer panel, so that both stay reachable */
+@media (max-width: 640px) {
+  .viewer-container :deep(.dxfk-properties-panel) {
+    max-height: 60cqh;
+  }
 }
 
 .app.dark .viewer-container {
