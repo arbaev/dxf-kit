@@ -129,12 +129,20 @@ import { trackEvent } from "../analytics";
   border-radius: var(--border-radius);
   background: var(--primary-color);
   color: white;
+  font-size: 1rem;
   font-weight: 600;
   text-decoration: none;
+  box-shadow: var(--button-shadow);
+  transition: all 0.2s;
 }
 
 .hire-link:hover {
-  text-decoration: underline;
+  background: var(--button-hover-bg);
+  box-shadow: var(--button-shadow-hover);
+}
+
+.hire-link:active {
+  transform: scale(0.98);
 }
 
 .hire-link:focus-visible {

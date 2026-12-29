@@ -1904,22 +1904,13 @@ const resetView = () => {
   font-size: 1rem;
   font-weight: 600;
   border-radius: var(--border-radius);
+  box-shadow: var(--button-shadow);
   backdrop-filter: none;
 }
 
-/* The two buttons stand side by side and share the shadow */
-.upload-area :deep(.dxfk-file-uploader-button),
-.upload-area :deep(.cadrilla-button) {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.upload-area :deep(.dxfk-file-uploader-button:hover),
-.upload-area :deep(.cadrilla-button:hover) {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-}
-
 .upload-area :deep(.dxfk-file-uploader-button:hover) {
-  background: #3a7bc8;
+  background: var(--button-hover-bg);
+  box-shadow: var(--button-shadow-hover);
 }
 
 .sample-buttons {

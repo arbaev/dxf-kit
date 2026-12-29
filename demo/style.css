@@ -22,6 +22,11 @@
   --border-radius: 4px;
   --content-max-width: 960px;
 
+  /* Large buttons: load a file, CADrilla, discuss a project */
+  --button-hover-bg: #3a7bc8;
+  --button-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  --button-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.25);
+
   font-family:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell,
     "Helvetica Neue", sans-serif;

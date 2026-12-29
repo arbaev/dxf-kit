@@ -55,6 +55,7 @@ defineProps<{ href: string }>();
   border-radius: var(--border-radius);
   background: var(--card-bg, #fff);
   color: var(--text-color);
+  box-shadow: var(--button-shadow);
   text-align: left;
   text-decoration: none;
   transition: all 0.2s;
@@ -62,6 +63,7 @@ defineProps<{ href: string }>();
 
 .cadrilla-button:hover {
   border-color: var(--primary-color);
+  box-shadow: var(--button-shadow-hover);
 }
 
 .cadrilla-button:active {
