@@ -2,3 +2,5 @@ packages:
   - "packages/*"
   - "demo"
   - "examples/react"
+allowBuilds:
+  esbuild: true

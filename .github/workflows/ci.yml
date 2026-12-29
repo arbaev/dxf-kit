@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -63,7 +63,7 @@ jobs:
 
       - name: Override three with the latest release
         run: |
-          npm pkg set pnpm.overrides.three=latest pnpm.overrides.@types/three=latest
+          printf 'overrides:\n  three: latest\n  "@types/three": latest\n' >> pnpm-workspace.yaml
           pnpm install --no-frozen-lockfile
           pnpm list -r --depth 0 three | grep three | sort -u
 

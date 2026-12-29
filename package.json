@@ -1,7 +1,7 @@
 {
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@9.15.0",
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
     "dev": "pnpm --filter dxf-vuer-demo dev",
     "dev:react": "pnpm --filter dxf-react-playground dev",
