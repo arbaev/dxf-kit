@@ -53,7 +53,7 @@ npm install dxf-interaction dxf-render three
 | Factory | Responsibility |
 | --- | --- |
 | `createThreeSceneController` | Three.js scene lifecycle: WebGL renderer, camera, controls, antialiasing, releasing memory |
-| `createDXFRendererController` | Parsing and showing a drawing in that scene: sheets, fitting or keeping the view, zoom to a box, layer visibility, theme, overview picture |
+| `createDXFRendererController` | Parsing and showing a drawing in that scene: sheets, fitting or keeping the view, setting and reading it (`setView()`, `getView()`), zoom to a box, layer visibility, theme, overview picture |
 | `createPointerTool` | Shared pointer pipeline (click-vs-pan, left-button steal, overlay lifecycle, screen↔world projection) |
 | `createMeasurementController` | Two-point linear distance |
 | `createAreaMeasurementController` | N-point polygon area + perimeter |

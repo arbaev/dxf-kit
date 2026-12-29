@@ -176,10 +176,22 @@ between: the right button also pans the drawing. Ctrl+click on macOS counts as a
 
 ```tsx
 const viewer = useRef<DXFViewerHandle>(null);
-// loadDXFFromText / Data / Url / Buffer / Blob, resetView, resize, exportToPNG,
-// getRenderer, highlight, clearHighlight, clearSelection, zoomToEntity, zoomToLayer,
+// loadDXFFromText / Data / Url / Buffer / Blob, resetView, setView, getView, resize,
+// exportToPNG, getRenderer, highlight, clearHighlight, clearSelection, zoomToEntity, zoomToLayer,
 // getAssociations, findAssociationsByHandle, getPickingIndex, clearMeasure, setMeasureMode
 ```
+
+`setView()` opens the drawing at a place of your choice, `getView()` tells where the view is now:
+
+```tsx
+<DXFViewer
+  ref={viewer}
+  url="/drawing.dxf"
+  onDxfLoaded={() => viewer.current?.setView({ x: 500, y: 7250, zoom: 220 })}
+/>
+```
+
+`x`, `y` is the point in the center of the screen, in drawing units; `zoom` is the percentage of the zoom level overlay, where 100 is the whole drawing. What is left out stays as it is. On a sheet the coordinates are those of the sheet. `getView()` returns the same three values (`ViewPosition`), or `null` while there is no drawing.
 
 ## Translating the UI
 

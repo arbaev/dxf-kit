@@ -20,6 +20,7 @@ export {
   type PropertyRow,
   type PropertySection,
   type ViewerMessages,
+  type ViewPosition,
 } from "dxf-interaction";
 export { DEFAULT_MESSAGES } from "./utils/messages";
 export type {

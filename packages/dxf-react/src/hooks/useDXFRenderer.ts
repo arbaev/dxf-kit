@@ -61,6 +61,8 @@ export function useDXFRenderer() {
     resetView: controller.resetView,
     zoomToBox: controller.zoomToBox,
     panTo: controller.panTo,
+    setView: controller.setView,
+    getView: controller.getView,
     renderOverview: controller.renderOverview,
     applyLayerVisibility: controller.applyLayerVisibility,
     switchTheme: controller.switchTheme,

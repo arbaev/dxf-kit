@@ -69,7 +69,7 @@ import type {
   AngleUnits,
 } from "../types";
 import { cx } from "../utils/classNames";
-import { resolveMessages, type ViewerMessages } from "dxf-interaction";
+import { resolveMessages, type ViewerMessages, type ViewPosition } from "dxf-interaction";
 import "./DXFViewer.css";
 
 type LoadingPhase = "" | "fetching" | "parsing" | "rendering";
@@ -353,6 +353,10 @@ export interface DXFViewerHandle {
   /** Load from a Blob / File. */
   loadDXFFromBlob: (blob: Blob) => Promise<void>;
   resetView: () => void;
+  /** Show a place of the drawing; what is left out stays as it is. */
+  setView: (view: Partial<ViewPosition>) => void;
+  /** The place on screen, or null while there is no drawing. */
+  getView: () => ViewPosition | null;
   resize: () => void;
   exportToPNG: () => void;
   getRenderer: () => WebGLRenderer | null;
@@ -1602,6 +1606,8 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
       loadDXFFromBuffer,
       loadDXFFromBlob,
       resetView: handleResetView,
+      setView: rendererCtrl.setView,
+      getView: rendererCtrl.getView,
       resize,
       exportToPNG,
       getRenderer: rendererCtrl.getRenderer,

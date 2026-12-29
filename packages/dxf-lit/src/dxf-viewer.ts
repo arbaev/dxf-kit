@@ -55,6 +55,7 @@ import {
   type AreaMeasureResult,
   type AngleMeasureResult,
   type ViewerMessages,
+  type ViewPosition,
   type DebugInfo,
   type DXFRendererController,
   type ThreeSceneController,
@@ -1266,6 +1267,16 @@ export class DxfViewerElement extends LitElement {
   resetView(): void {
     this._renderer.resetView();
     this._emit("reset-view", undefined);
+  }
+
+  /** Show a place of the drawing; what is left out stays as it is. */
+  setView(view: Partial<ViewPosition>): void {
+    this._renderer.setView(view);
+  }
+
+  /** The place on screen, or null while there is no drawing. */
+  getView(): ViewPosition | null {
+    return this._renderer.getView();
   }
 
   /** Recompute the canvas size from the current container bounds. */

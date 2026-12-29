@@ -224,6 +224,8 @@ The canvas follows the screen density (`devicePixelRatio`, capped at 2), also wh
 | `loadDXFFromBlob(blob: Blob)`              | Load from a Blob / File (file inputs, storage SDKs, fetch().blob()); decoded like `loadDXFFromBuffer` |
 | `resize()`                                 | Trigger viewer resize                                                                       |
 | `resetView()`                              | Fit camera to drawing                                                                       |
+| `setView({ x?, y?, zoom? })`               | Show a place of the drawing: `x`, `y` is the point in the center of the screen, in drawing units; `zoom` is the percentage of the zoom level overlay, where 100 is the whole drawing. What is left out stays as it is. Works on the open sheet, in its coordinates |
+| `getView()`                                | The place on screen as `{ x, y, zoom }` (`ViewPosition`), not rounded, or `null` while there is no drawing. Pass it to `setView()` to return there |
 | `exportToPNG()`                            | Trigger PNG download, in device pixels (twice the CSS size on a 2x screen)                  |
 | `getRenderer()`                            | Access the underlying Three.js `WebGLRenderer`                                              |
 | `highlight(handles: string[])`             | Draw the highlight overlay over the listed entities (e.g. when an external UI selects them) |

@@ -87,6 +87,7 @@ export {
 export {
   DEFAULT_MESSAGES,
   type ViewerMessages,
+  type ViewPosition,
 } from "dxf-interaction";
 
 // Re-export everything from dxf-render (backward compatibility)

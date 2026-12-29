@@ -744,6 +744,7 @@ import type {
   AntialiasingMode,
   OverlayPosition,
   EntityContextMenuEvent,
+  ViewPosition,
   PickingEvent,
   MeasureResult,
   MeasureMode,
@@ -1328,8 +1329,8 @@ interface Sample {
   heavy?: boolean;
   /** Paper space sheets, shown as tabs under the drawing. */
   sheets?: number;
-  /** Handles of the entities to open the drawing at; without them it is shown whole. */
-  focus?: string[];
+  /** The place to open the drawing at; without it the drawing is shown whole. */
+  view?: ViewPosition;
 }
 
 // The first one opens with the page
@@ -1338,8 +1339,8 @@ const samples: Sample[] = [
     file: "/samples/farmhouse-plan.dxf",
     label: "Farmhouse Plan",
     size: "1.2 MB",
-    // The box around these two has the proportions of the sheet: 220% on any screen
-    focus: ["A17D", "ABB5"],
+    // The first floor: close enough to read, and the overview map is on screen
+    view: { x: 501, y: 7256, zoom: 220 },
   },
   { file: "/samples/linetypes.dxf", label: "Line Types & Widths", size: "3 KB" },
   { file: "/entities.dxf", label: "Basic Entities", size: "191 KB" },
@@ -1426,8 +1427,8 @@ const handleDXFLoaded = (success: boolean) => {
   }
   if (dxfViewerRef.value) {
     associations.value = dxfViewerRef.value.getAssociations() ?? [];
-    const focus = samples.find((sample) => sample.label === currentFileName.value)?.focus;
-    if (focus) dxfViewerRef.value.zoomToEntity(focus);
+    const view = samples.find((sample) => sample.label === currentFileName.value)?.view;
+    if (view) dxfViewerRef.value.setView(view);
   }
   activeKindFilter.value = null;
   activeAssociationId.value = null;

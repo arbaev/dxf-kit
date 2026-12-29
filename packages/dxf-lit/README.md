@@ -183,6 +183,10 @@ viewer.zoomToLayer("WALLS");
 viewer.setMeasureMode("distance"); // "none" | "distance" | "area" | "angle"
 viewer.clearMeasure();
 viewer.resetView();
+// The point in the center of the screen, in drawing units (on a sheet, in those of the sheet), and
+// the percentage of the zoom level overlay: 100 is the whole drawing. Any of the three may be left out
+viewer.setView({ x: 500, y: 7250, zoom: 220 });
+viewer.getView(); // the same three values, or null while there is no drawing
 viewer.exportToPNG(); // in device pixels; the canvas follows devicePixelRatio, capped at 2
 await viewer.loadDXFFromUrl("/other.dxf");
 await viewer.loadDXFFromText(dxfString);

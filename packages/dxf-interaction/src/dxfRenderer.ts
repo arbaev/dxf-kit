@@ -73,6 +73,15 @@ export interface DXFRendererSetters {
   onLayersApplied: () => void;
 }
 
+/** What part of a tab is on screen: see `setView()` and `getView()`. */
+export interface ViewPosition {
+  /** The point in the center of the screen, in drawing coordinates. */
+  x: number;
+  y: number;
+  /** Percentage, as in the zoom level overlay: 100 is the whole drawing fitted to the screen. */
+  zoom: number;
+}
+
 export interface DXFRendererController {
   initThreeJS: (container: HTMLDivElement, options?: ThreeJSOptions) => void;
   parseDXF: (dxfText: string) => DxfData;
@@ -93,6 +102,10 @@ export interface DXFRendererController {
   zoomToBox: (box: THREE.Box3) => void;
   /** Center the view on a scene point, keeping the zoom. */
   panTo: (x: number, y: number) => void;
+  /** Show a place of the tab on screen; what is left out stays as it is. */
+  setView: (view: Partial<ViewPosition>) => void;
+  /** The place on screen, or null while there is no drawing. The zoom is not rounded. */
+  getView: () => ViewPosition | null;
   /**
    * Draw the whole tab into a small canvas, `width` x `height` CSS pixels. Returns the area
    * it covers in scene coordinates, or null when there is nothing to draw.
@@ -461,6 +474,32 @@ export function createDXFRendererController(
     if (!controls?.update()) notifyCameraChange();
   };
 
+  const setView = ({ x, y, zoom }: Partial<ViewPosition>): void => {
+    const camera = three.getCamera();
+    if (!state.currentView || !camera) return;
+    const controls = three.getControls();
+    const { originOffset } = state;
+    if (zoom !== undefined && Number.isFinite(zoom) && zoom > 0) {
+      const { minZoom = 0, maxZoom = Infinity } = controls ?? {};
+      camera.zoom = THREE.MathUtils.clamp((state.baseZoom * zoom) / 100, minZoom, maxZoom);
+      camera.updateProjectionMatrix();
+    }
+    if (x !== undefined && Number.isFinite(x)) camera.position.x = x - originOffset.x;
+    if (y !== undefined && Number.isFinite(y)) camera.position.y = y - originOffset.y;
+    controls?.target.set(camera.position.x, camera.position.y, controls.target.z);
+    notifyCameraChange();
+  };
+
+  const getView = (): ViewPosition | null => {
+    const camera = three.getCamera();
+    if (!state.currentView || !camera) return null;
+    return {
+      x: camera.position.x + state.originOffset.x,
+      y: camera.position.y + state.originOffset.y,
+      zoom: (camera.zoom / state.baseZoom) * 100,
+    };
+  };
+
   const renderOverview = (
     target: HTMLCanvasElement,
     width: number,
@@ -532,6 +571,8 @@ export function createDXFRendererController(
     resetView,
     zoomToBox,
     panTo,
+    setView,
+    getView,
     renderOverview,
     applyLayerVisibility,
     switchTheme,

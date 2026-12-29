@@ -136,6 +136,67 @@ describe("displayLayout", () => {
   });
 });
 
+describe("setView", () => {
+  it("shows a place in drawing coordinates at a percentage of the fitted zoom", async () => {
+    const { camera, renderer, viewCenter, setters } = setup();
+    await renderer.displayDXF(drawing(line(1000)));
+    const fitted = camera.zoom;
+
+    renderer.setView({ x: 1020, y: 10, zoom: 220 });
+    expect(camera.zoom).toBeCloseTo(fitted * 2.2);
+    expect(viewCenter()).toBeCloseTo(1020);
+    expect(setters.setZoomPercent).toHaveBeenLastCalledWith(220);
+    const view = renderer.getView()!;
+    expect(view.x).toBeCloseTo(1020);
+    expect(view.y).toBeCloseTo(10);
+    expect(view.zoom).toBeCloseTo(220);
+
+    renderer.resetView();
+    expect(renderer.getView()!.zoom).toBeCloseTo(100);
+    expect(renderer.getView()!.x).toBeCloseTo(1050);
+  });
+
+  it("leaves alone what is not given or is not a number", async () => {
+    const { renderer } = setup();
+    await renderer.displayDXF(drawing(line(0)));
+    renderer.setView({ x: 20, y: 5, zoom: 300 });
+
+    renderer.setView({ zoom: 150 });
+    expect(renderer.getView()).toMatchObject({ x: 20, y: 5 });
+    renderer.setView({ x: 30 });
+    renderer.setView({ x: NaN, y: Infinity, zoom: 0 });
+    const view = renderer.getView()!;
+    expect(view).toMatchObject({ x: 30, y: 5 });
+    expect(view.zoom).toBeCloseTo(150);
+  });
+
+  it("stays within the zoom limits of the controls", async () => {
+    const { camera, three, renderer } = setup();
+    Object.assign(three.getControls(), { minZoom: 0.5, maxZoom: 40 });
+    await renderer.displayDXF(drawing(line(0)));
+    renderer.setView({ zoom: 1e9 });
+    expect(camera.zoom).toBe(40);
+    renderer.setView({ zoom: 1e-9 });
+    expect(camera.zoom).toBe(0.5);
+  });
+
+  it("works on the open sheet, in its coordinates", async () => {
+    const { renderer } = setup();
+    await renderer.displayDXF(drawing(line(0), onSheet(300)));
+    await renderer.displayLayout("Layout1");
+    expect(renderer.getView()!.x).toBeCloseTo(350);
+    renderer.setView({ x: 310 });
+    expect(renderer.getView()!.x).toBeCloseTo(310);
+  });
+
+  it("does nothing without a drawing", () => {
+    const { camera, renderer } = setup();
+    renderer.setView({ x: 10, zoom: 200 });
+    expect(camera.zoom).toBe(1);
+    expect(renderer.getView()).toBeNull();
+  });
+});
+
 describe("applyLayerVisibility", () => {
   it("reports the change and counts only what is drawn", async () => {
     const { setters, renderer } = setup();
