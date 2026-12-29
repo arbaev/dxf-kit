@@ -327,3 +327,84 @@ describe("collectDimensionEntity — DIMDEC entity override", () => {
     expect(collector.lines.length).toBeGreaterThan(0);
   });
 });
+
+describe("collectDimensionEntity — 3-point angular dimension (type 5)", () => {
+  const at = (deg: number, r: number) => ({
+    x: 100 + r * Math.cos((deg * Math.PI) / 180),
+    y: 50 + r * Math.sin((deg * Math.PI) / 180),
+    z: 0,
+  });
+  const vertex = { x: 100, y: 50, z: 0 };
+
+  /** Sides at 0 and `side` degrees, 40 long; the arc of radius 60 passes through `arc` degrees. */
+  const threePoint = (side: number, arc: number, measured?: number) =>
+    ({
+      type: "DIMENSION",
+      layer: "0",
+      dimensionType: 37, // 5 + 32 (default text position)
+      actualMeasurement: measured === undefined ? undefined : (measured * Math.PI) / 180,
+      linearOrAngularPoint1: at(0, 40),
+      linearOrAngularPoint2: at(side, 40),
+      diameterOrRadiusPoint: vertex,
+      anchorPoint: at(arc, 60),
+    }) as DxfDimensionEntity;
+
+  const collect = (entity: DxfDimensionEntity) => {
+    const collector = new MockCollector();
+    collectDimensionEntity(entity, {} as DxfData, makeContext(), collector as any, "0");
+    return collector;
+  };
+
+  /** Directions (whole degrees, 0..359) in which something is drawn on the arc. */
+  const arcDegrees = (collector: MockCollector) => {
+    const found = new Set<number>();
+    for (const { data = [] } of collector.lines) {
+      for (let i = 0; i < data.length; i += 3) {
+        const dx = data[i] - vertex.x;
+        const dy = data[i + 1] - vertex.y;
+        if (Math.abs(Math.hypot(dx, dy) - 60) > 1e-3) continue;
+        found.add((Math.round((Math.atan2(dy, dx) * 180) / Math.PI) + 360) % 360);
+      }
+    }
+    return [...found];
+  };
+
+  it("is drawn like the same angle between two lines", () => {
+    const twoLines = {
+      ...threePoint(90, 45, 90),
+      dimensionType: 34,
+      linearOrAngularPoint1: at(0, 40),
+      linearOrAngularPoint2: vertex,
+      diameterOrRadiusPoint: vertex,
+      anchorPoint: at(90, 40),
+      arcPoint: at(45, 60),
+    } as DxfDimensionEntity;
+    const expected = collect(twoLines);
+
+    expect(expected.meshes.length).toBeGreaterThan(0);
+    expect(collect(threePoint(90, 45, 90))).toEqual(expected);
+  });
+
+  it("follows the arc point to the reflex angle", () => {
+    const inner = arcDegrees(collect(threePoint(90, 45, 90)));
+    expect(inner.some((d) => d > 10 && d < 80)).toBe(true);
+    expect(inner.every((d) => d <= 90)).toBe(true);
+
+    const reflex = arcDegrees(collect(threePoint(90, 200, 270)));
+    expect(reflex.some((d) => d > 170 && d < 280)).toBe(true);
+    expect(reflex.every((d) => d === 0 || d >= 90)).toBe(true);
+  });
+
+  it("draws a straight angle, whose sides are parallel", () => {
+    const degrees = arcDegrees(collect(threePoint(180, 90, 180)));
+    expect(degrees.some((d) => d > 80 && d < 100)).toBe(true);
+    expect(degrees.every((d) => d <= 180)).toBe(true);
+  });
+
+  it.each([
+    [90, 45, 90],
+    [90, 200, 270],
+  ])("takes the angle from the points when the file has none (side %i, arc at %i)", (side, arc, angle) => {
+    expect(collect(threePoint(side, arc))).toEqual(collect(threePoint(side, arc, angle)));
+  });
+});

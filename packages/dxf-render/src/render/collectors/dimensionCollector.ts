@@ -146,7 +146,7 @@ export function collectDimensionEntity(
   const dimParams = { entity, color: resolvedColor, textColor, font, collector, layer, transform, dv, fmt: dimFmt, dimtih, dimtoh, dimtad, dimgap, dimtmove, widthFactor: dimTextWidthFactor };
   if ((baseDimType & 0x0e) === 6) {
     result = createOrdinateDimension(dimParams);
-  } else if (baseDimType === 2) {
+  } else if (baseDimType === 2 || baseDimType === 5) {
     result = createAngularDimension(dimParams);
   } else if (baseDimType === 3) {
     result = createDiametricDimension(dimParams);
