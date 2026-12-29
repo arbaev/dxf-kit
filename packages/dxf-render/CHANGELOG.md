@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.9.0
+
+### Features
+
+- **Overview picture of a drawing.** `renderOverview()` takes a small picture of the whole drawing through the renderer's own canvas, without uploading the geometry again. `getOverviewSize()` gives its size, `getVisibleRect()` the part of the scene a camera shows.
+- **Snap points on polyline arcs.** `findSnapPoint()` and `getEntitySnapPoints()` give the middle, center and crossed quadrants of arc (bulge) segments of `LWPOLYLINE` and `POLYLINE`, as for `ARC`.
+
+### Bug Fixes
+
+- **3-point angular dimensions** (`DIMENSION` type 5) without a pre-rendered block are drawn as an arc with the angle in degrees. They used to come out as a linear dimension with the angle in radians.
+- **An angular dimension without a stored measurement** (code 42) shows the angle taken from its points. It used to have no text.
+- **MTEXT layout is closer to the original:**
+  - Numbered lists (a tab in a paragraph with a hanging indent) wrap within the width of the text, next to their numbers. They used to run past it in one line. Tables laid out with tabs are still not wrapped.
+  - Indents and tab stops of a paragraph (`\p`) stay in force until the next `\p`; they used to end with the first paragraph. `*` resets them. In scaled blocks they scale with the text.
+  - Tab stops set in the paragraph (`\pt…`) are used instead of the default grid and are measured from the edge of the text. Right and center stops are not supported.
+  - The first line of a wrapped paragraph takes its own indent into account.
+  - Letters of different height in one line stand on a common baseline with top and bottom attachment too, or in the middle / at the top of the line as `\A` says. Smaller letters used to hang from the top of the line, and in bottom-attached text runs with and without descenders stood on different levels.
+  - The underline, overline and strikethrough have no gap where the format changes after a space.
+- **Polylines with arc segments** have a `bbox` in the picking index that covers the arcs, not only the vertices, so picking, rectangle selection and zoom boxes take them into account.
+- **`findSnapPoint()` finds the center of a shallow `ARC`.** It lies far from the drawn line, and the search used to skip the arc there.
+- **`terminateParserWorker()`** lets the requests still being parsed finish before the worker stops. Their `parseDxfAsync()` promises used to stay pending forever.
+
+### Documentation
+
+- The Quick Start sets the target of the controls after `fitCameraToBox()` and redraws on pan and zoom. Without the target the first zoom tilted the view.
+
 ## 1.8.3
 
 ### Bug Fixes

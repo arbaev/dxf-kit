@@ -31,8 +31,11 @@ test("declarations have no relative imports", () => {
   assert.deepEqual(errors, []);
 });
 
-/** Type errors of a nodenext consumer; `files` maps absolute paths to sources that are not on disk. */
-function consumerErrors(files) {
+/**
+ * Type errors of a nodenext consumer; `files` maps absolute paths to sources that are not on disk.
+ * `checked` are the files to report on, by default these sources.
+ */
+function consumerErrors(files, checked = [...files.keys()]) {
   const options = {
     module: ts.ModuleKind.NodeNext,
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
@@ -40,7 +43,7 @@ function consumerErrors(files) {
     lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
     strict: true,
     noEmit: true,
-    skipLibCheck: true,
+    skipLibCheck: checked.every((f) => files.has(f)),
     types: [],
   };
   const host = ts.createCompilerHost(options);
@@ -49,8 +52,8 @@ function consumerErrors(files) {
   host.readFile = (f) => files.get(f) ?? readFile(f);
   host.getSourceFile = (f, ...rest) =>
     files.has(f) ? ts.createSourceFile(f, files.get(f), options.target, true) : getSourceFile(f, ...rest);
-  const program = ts.createProgram([...files.keys()], options, host);
-  const errors = [...files.keys()].flatMap((f) => {
+  const program = ts.createProgram([...new Set([...files.keys(), ...checked])], options, host);
+  const errors = checked.flatMap((f) => {
     const source = program.getSourceFile(f);
     return [...program.getSyntacticDiagnostics(source), ...program.getSemanticDiagnostics(source)];
   });
@@ -71,6 +74,14 @@ test("a nodenext consumer gets real types from every entry", () => {
     }),
   );
   assert.deepEqual(consumerErrors(files), []);
+});
+
+// Bundling can break a type that is fine in the sources, e.g. drop `typeof` from
+// `ReturnType<typeof useControls>`; a consumer with skipLibCheck then gets `any` without a word.
+test("declarations have no type errors of their own", () => {
+  const files = PACKAGES.flatMap((pkg) => walk(`packages/${pkg}/dist`, [".ts"])).map(abs);
+  assert.ok(files.length >= PACKAGES.length);
+  assert.deepEqual(consumerErrors(new Map(), files), []);
 });
 
 test("dxf-lit types its tags for querySelector", () => {

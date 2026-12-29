@@ -27,7 +27,7 @@
 npm install dxf-vuer dxf-render three
 ```
 
-Peer dependencies: `vue >= 3.4`, `three >= 0.160`, `dxf-render >= 1.8.3`.
+Peer dependencies: `vue >= 3.4`, `three >= 0.160`, `dxf-render >= 1.9.0`.
 
 > **Upgrading from v2.x?** v3.0's only breaking change renames every public CSS
 > class to the `.dxfk-*` prefix and every CSS variable to `--dxfk-*` (shared now

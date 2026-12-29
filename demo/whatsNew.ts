@@ -16,6 +16,31 @@ export interface WhatsNewItem {
 
 export const whatsNew: WhatsNewItem[] = [
   {
+    pkg: "dxf-vuer",
+    version: "3.4.0",
+    text: "Overview map — a small picture of the whole drawing with a frame around the part on screen; click or drag to move the view (showMinimap, opt-in). In dxf-vuer 3.4.0, dxf-react 0.5.0 and dxf-lit 0.5.0.",
+  },
+  {
+    pkg: "dxf-vuer",
+    version: "3.4.0",
+    text: "Open a drawing at the right place — setView({ x, y, zoom }) moves the view to a point at a given zoom, getView() remembers where the user was. And with autoFit off a new version of the file keeps the current view.",
+  },
+  {
+    pkg: "dxf-vuer",
+    version: "3.4.0",
+    text: "Your own right-click menu — the viewers report a right click on an entity with the pointer position, and tell it from a pan with the same button. Try it on the home page demo.",
+  },
+  {
+    pkg: "dxf-vuer",
+    version: "3.4.0",
+    text: "Precise work with polyline arcs — measurements snap to the middle, center and quadrants of arc segments, and such polylines are picked and selected by their whole outline. Plus: coordinates and zoom in one line (coordinatesInline).",
+  },
+  {
+    pkg: "dxf-render",
+    version: "1.9.0",
+    text: "Closer to the original — numbered lists, indents, tab stops and mixed letter heights in MTEXT are laid out as in CAD programs, and 3-point angular dimensions are drawn as an arc with degrees even when the file has no ready-made picture of them.",
+  },
+  {
     pkg: "dxf-render",
     version: "1.8.3",
     text: "Zoom to the cursor — the mouse wheel and pinch keep the point under the cursor (or between the fingers) in place, as in CAD programs. Comes to the viewers with dxf-vuer 3.3.0, dxf-react 0.4.0 and dxf-lit 0.4.0.",
@@ -299,12 +324,7 @@ export const whatsNew: WhatsNewItem[] = [
 
 // The most recent release wave, shown on the home page. Everything else is
 // archived on the /changelog page.
-const LATEST_VERSIONS = new Set([
-  "dxf-vuer@3.3.0",
-  "dxf-vuer@3.2.0",
-  "dxf-render@1.8.3",
-  "dxf-render@1.8.2",
-]);
+const LATEST_VERSIONS = new Set(["dxf-render@1.9.0", "dxf-vuer@3.4.0"]);
 
 export const latestWhatsNew: WhatsNewItem[] = whatsNew.filter((item) =>
   LATEST_VERSIONS.has(`${item.pkg}@${item.version}`),
