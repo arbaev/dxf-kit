@@ -183,6 +183,8 @@ export interface DXFViewerProps {
   fileNamePosition?: OverlayPosition;
   /** Overlay grid position for the coordinates / zoom overlay (default "bottom-left"). */
   coordinatesPosition?: OverlayPosition;
+  /** Coordinates and zoom in one line, e.g. for the bottom center (default false). */
+  coordinatesInline?: boolean;
   /** Overlay grid position for the debug overlay (default "bottom-center"). */
   debugPosition?: OverlayPosition;
   /** Overlay grid position for the toolbar (default "top-right"). */
@@ -398,6 +400,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     classes,
     fileNamePosition = "top-left",
     coordinatesPosition = "bottom-left",
+    coordinatesInline = false,
     debugPosition = "bottom-center",
     toolbarPosition = "top-right",
     propertiesPanelPosition = "top-left",
@@ -1743,7 +1746,13 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
               {toolbarPosition !== pos && renderMinimap(pos)}
 
               {coordinatesPosition === pos && (showCoordinates || showZoomLevel) && (
-                <div className={cx("dxfk-coordinates-overlay", classes?.coordinatesOverlay)}>
+                <div
+                  className={cx(
+                    "dxfk-coordinates-overlay",
+                    coordinatesInline && "dxfk-coordinates-overlay--inline",
+                    classes?.coordinatesOverlay,
+                  )}
+                >
                   {showCoordinates && (
                     <>
                       <div className="dxfk-coord-row">

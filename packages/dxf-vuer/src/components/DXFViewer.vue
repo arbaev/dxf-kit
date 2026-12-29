@@ -159,7 +159,7 @@
         <div
           v-if="coordinatesPosition === pos && (showCoordinates || showZoomLevel)"
           class="dxfk-coordinates-overlay"
-          :class="classes?.coordinatesOverlay"
+          :class="[{ 'dxfk-coordinates-overlay--inline': coordinatesInline }, classes?.coordinatesOverlay]"
         >
           <template v-if="showCoordinates">
             <div class="dxfk-coord-row">
@@ -479,6 +479,8 @@ interface Props {
   fileNamePosition?: OverlayPosition;
   toolbarPosition?: OverlayPosition;
   coordinatesPosition?: OverlayPosition;
+  /** Coordinates and zoom in one line, e.g. for the bottom center. */
+  coordinatesInline?: boolean;
   debugPosition?: OverlayPosition;
   layerPanelPosition?: OverlayPosition;
   propertiesPanelPosition?: OverlayPosition;
@@ -562,6 +564,7 @@ const props = withDefaults(defineProps<Props>(), {
   fileNamePosition: "top-left",
   toolbarPosition: "top-right",
   coordinatesPosition: "bottom-left",
+  coordinatesInline: false,
   debugPosition: "bottom-center",
   layerPanelPosition: "bottom-right",
   propertiesPanelPosition: "top-left",
@@ -1816,6 +1819,28 @@ defineExpose({
 .dxfk-zoom-value {
   width: auto;
   color: var(--dxfk-text-secondary, #757575);
+}
+
+/* One line. The values keep their width, or the line would jitter as the cursor moves. */
+.dxfk-coordinates-overlay--inline {
+  flex-flow: row wrap;
+  column-gap: 10px;
+  max-width: 100%;
+}
+
+.dxfk-coordinates-overlay--inline .dxfk-coord-label {
+  width: auto;
+  margin-right: 4px;
+}
+
+.dxfk-coordinates-overlay--inline .dxfk-coord-value {
+  width: auto;
+  min-width: 10ch;
+  text-align: left;
+}
+
+.dxfk-coordinates-overlay--inline .dxfk-zoom-value {
+  min-width: 5ch;
 }
 
 .dxfk-debug-overlay {

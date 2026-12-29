@@ -201,7 +201,9 @@ Read-only state getters: `loadingPhase`, `loadingProgress`, `errorMessage`,
 
 `url`, `file-name`, `font-url`, `dark-theme`, `show-rulers`, `show-layer-panel`,
 `layer-panel-collapsed` (open with the panel collapsed),
-`show-properties-panel`, `show-coordinates`, `show-zoom-level`, `show-reset-button`,
+`show-properties-panel`, `show-coordinates`, `show-zoom-level`,
+`coordinates-inline` (coordinates and zoom in one line instead of three, e.g. with
+`coordinates-position="bottom-center"`), `show-reset-button`,
 `show-fullscreen-button`, `show-export-button`, `show-measure-button`,
 `show-measure-area-button`, `show-measure-angle-button`, `picking-enabled`,
 `rectangle-selection`, `measure-mode`, `ruler-units`, `layout`, `show-layout-tabs`, `show-minimap`, `minimap-auto-hide`, `allow-drop`,

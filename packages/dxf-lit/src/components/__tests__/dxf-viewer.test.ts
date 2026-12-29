@@ -78,6 +78,11 @@ describe("<dxf-viewer> attributes ↔ properties", () => {
     expect([on.showMinimap, on.minimapPosition, on.minimapAutoHide]).toEqual([true, "top-right", false]);
   });
 
+  it("reads coordinates-inline from the attribute", async () => {
+    expect((await mount(`<dxf-viewer></dxf-viewer>`)).coordinatesInline).toBe(false);
+    expect((await mount(`<dxf-viewer coordinates-inline></dxf-viewer>`)).coordinatesInline).toBe(true);
+  });
+
   it("parses hidden-layers from a JSON attribute", async () => {
     const el = await mount(`<dxf-viewer hidden-layers='["A","B"]'></dxf-viewer>`);
     expect(el.hiddenLayers).toEqual(["A", "B"]);

@@ -201,6 +201,8 @@ export class DxfViewerElement extends LitElement {
   // --- Overlay positions ---------------------------------------------------
   @property({ type: String, attribute: "file-name-position" }) fileNamePosition: OverlayPosition = "top-left";
   @property({ type: String, attribute: "coordinates-position" }) coordinatesPosition: OverlayPosition = "bottom-left";
+  /** Coordinates and zoom in one line, e.g. for the bottom center. */
+  @property({ converter: booleanConverter, attribute: "coordinates-inline" }) coordinatesInline = false;
   @property({ type: String, attribute: "debug-position" }) debugPosition: OverlayPosition = "bottom-center";
   @property({ type: String, attribute: "toolbar-position" }) toolbarPosition: OverlayPosition = "top-right";
   @property({ type: String, attribute: "properties-panel-position" }) propertiesPanelPosition: OverlayPosition = "top-left";
@@ -1658,18 +1660,22 @@ export class DxfViewerElement extends LitElement {
   private _renderCoordinates() {
     const naClass = (visible: boolean) =>
       classMap({ "dxfk-coord-value": true, "dxfk-coord-value--na": !visible });
+    const overlayClass = classMap({
+      "dxfk-coordinates-overlay": true,
+      "dxfk-coordinates-overlay--inline": this.coordinatesInline,
+    });
     return html`
-      <div class="dxfk-coordinates-overlay" part="coordinates">
+      <div class=${overlayClass} part="coordinates">
         ${this.showCoordinates
           ? html`
               <div class="dxfk-coord-row">
-                <span class="dxfk-coord-label">X</span>
+                <span class="dxfk-coord-label">X:</span>
                 <span class=${naClass(this._isCursorVisible)}>
                   ${this._isCursorVisible ? this._cursorX.toFixed(2) : this._texts.notAvailable}
                 </span>
               </div>
               <div class="dxfk-coord-row">
-                <span class="dxfk-coord-label">Y</span>
+                <span class="dxfk-coord-label">Y:</span>
                 <span class=${naClass(this._isCursorVisible)}>
                   ${this._isCursorVisible ? this._cursorY.toFixed(2) : this._texts.notAvailable}
                 </span>
@@ -1679,7 +1685,6 @@ export class DxfViewerElement extends LitElement {
         ${this.showZoomLevel
           ? html`
               <div class="dxfk-coord-row">
-                <span class="dxfk-coord-label">Z</span>
                 <span class="dxfk-coord-value dxfk-zoom-value">${this._zoomPercent}%</span>
               </div>
             `

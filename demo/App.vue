@@ -150,6 +150,7 @@
           :file-name-position="fileNamePosition"
           :toolbar-position="toolbarPosition"
           :coordinates-position="coordinatesPosition"
+          :coordinates-inline="coordinatesInline"
           :debug-position="debugPosition"
           :layer-panel-position="layerPanelPosition"
           :properties-panel-position="propertiesPanelPosition"
@@ -328,6 +329,14 @@
               <label class="picking-label">
                 <input type="checkbox" v-model="groupLayers" :disabled="!showLayerPanel" />
                 <span>Group layers by prefix</span>
+              </label>
+              <label class="picking-label">
+                <input
+                  type="checkbox"
+                  v-model="coordinatesInline"
+                  :disabled="!showCoordinates && !showZoomLevel"
+                />
+                <span>Coordinates and zoom in one line</span>
               </label>
               <label class="picking-label">
                 <input type="checkbox" v-model="minimapAutoHide" :disabled="!showMinimap" />
@@ -929,6 +938,7 @@ const resetSettings = () => {
 const showFileName = ref(true);
 const showCoordinates = ref(true);
 const showZoomLevel = ref(true);
+const coordinatesInline = ref(true);
 const showDebugInfo = ref(false);
 const showResetButton = ref(true);
 const showFullscreenButton = ref(true);
@@ -959,11 +969,11 @@ const overlayPositions: OverlayPosition[] = [
 
 const fileNamePosition = ref<OverlayPosition>("top-left");
 const toolbarPosition = ref<OverlayPosition>("top-right");
-const coordinatesPosition = ref<OverlayPosition>("bottom-left");
+const coordinatesPosition = ref<OverlayPosition>("bottom-center");
 const debugPosition = ref<OverlayPosition>("bottom-center");
 const layerPanelPosition = ref<OverlayPosition>("bottom-right");
 const propertiesPanelPosition = ref<OverlayPosition>("top-left");
-const minimapPosition = ref<OverlayPosition>("bottom-center");
+const minimapPosition = ref<OverlayPosition>("bottom-left");
 const pickingPosition = ref<OverlayPosition>("top-center");
 
 interface OverlayRow {
@@ -1078,6 +1088,7 @@ interface SettingsState {
   showFileName: boolean;
   showCoordinates: boolean;
   showZoomLevel: boolean;
+  coordinatesInline: boolean;
   showDebugInfo: boolean;
   showResetButton: boolean;
   showFullscreenButton: boolean;
@@ -1116,6 +1127,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   showFileName: true,
   showCoordinates: true,
   showZoomLevel: true,
+  coordinatesInline: true,
   showDebugInfo: false,
   showResetButton: true,
   showFullscreenButton: true,
@@ -1126,11 +1138,11 @@ const DEFAULT_SETTINGS: SettingsState = {
   minimapAutoHide: true,
   fileNamePosition: "top-left",
   toolbarPosition: "top-right",
-  coordinatesPosition: "bottom-left",
+  coordinatesPosition: "bottom-center",
   debugPosition: "bottom-center",
   layerPanelPosition: "bottom-right",
   propertiesPanelPosition: "top-left",
-  minimapPosition: "bottom-center",
+  minimapPosition: "bottom-left",
   pickingPosition: "top-center",
   showVModelDemo: false,
   showMeasureControls: false,
@@ -1140,6 +1152,7 @@ const DEFAULT_SETTINGS: SettingsState = {
     showZoomLevel: false,
     layerPanelPosition: "top-right",
     propertiesPanelPosition: "bottom-left",
+    minimapPosition: "bottom-center",
   }),
 };
 
@@ -1211,6 +1224,7 @@ const settingsRefs: { [K in keyof SettingsState]: Ref<SettingsState[K]> } = {
   showFileName,
   showCoordinates,
   showZoomLevel,
+  coordinatesInline,
   showDebugInfo,
   showResetButton,
   showFullscreenButton,
@@ -2561,6 +2575,13 @@ const resetView = () => {
   background: var(--primary-color);
   border-color: var(--primary-color);
   color: white;
+}
+
+/* Above the minimap: 200px are the map, the file name and the gaps */
+@media (min-width: 641px) {
+  .viewer-container :deep(.dxfk-properties-panel:not(.dxfk-properties-panel--collapsed)) {
+    max-height: min(50vh, calc(100cqh - 200px));
+  }
 }
 
 /* Below the toolbar and the layer panel, so that both stay reachable */

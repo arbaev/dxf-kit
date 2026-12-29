@@ -111,6 +111,8 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
   `false` keeps the map on screen while the whole drawing is in view). Always hidden in viewers narrower
   than about 480px. Colors: `--dxfk-minimap-bg`, `--dxfk-minimap-border`, `--dxfk-minimap-frame`
 - **Translation:** `messages` — see [Translating the UI](#translating-the-ui)
+- **Coordinates and zoom:** `coordinatesPosition` (default `"bottom-left"`), `coordinatesInline` (one line
+  instead of three; fits the bottom center, which leaves the bottom left corner to the overview map)
 - **Styling:** `classes` (a `ViewerClasses` map of `.dxfk-*` hook classes), `*Position` overlay placement
 
 ### Events (callback props)
