@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+### Features
+
+- **`viewToPng()`** makes a PNG of the canvas with the measurement labels over it.
+- **Units of the area label.** `resolveAreaUnitScales()` gives the scales and suffixes for the chosen units, `scalesForArea()` turns to m² or ft² when the area is large. `createAreaMeasurementController()` does the same in its result when `AreaUnitScales` has the new optional `large`; without it nothing changes.
+- **The type `AreaUnits`** is exported from here; the viewers re-export it.
+
 ## 0.4.0
 
 ### Features

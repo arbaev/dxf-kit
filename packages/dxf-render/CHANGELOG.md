@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.1
+
+### Bug Fixes
+
+- **MTEXT lists typed by hand** wrap within the width of the text. These are paragraphs with a single tab, at the start or after a short number (`1.`, `1.2`, `-`), and without a hanging indent. They used to run past the width in one line. Other lines with tabs, such as tables, are still not wrapped.
+
 ## 1.9.0
 
 ### Features

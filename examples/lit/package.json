@@ -7,7 +7,7 @@
     "build": "tsc && vite build"
   },
   "dependencies": {
-    "dxf-lit": "^0.5.0",
+    "dxf-lit": "^0.6.0",
     "dxf-render": "^1.9.0",
     "lit": "^3.0.0",
     "three": "^0.182.0"
