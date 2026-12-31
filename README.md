@@ -189,8 +189,9 @@ npm install dxf-lit dxf-render three
 
 - [QGIS Web Client (QWC)](https://github.com/qgis/qwc2) — web client for QGIS Server; imports DXF files onto the map using `dxf-render/parser`
 - [DXFKit](https://dxfkit.com) — free online DXF viewer with a laser-cutting check, converters and generators; viewer powered by `dxf-render`
+- [CADrilla](https://chromewebstore.google.com/detail/efnofmmpmlognmleookdahjdcejdonpj) — free Chrome extension that opens DXF and DWG files in a browser tab; built on `dxf-vuer` and `dxf-render`
 
-These are independent projects, not affiliated with dxf-kit. Using it in yours? [Tell us](https://github.com/arbaev/dxf-kit/issues/new?template=showcase.md) or open a PR that adds a line here.
+Using dxf-kit in your project? [Tell us](https://github.com/arbaev/dxf-kit/issues/new?template=showcase.md) or open a PR that adds a line here.
 
 ## Browser support
 
