@@ -99,7 +99,8 @@ The full, typed prop list lives in the bundled `.d.ts` (`DXFViewerProps`). Highl
   `rectangleSelection`, `rectangleSelectionModifier`, `rectangleSelectionMode`
 - **Measurement:** `measureMode` (controlled; undefined — the toolbar buttons switch the tools on
   their own) + `onMeasureModeChange`, `measureUnits`,
-  `measureAreaUnits`, `measureAngleUnits`, `measureColor`, `snapToGeometry`
+  `measureAreaUnits` (default `"auto"`: follows `rulerUnits`, and turns to m² from 1 m² and to ft² from
+  10 ft²), `measureAngleUnits`, `measureColor`, `snapToGeometry`. `exportToPNG()` includes the labels
 - **Layers:** `groupLayers`, `layerPanelCollapsed` (open with the panel collapsed),
   `persistLayersKey`, `hiddenLayers` (controlled) + `onHiddenLayersChange`
 - **Layouts (paper space):** `showLayoutTabs` — Model / sheet tabs; `layout` (controlled: `"Model"` or a

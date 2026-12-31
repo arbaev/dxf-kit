@@ -69,7 +69,7 @@ import type {
   AngleUnits,
 } from "../types";
 import { cx } from "../utils/classNames";
-import { resolveMessages, type ViewerMessages, type ViewPosition } from "dxf-interaction";
+import { resolveMessages, viewToPng, type ViewerMessages, type ViewPosition } from "dxf-interaction";
 import "./DXFViewer.css";
 
 type LoadingPhase = "" | "fetching" | "parsing" | "rendering";
@@ -1282,7 +1282,7 @@ export const DXFViewer = forwardRef<DXFViewerHandle, DXFViewerProps>(function DX
     // The selection outline belongs to the UI, not to the drawing
     selectionCtl.clear();
     rendererCtrl.render();
-    link.href = r.domElement.toDataURL("image/png");
+    link.href = viewToPng(r.domElement, containerRef.current);
     drawSelection();
     link.click();
   }, [rendererCtrl, selectionCtl, drawSelection]);

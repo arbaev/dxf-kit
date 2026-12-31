@@ -27,19 +27,9 @@ export type RulerUnits = "dxf-units" | "mm" | "inch";
  */
 export type MeasureMode = "none" | "distance" | "area" | "angle";
 
-/**
- * Square units for the area-measurement label.
- *
- * - `"auto"` — inherit from `rulerUnits` (`mm` → `mm²`, `inch` → `in²`,
- *   `dxf-units` → no suffix).
- * - `"mm²"` / `"m²"` / `"in²"` / `"ft²"` — explicit square units; converted via
- *   `$INSUNITS` (millimetre-equivalent for unitless files), then squared.
- */
-export type AreaUnits = "auto" | "mm²" | "m²" | "in²" | "ft²";
-
-// `AngleUnits` is owned by dxf-interaction (the angle-measurement controller
-// depends on it); re-exported here so the public type name stays stable.
-export type { AngleUnits } from "dxf-interaction";
+// The measurement controllers in dxf-interaction own these; re-exported here so the
+// public type names stay stable.
+export type { AngleUnits, AreaUnits } from "dxf-interaction";
 
 /**
  * Headless UI-style class map for DXFViewer's named UI parts.

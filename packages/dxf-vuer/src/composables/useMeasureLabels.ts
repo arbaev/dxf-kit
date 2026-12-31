@@ -7,6 +7,7 @@ import {
   toDegrees,
   type MeasurePoint,
 } from "dxf-render";
+import { scalesForArea } from "dxf-interaction";
 import { formatMeasureValue, type MeasureState, type MeasureUnits } from "./useMeasurement";
 import { formatAreaValue, type AreaMeasureState, type AreaUnitScales } from "./useAreaMeasurement";
 import { formatAngleValue, type AngleMeasureState } from "./useAngleMeasurement";
@@ -109,11 +110,11 @@ export function useMeasureLabels(opts: {
     const rect = container.getBoundingClientRect();
     const left = (center.x + 1) * 0.5 * rect.width;
     const top = (-center.y + 1) * 0.5 * rect.height;
-    const scales = opts.areaUnitScales.value;
     const showArea = committed.length >= 3;
     const modelScale = st.modelScale ?? 1;
     const areaRaw = measureArea(poly) * modelScale ** 2;
     const perimeterRaw = measurePerimeter(poly) * modelScale;
+    const scales = scalesForArea(opts.areaUnitScales.value, areaRaw);
     return {
       left,
       top,

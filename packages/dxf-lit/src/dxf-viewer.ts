@@ -37,6 +37,7 @@ import {
   createMeasurementController,
   createAreaMeasurementController,
   createAngleMeasurementController,
+  viewToPng,
   type EntityContextMenuEvent,
   type PickingEvent,
   type PickingController,
@@ -1293,7 +1294,7 @@ export class DxfViewerElement extends LitElement {
     // The selection outline belongs to the UI, not to the drawing
     this._selectionHighlight.clear();
     this._renderer.render();
-    link.href = r.domElement.toDataURL("image/png");
+    link.href = viewToPng(r.domElement, this.renderRoot);
     this._drawSelection();
     link.click();
   }
