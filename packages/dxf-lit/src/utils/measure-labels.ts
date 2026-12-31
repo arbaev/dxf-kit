@@ -10,6 +10,7 @@ import {
   formatMeasureValue,
   formatAreaValue,
   formatAngleValue,
+  scalesForArea,
   type MeasureState,
   type MeasureUnits,
   type AreaMeasureState,
@@ -75,7 +76,7 @@ export function computeAreaLabel(opts: {
   state: AreaMeasureState;
   areaUnitScales: AreaUnitScales;
 }): AreaLabel | null {
-  const { ctx, state, areaUnitScales } = opts;
+  const { ctx, state } = opts;
   const committed = state.points;
   if (committed.length < 2 && !state.closed) return null;
   const poly = state.closed
@@ -104,16 +105,12 @@ export function computeAreaLabel(opts: {
   const modelScale = state.modelScale ?? 1;
   const areaRaw = measureArea(poly) * modelScale ** 2;
   const perimeterRaw = measurePerimeter(poly) * modelScale;
+  const scales = scalesForArea(opts.areaUnitScales, areaRaw);
   return {
     left,
     top,
-    areaText: showArea
-      ? formatAreaValue(areaRaw * areaUnitScales.areaScale, areaUnitScales.areaLabel)
-      : "—",
-    perimeterText: formatAreaValue(
-      perimeterRaw * areaUnitScales.perimeterScale,
-      areaUnitScales.lengthLabel,
-    ),
+    areaText: showArea ? formatAreaValue(areaRaw * scales.areaScale, scales.areaLabel) : "—",
+    perimeterText: formatAreaValue(perimeterRaw * scales.perimeterScale, scales.lengthLabel),
   };
 }
 

@@ -118,7 +118,7 @@ async function loadFile(file) {
 | `showMeasureAreaButton`      | `boolean`                          | `false`           | Render a polygon-icon toggle in `<ViewerToolbar>` for the area tool                                                                                                     |
 | `showMeasureAngleButton`     | `boolean`                          | `false`           | Render an angle-icon toggle in `<ViewerToolbar>` for the angle tool                                                                                                 |
 | `measureUnits`               | `RulerUnits`                       | —                 | Override distance-label units independently from `rulerUnits`. When omitted (default), distance labels follow `rulerUnits`                                              |
-| `measureAreaUnits`           | `AreaUnits`                        | `"auto"`          | Square units for the area label. `"auto"` mirrors `rulerUnits` (`mm`→`mm²`, `inch`→`in²`, `dxf-units`→no suffix); `"m²"` / `"ft²"` etc. force an explicit unit. The perimeter uses the matching linear unit |
+| `measureAreaUnits`           | `AreaUnits`                        | `"auto"`          | Square units for the area label. `"auto"` mirrors `rulerUnits` (`mm`→`mm²`, `inch`→`in²`, `dxf-units`→no suffix) and turns to `m²` from 1 m² and to `ft²` from 10 ft²; `"m²"` / `"ft²"` etc. force an explicit unit. The perimeter uses the matching linear unit |
 | `measureAngleUnits`          | `AngleUnits`                       | `"deg"`           | Display format for the angle label: `"deg"` (123.4°), `"rad"` (2.150 rad), or `"dms"` (123°30'15"). Angles are dimensionless — never converted via `$INSUNITS`        |
 | `measureColor`               | `string`                           | `"#ff6b1a"`       | Color of the measurement segments, fill, rays, arc, marker points, and value labels (all three tools). Cascades into the `--dxfk-measure-color` CSS custom property      |
 | `snapToGeometry`             | `boolean`                          | `true`            | Snap measurement clicks to nearby geometry (endpoint / midpoint / center / quadrant / point-node) and show an AutoCAD-style marker under the cursor. Active only while a measurement mode is on; set to `false` to place points exactly under the cursor. Works with or without `pickingEnabled`. See [Measurement tools](#measurement-tools) |
@@ -226,7 +226,7 @@ The canvas follows the screen density (`devicePixelRatio`, capped at 2), also wh
 | `resetView()`                              | Fit camera to drawing                                                                       |
 | `setView({ x?, y?, zoom? })`               | Show a place of the drawing: `x`, `y` is the point in the center of the screen, in drawing units; `zoom` is the percentage of the zoom level overlay, where 100 is the whole drawing. What is left out stays as it is. Works on the open sheet, in its coordinates |
 | `getView()`                                | The place on screen as `{ x, y, zoom }` (`ViewPosition`), not rounded, or `null` while there is no drawing. Pass it to `setView()` to return there |
-| `exportToPNG()`                            | Trigger PNG download, in device pixels (twice the CSS size on a 2x screen)                  |
+| `exportToPNG()`                            | Trigger PNG download, in device pixels (twice the CSS size on a 2x screen). Measurement labels are included |
 | `getRenderer()`                            | Access the underlying Three.js `WebGLRenderer`                                              |
 | `highlight(handles: string[])`             | Draw the highlight overlay over the listed entities (e.g. when an external UI selects them) |
 | `clearHighlight()`                         | Remove the hover highlight and the entities marked by `highlight()`; the selected entity stays (see `clearSelection()`) |
@@ -829,7 +829,7 @@ const lastAngle = ref<AngleMeasureResult | null>(null);
 
 **Closing** the polygon (requires ≥3 vertices): **double-click**, **click on the first vertex** (it highlights when the cursor is in snap range), or press <kbd>Enter</kbd>. Closing fires `measure-area`.
 
-The area is the absolute Shoelace value; self-intersecting polygons are reported as-is with `selfIntersecting: true` in the result so you can warn the user if you want. `measureAreaUnits` controls the square units (`"auto"` mirrors `rulerUnits`); the perimeter uses the matching linear unit.
+The area is the absolute Shoelace value; self-intersecting polygons are reported as-is with `selfIntersecting: true` in the result so you can warn the user if you want. `measureAreaUnits` controls the square units (`"auto"` mirrors `rulerUnits` and turns to `m²` / `ft²` for large areas, so read `area` together with `areaUnits`); the perimeter uses the matching linear unit.
 
 The angle tool takes exactly three clicks:
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import * as THREE from "three";
 import { createMeasurementController, type MeasureResult, type MeasureState } from "../measurement";
-import { createAreaMeasurementController, type AreaMeasureResult, type AreaMeasureState } from "../areaMeasurement";
+import { createAreaMeasurementController, resolveAreaUnitScales, type AreaMeasureResult, type AreaMeasureState } from "../areaMeasurement";
 
 // jsdom-free stand-ins: one pixel of the canvas is one drawing unit, Y down
 beforeAll(() => {
@@ -77,6 +77,8 @@ describe("measuring inside a viewport of a sheet", () => {
       onResult: (r) => results.push(r),
       modelScale,
     });
+    // 40 x 30 mm on the sheet is 0.12 m², in the model 12 m²
+    tool.setUnits(resolveAreaUnitScales(10, "mm", "auto"));
     tool.setEnabled(true);
 
     canvas.click(10, 10);
@@ -89,5 +91,8 @@ describe("measuring inside a viewport of a sheet", () => {
     expect(state.closed).toBe(true);
     expect(results[0].areaRaw).toBeCloseTo(40 * 30 * 100);
     expect(results[0].perimeterRaw).toBeCloseTo(140 * 10);
+    expect(results[0]).toMatchObject({ areaUnits: "m²", lengthUnits: "m" });
+    expect(results[0].area).toBeCloseTo(12);
+    expect(results[0].perimeter).toBeCloseTo(14);
   });
 });

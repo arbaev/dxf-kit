@@ -681,6 +681,12 @@ function nextTabStop(x: number, line: MTextLine, tabStopWidth: number): number {
 const isHangingLine = (line: MTextLine): boolean =>
   (line.leftMargin ?? 0) > 0 && (line.firstIndent ?? 0) < 0;
 
+/** List item typed without a hanging indent: its only tab opens the line or follows a short number. */
+const isTypedListItem = (runs: MTextRun[]): boolean => {
+  const parts = runs.map((r) => r.text).join("").split("\t");
+  return parts.length === 2 && /^(\d+(\.\d+)*[.)]?|[-–—•*])?$/.test(parts[0].trim());
+};
+
 /** Split runs after the last tab and its spaces: the number of a list item, and its text. */
 function splitAtLastTab(runs: MTextRun[]): { head: MTextRun[]; tail: MTextRun[] } {
   const head: MTextRun[] = [];
@@ -977,7 +983,8 @@ export function addMTextToCollector(p: MTextParams): void {
 
     // Tabs usually lay out columns (tables, schedules), and those must stay whole.
     // In a list item only the text after the tab wraps, next to its number.
-    if (!width || width <= 0 || (hasTabs && !isHangingLine(line))) {
+    const isColumns = hasTabs && !isHangingLine(line) && !isTypedListItem(processedRuns);
+    if (!width || width <= 0 || isColumns) {
       expandedLines.push({ ...line, runs: processedRuns });
       continue;
     }

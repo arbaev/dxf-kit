@@ -290,7 +290,7 @@
             type="button"
             aria-controls="settings-body"
             :aria-expanded="settingsOpen"
-            @click="settingsOpen = !settingsOpen"
+            @click="toggleSettings"
           >
             Customize
             <svg
@@ -487,7 +487,7 @@
           <div class="settings-inspector">
             <span class="control-group-title">Inspector</span>
 
-            <p v-if="inspectorIdle" class="inspector-empty">
+            <p v-if="settingsOpen && inspectorIdle" class="inspector-empty">
               <template v-if="hasMouse">
                 Shift-drag to select entities — the list shows up here. Click a single entity to see
                 its full properties in the on-canvas panel.
@@ -537,7 +537,7 @@
               </ul>
             </div>
 
-            <div v-show="settingsOpen" class="inspector-section">
+            <div v-show="settingsOpen || linksOpen" class="inspector-section">
               <header class="settings-cell-header">
                 <span class="settings-cell-title">
                   Associations
@@ -1295,11 +1295,27 @@ if (isNarrow.value) applyPreset("default");
 
 // The options are folded under the row of scenarios
 const settingsOpen = ref(false);
+// "Inspect" unfolds only the list of associations
+const linksOpen = ref(false);
+// What a scenario unfolded, the next one folds; what the visitor unfolded stays
+let unfoldedByPreset = false;
+
+const toggleSettings = () => {
+  settingsOpen.value = !settingsOpen.value;
+  unfoldedByPreset = false;
+};
 
 const choosePreset = (id: PresetId) => {
   applyPreset(id);
-  // What these two add is in the panel: associations, measurement controls, the v-model demo
-  if (id === "inspect" || id === "maximum") settingsOpen.value = true;
+  linksOpen.value = id === "inspect";
+  // The measurement controls and the v-model demo of "Maximum" are among the options
+  if (id === "maximum") {
+    unfoldedByPreset ||= !settingsOpen.value;
+    settingsOpen.value = true;
+  } else if (unfoldedByPreset) {
+    unfoldedByPreset = false;
+    settingsOpen.value = false;
+  }
 };
 
 // The preset whose snapshot exactly matches the current state, or null ("Custom").
@@ -1323,8 +1339,10 @@ const presetNote = computed(
 // No rectangle selection yet → show the "drag to select" hint. (Single-entity
 // properties live in the on-canvas panel; measurement read-outs on the canvas.)
 const inspectorIdle = computed(() => selectedEntities.value.length === 0);
-// A selection shows its list even while the options are folded
-const settingsBodyVisible = computed(() => settingsOpen.value || !inspectorIdle.value);
+// The lists of associations and of selected entities show even while the options are folded
+const settingsBodyVisible = computed(
+  () => settingsOpen.value || linksOpen.value || !inspectorIdle.value,
+);
 
 interface Sample {
   file: string;

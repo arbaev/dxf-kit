@@ -17,6 +17,26 @@ export interface WhatsNewItem {
 export const whatsNew: WhatsNewItem[] = [
   {
     pkg: "dxf-vuer",
+    version: "3.5.0",
+    text: "Measurements in the exported PNG — the picture now has the value next to the measured line, for distances, areas and angles. In dxf-vuer 3.5.0, dxf-react 0.6.0 and dxf-lit 0.6.0.",
+  },
+  {
+    pkg: "dxf-vuer",
+    version: "3.5.0",
+    text: "Rooms in m² or ft² — the area tool turns to larger units by itself when the area is large, while small parts stay in mm² or in².",
+  },
+  {
+    pkg: "dxf-vuer",
+    version: "3.5.0",
+    text: "Steady overlays — what stands at the top or bottom center stays in the center when side panels open and close, and a long file name no longer covers the toolbar.",
+  },
+  {
+    pkg: "dxf-render",
+    version: "1.9.1",
+    text: "Notes stay inside the frame — numbered lists typed by hand with a tab in MTEXT wrap within the width of the text instead of running past it in one line.",
+  },
+  {
+    pkg: "dxf-vuer",
     version: "3.4.0",
     text: "Overview map — a small picture of the whole drawing with a frame around the part on screen; click or drag to move the view (showMinimap, opt-in). In dxf-vuer 3.4.0, dxf-react 0.5.0 and dxf-lit 0.5.0.",
   },
@@ -324,7 +344,7 @@ export const whatsNew: WhatsNewItem[] = [
 
 // The most recent release wave, shown on the home page. Everything else is
 // archived on the /changelog page.
-const LATEST_VERSIONS = new Set(["dxf-render@1.9.0", "dxf-vuer@3.4.0"]);
+const LATEST_VERSIONS = new Set(["dxf-render@1.9.1", "dxf-vuer@3.5.0"]);
 
 export const latestWhatsNew: WhatsNewItem[] = whatsNew.filter((item) =>
   LATEST_VERSIONS.has(`${item.pkg}@${item.version}`),

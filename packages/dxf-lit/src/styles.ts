@@ -68,7 +68,9 @@ export const viewerStyles = css`
     inset: 0;
     z-index: 10;
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    /* Equal side columns keep the middle one centered, whatever the panels are.
+       Their minimum makes the coordinates wrap before a panel covers them. */
+    grid-template-columns: minmax(min(220px, 36%), 1fr) auto minmax(min(220px, 36%), 1fr);
     grid-template-rows: auto 1fr;
     grid-template-areas:
       "top-left     top-center     top-right"
@@ -138,6 +140,8 @@ export const viewerStyles = css`
   }
 
   .dxfk-file-name-overlay {
+    max-width: 100%;
+    box-sizing: border-box;
     padding: var(--dxfk-spacing-sm, 8px) var(--dxfk-spacing-md, 16px);
     background-color: rgba(255, 255, 255, 0.95);
     border: 1px solid var(--dxfk-border-color, #e0e0e0);

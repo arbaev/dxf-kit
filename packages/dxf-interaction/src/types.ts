@@ -11,3 +11,13 @@
  * their own `types` modules so their public API stays stable.
  */
 export type AngleUnits = "deg" | "rad" | "dms";
+
+/**
+ * Square units for the area-measurement label.
+ *
+ * - `"auto"` — inherit from `rulerUnits` (`mm` → `mm²`, `inch` → `in²`,
+ *   `dxf-units` → no suffix); a large area turns to `m²` / `ft²`.
+ * - `"mm²"` / `"m²"` / `"in²"` / `"ft²"` — explicit square units; converted via
+ *   `$INSUNITS` (millimetre-equivalent for unitless files), then squared.
+ */
+export type AreaUnits = "auto" | "mm²" | "m²" | "in²" | "ft²";

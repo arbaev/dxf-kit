@@ -34,6 +34,9 @@ export * from "./minimap";
 // Keeping the view when a new version of the drawing is loaded
 export * from "./viewOrigin";
 
+// Picture of the view with the measurement labels
+export * from "./pngExport";
+
 // Texts of the built-in UI, the listing of the properties panel, ruler ticks, tab strips
 export * from "./messages";
 export * from "./entityProperties";

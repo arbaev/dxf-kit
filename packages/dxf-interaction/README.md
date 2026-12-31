@@ -71,6 +71,8 @@ What the built-in UI of every viewer needs is here as well, without markup or st
 | `DEFAULT_MESSAGES`, `resolveMessages`, `formatMessage` | English texts of the UI (`ViewerMessages`), filling the gaps of a translation, placeholders |
 | `getEntityProperties` | Sections and rows of the properties panel for an entity |
 | `niceTickStep`, `formatTickLabel` | Step and labels of ruler ticks |
+| `resolveAreaUnitScales`, `scalesForArea` | Units of the area label, m² / ft² for large areas |
+| `viewToPng` | PNG of the canvas with the measurement labels over it |
 | `scrollStripByWheel`, `revealTab` | Horizontal scrolling of the sheet tabs |
 
 Pure helpers (`screenToWorldPoint`, `worldPerPixel`, `moveViewOrigin`, `resolveSelectionMode`,

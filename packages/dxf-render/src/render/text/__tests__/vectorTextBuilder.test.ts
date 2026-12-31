@@ -838,6 +838,24 @@ describe("vectorTextBuilder", () => {
       expect(new Set(runs.map((r) => r.row))).toEqual(new Set([0]));
     });
 
+    it("wraps a list typed without a hanging indent from the left edge", () => {
+      const [first] = layOut("^IHHH HHH HHH HHH HHH", 100);
+      for (const head of ["", "1.", "1.2", "12)", "-", " • "]) {
+        const text = layOut(`${head}^IHHH HHH HHH HHH HHH`, 100).slice(head ? 1 : 0);
+        expect(text.map((r) => r.row)).toEqual(text.map((_, i) => i));
+        expect(text.length).toBeGreaterThan(1);
+        expect(text[0].x).toBeCloseTo(first.x, 3);
+        for (const run of text) expect(run.xMax).toBeLessThanOrEqual(100 * 1.02);
+        for (const run of text.slice(1)) expect(run.x).toBeLessThan(5);
+      }
+    });
+
+    it("does not wrap columns: a word before the tab, or several tabs", () => {
+      for (const raw of ["HHH^IHHH HHH HHH HHH HHH", "1.^IHHH HHH HHH^IHHH HHH", "^I^IHHH HHH HHH HHH"]) {
+        expect(new Set(layOut(raw, 60).map((r) => r.row))).toEqual(new Set([0]));
+      }
+    });
+
     it("puts text at its own tab stop instead of the default grid", () => {
       const [own] = layOut("\\pt5;^IH");
       const [grid] = layOut("^IH");

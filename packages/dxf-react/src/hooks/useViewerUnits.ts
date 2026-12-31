@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { getUnitsToMmFactor, type DxfData } from "dxf-render";
+import { resolveAreaUnitScales } from "dxf-interaction";
 import type { RulerUnits, AreaUnits } from "../types";
 import type { MeasureUnits } from "./useMeasurement";
 import type { AreaUnitScales } from "./useAreaMeasurement";
@@ -50,25 +51,10 @@ export function useViewerUnits(opts: {
     return units === "inch" ? toMm / 25.4 : toMm;
   }, [currentMeasureUnits, activeDxf]);
 
-  // Resolve the area-measurement units into scale factors + suffix labels.
   const areaUnitScales = useMemo<AreaUnitScales>(() => {
     const insUnits = activeDxf?.header?.$INSUNITS ?? 0;
     const toMm = insUnits === 0 ? 1 : getUnitsToMmFactor(insUnits) || 1;
-    let target: AreaUnits | "dxf" = measureAreaUnits ?? "auto";
-    if (target === "auto") {
-      target = rulerUnits === "mm" ? "mm²" : rulerUnits === "inch" ? "in²" : "dxf";
-    }
-    let lin: number;
-    let areaLabel: string;
-    let lengthLabel: string;
-    switch (target) {
-      case "mm²": lin = toMm; areaLabel = "mm²"; lengthLabel = "mm"; break;
-      case "m²": lin = toMm / 1000; areaLabel = "m²"; lengthLabel = "m"; break;
-      case "in²": lin = toMm / 25.4; areaLabel = "in²"; lengthLabel = "in"; break;
-      case "ft²": lin = toMm / 304.8; areaLabel = "ft²"; lengthLabel = "ft"; break;
-      default: lin = 1; areaLabel = ""; lengthLabel = ""; break; // dxf-units
-    }
-    return { areaScale: lin * lin, perimeterScale: lin, areaLabel, lengthLabel };
+    return resolveAreaUnitScales(toMm, rulerUnits, measureAreaUnits ?? "auto");
   }, [activeDxf, measureAreaUnits, rulerUnits]);
 
   return {

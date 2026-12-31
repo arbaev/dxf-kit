@@ -14,6 +14,8 @@ import {
   isTypingTarget,
   type PointerTool,
 } from "./pointerTool";
+import type { MeasureUnits } from "./measurement";
+import type { AreaUnits } from "./types";
 
 /** Result of a completed (closed) area measurement. */
 export interface AreaMeasureResult {
@@ -44,6 +46,35 @@ export interface AreaUnitScales {
   perimeterScale: number;
   areaLabel: string;
   lengthLabel: string;
+  /** Takes over from an area of `from`, measured in the units of `scales`. */
+  large?: { from: number; scales: AreaUnitScales };
+}
+
+const MM_IN = { mm: 1, m: 1000, in: 25.4, ft: 304.8 };
+
+/**
+ * Scales and suffixes for the area label. `toMm` is the size of a drawing unit in millimetres.
+ * `"auto"` follows the ruler: small areas in its own units, rooms and plots in m² or ft².
+ */
+export function resolveAreaUnitScales(
+  toMm: number,
+  rulerUnits: MeasureUnits,
+  areaUnits: AreaUnits,
+): AreaUnitScales {
+  const scalesIn = (unit: keyof typeof MM_IN): AreaUnitScales => {
+    const scale = toMm / MM_IN[unit];
+    return { areaScale: scale * scale, perimeterScale: scale, areaLabel: `${unit}²`, lengthLabel: unit };
+  };
+  if (areaUnits !== "auto") return scalesIn(areaUnits.slice(0, -1) as keyof typeof MM_IN);
+  if (rulerUnits === "mm") return { ...scalesIn("mm"), large: { from: 1, scales: scalesIn("m") } };
+  if (rulerUnits === "inch") return { ...scalesIn("in"), large: { from: 10, scales: scalesIn("ft") } };
+  return { areaScale: 1, perimeterScale: 1, areaLabel: "", lengthLabel: "" };
+}
+
+/** The units to show an area in; `areaRaw` is in drawing units. The perimeter goes with it. */
+export function scalesForArea(scales: AreaUnitScales, areaRaw: number): AreaUnitScales {
+  const { large } = scales;
+  return large && areaRaw * large.scales.areaScale >= large.from ? large.scales : scales;
 }
 
 export interface AreaMeasureState {
@@ -230,14 +261,15 @@ export function createAreaMeasurementController(
     const modelScale = stateRef.current.modelScale ?? 1;
     const areaRaw = measureArea(pts) * modelScale ** 2;
     const perimeterRaw = measurePerimeter(pts) * modelScale;
+    const units = scalesForArea(scales, areaRaw);
     tool.getCallbacks().onResult?.({
       points: pts.map((p) => ({ x: p.x, y: p.y, z: p.z ?? 0 })),
       areaRaw,
-      area: areaRaw * scales.areaScale,
+      area: areaRaw * units.areaScale,
       perimeterRaw,
-      perimeter: perimeterRaw * scales.perimeterScale,
-      areaUnits: scales.areaLabel,
-      lengthUnits: scales.lengthLabel,
+      perimeter: perimeterRaw * units.perimeterScale,
+      areaUnits: units.areaLabel,
+      lengthUnits: units.lengthLabel,
       selfIntersecting: polygonSelfIntersects(pts),
     });
   };

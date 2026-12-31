@@ -1,5 +1,6 @@
 import { computed, type Ref } from "vue";
 import { getUnitsToMmFactor, type DxfData } from "dxf-render";
+import { resolveAreaUnitScales } from "dxf-interaction";
 import type { RulerUnits, AreaUnits } from "../types";
 import type { MeasureUnits } from "./useMeasurement";
 import type { AreaUnitScales } from "./useAreaMeasurement";
@@ -53,29 +54,10 @@ export function useViewerUnits(opts: {
     return units === "inch" ? toMm / 25.4 : toMm;
   });
 
-  // Resolve the area-measurement units into scale factors + suffix labels.
-  // `'auto'` mirrors `rulerUnits`; explicit square units (`m²`, `ft²`, …) convert
-  // through `$INSUNITS`. Area scales with the square of the linear factor, the
-  // perimeter with the linear factor itself.
   const areaUnitScales = computed<AreaUnitScales>(() => {
     const insUnits = opts.activeDxf.value?.header?.$INSUNITS ?? 0;
     const toMm = insUnits === 0 ? 1 : getUnitsToMmFactor(insUnits) || 1;
-    let target: AreaUnits | "dxf" = opts.measureAreaUnits() ?? "auto";
-    if (target === "auto") {
-      target =
-        opts.rulerUnits() === "mm" ? "mm²" : opts.rulerUnits() === "inch" ? "in²" : "dxf";
-    }
-    let lin: number;
-    let areaLabel: string;
-    let lengthLabel: string;
-    switch (target) {
-      case "mm²": lin = toMm; areaLabel = "mm²"; lengthLabel = "mm"; break;
-      case "m²": lin = toMm / 1000; areaLabel = "m²"; lengthLabel = "m"; break;
-      case "in²": lin = toMm / 25.4; areaLabel = "in²"; lengthLabel = "in"; break;
-      case "ft²": lin = toMm / 304.8; areaLabel = "ft²"; lengthLabel = "ft"; break;
-      default: lin = 1; areaLabel = ""; lengthLabel = ""; break; // dxf-units
-    }
-    return { areaScale: lin * lin, perimeterScale: lin, areaLabel, lengthLabel };
+    return resolveAreaUnitScales(toMm, opts.rulerUnits(), opts.measureAreaUnits() ?? "auto");
   });
 
   return {

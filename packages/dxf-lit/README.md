@@ -187,7 +187,8 @@ viewer.resetView();
 // the percentage of the zoom level overlay: 100 is the whole drawing. Any of the three may be left out
 viewer.setView({ x: 500, y: 7250, zoom: 220 });
 viewer.getView(); // the same three values, or null while there is no drawing
-viewer.exportToPNG(); // in device pixels; the canvas follows devicePixelRatio, capped at 2
+viewer.exportToPNG(); // with the measurement labels, in device pixels; the canvas follows
+                      // devicePixelRatio, capped at 2
 await viewer.loadDXFFromUrl("/other.dxf");
 await viewer.loadDXFFromText(dxfString);
 await viewer.loadDXFFromBlob(file); // also loadDXFFromBuffer / loadDXFFromData; bytes are decoded
@@ -210,7 +211,8 @@ Read-only state getters: `loadingPhase`, `loadingProgress`, `errorMessage`,
 `coordinates-position="bottom-center"`), `show-reset-button`,
 `show-fullscreen-button`, `show-export-button`, `show-measure-button`,
 `show-measure-area-button`, `show-measure-angle-button`, `picking-enabled`,
-`rectangle-selection`, `measure-mode`, `ruler-units`, `layout`, `show-layout-tabs`, `show-minimap`, `minimap-auto-hide`, `allow-drop`,
+`rectangle-selection`, `measure-mode`, `measure-area-units` (default `"auto"`: follows `ruler-units`, and
+turns to m² from 1 m² and to ft² from 10 ft²), `ruler-units`, `layout`, `show-layout-tabs`, `show-minimap`, `minimap-auto-hide`, `allow-drop`,
 `keyboard-navigation`, `highlight-color`,
 `auto-fit` (on by default; `"false"` keeps the current view when the next drawing is loaded, e.g. a
 new version of the same file, while the first one is always fitted),

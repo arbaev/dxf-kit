@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0
+
+### Features
+
+- **Large areas in m² or ft².** With `measure-area-units="auto"` (the default) the area label turns from mm² to m² from 1 m², and from in² to ft² from 10 ft²; the perimeter goes with it, in m or ft. The `measure-area` event reports the same units, so read `area` together with `areaUnits`. Explicit units and drawing units work as before.
+
+### Bug Fixes
+
+- **`exportToPNG()` includes the measurement labels.** The picture used to have the measured line without its value.
+- **The top and bottom center overlay positions stay in the center** at any width of the viewer, whatever the side panels and the file name are.
+- **A long file name ends with an ellipsis.** It used to cover the toolbar and run out of the viewer.
+
 ## 0.5.0
 
 ### Features
